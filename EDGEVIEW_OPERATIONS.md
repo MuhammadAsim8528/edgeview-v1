@@ -89,7 +89,7 @@ The Windows ZIP requires Node.js and npm. First launch installs dependencies if 
 
 ## Backup and restore
 
-For a complete local operational backup, copy these while EdgeView is stopped:
+For a standard installation-root local snapshot, copy these while EdgeView is stopped:
 
 - `edgeview.db`;
 - `edgeview_db.json` (uploaded dataset persistence);
@@ -99,7 +99,7 @@ For a complete local operational backup, copy these while EdgeView is stopped:
 
 The distributable ZIP is not a data backup because sensitive configuration and runtime data are excluded intentionally.
 
-Run `npm run backup` from the installed source folder for a non-overwriting snapshot with a SHA-256 manifest. Large evidence histories can make this operation take several minutes; it streams hashes and does not load entire evidence files into memory. A folder prefixed `INCOMPLETE-` is not a valid backup and must not be used for restore.
+Run `npm run backup` from the installed source folder for a non-overwriting snapshot with a SHA-256 manifest. The result and manifest explicitly identify standard-root scope, not completeness of a custom installation. Visible `EDGEVIEW_CONFIG` overrides other than the root `config.json`, and visible `EDGEVIEW_V1_DATA_DIR` overrides outside the included root `data` tree, are refused before copying; the external paths are not read. Relative overrides are interpreted in the invocation cwd just as in the backend. The backup does not inspect another launcher's environment or read `.env`, so it cannot verify whether those sources redirect state. Check the actual launch configuration before using the standard snapshot for recovery; custom/external state requires a separately verified backup. Neither `.env` nor `config.prev.json` credential fallback is included; use a secure credential recovery process rather than assuming this snapshot contains usable secrets. Large evidence histories can make this operation take several minutes; it streams hashes and does not load entire evidence files into memory. A folder prefixed `INCOMPLETE-` is not a valid backup and must not be used for restore.
 
 Backup, the desktop backend and evidence-quarantine apply share the same exclusive `edgeview.db.lock`
 for their entire operation. A temporary, fully written PID file is atomically
@@ -129,7 +129,7 @@ After stopping EdgeView, append `--quarantine` to move zero-byte, invalid-JSON o
 invalid-identity runs into a unique `data/v1-runs/quarantine/` folder. A manifest
 records each source filename, byte size, SHA-256, reason and move state; damaged
 files remain recoverable there. The operation rebuilds the derived identity index
-only from readable runs. Apply holds the shared runtime lock from before reading through its final index publication, excluding backend and backup operations. The default read-only audit does not acquire the lock or assert a consistent snapshot against a concurrent writer.
+only from readable runs. Apply holds the shared runtime lock from before reading through its final index publication, excluding backend and backup operations in the same installation. Its default directory is the validated installation root's `data/v1-runs`, independent of invocation cwd; an explicit `EDGEVIEW_V1_DATA_DIR` still uses the supplied path. The lease coordinates one installation root, not multiple separate installations pointing at shared external data. Do not run maintenance against a directory another installation might be writing. The default read-only audit does not acquire the lock or assert a consistent snapshot against a concurrent writer.
 If interrupted, inspect the planned manifest mappings and source/destination
 files before recovery. Never delete quarantine material as part of routine cleanup.
 

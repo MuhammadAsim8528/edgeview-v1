@@ -5,12 +5,28 @@ import { acquireRuntimeLock } from '../shared/runtime_lock.mjs';
 
 const root = process.cwd();
 if (JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).name !== 'edgeview') throw new Error('Expected EdgeView installation.');
+// The archive intentionally covers only the standard installation root.
+// Resolve visible overrides lexically before acquiring a lock or touching a
+// destination. Never inspect the referenced external path or read .env.
+const configOverride = process.env.EDGEVIEW_CONFIG?.trim();
+if (configOverride && path.relative(path.join(root, 'config.json'), path.resolve(configOverride)) !== '') {
+  throw new Error('Standard root backup refused: EDGEVIEW_CONFIG is not the standard installation config path. Use a separately verified backup procedure for custom configuration.');
+}
+const evidenceOverride = process.env.EDGEVIEW_V1_DATA_DIR;
+if (evidenceOverride) {
+  const relative = path.relative(path.join(root, 'data'), path.resolve(evidenceOverride));
+  if (path.isAbsolute(relative) || relative === '..' || relative.startsWith('..' + path.sep)) {
+    throw new Error('Standard root backup refused: EDGEVIEW_V1_DATA_DIR is outside the included data tree. Use a separately verified backup procedure for external evidence.');
+  }
+}
+const scope = 'standard-installation-root';
+const scopeWarning = 'Only listed root files are copied. Launcher-specific or .env path redirects are not inspected; external state is not verified. .env and config.prev.json are excluded; protected credentials are not portable recovery.';
 const stamp = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomUUID()}`;
 const destination = path.join(root, 'backups', `EdgeView-${stamp}`);
 const staging = path.join(root, 'backups', `INCOMPLETE-EdgeView-${stamp}`);
 // Keep the legacy read fallback as a separate file, even when current JSON also exists.
 const included = ['edgeview.db', 'edgeview_db.json', 'pharma_db.json', 'config.json', 'data', 'uploads'];
-const manifest = { format: 1, created_at: new Date().toISOString(), files: [] };
+const manifest = { format: 1, scope, scope_warning: scopeWarning, created_at: new Date().toISOString(), files: [] };
 
 async function sha256File(file) {
   const hash = crypto.createHash('sha256');
@@ -64,4 +80,4 @@ try {
   process.removeListener('SIGTERM', terminate);
   if (!lease.release()) throw new Error('Backup runtime lock ownership changed or cleanup failed. Check the retained state; no other lock was removed.');
 }
-console.log(JSON.stringify({ backup: destination, files: manifest.files.length, bytes: manifest.files.reduce((sum, file) => sum + file.bytes, 0) }));
+console.log(JSON.stringify({ backup: destination, scope, scope_warning: scopeWarning, files: manifest.files.length, bytes: manifest.files.reduce((sum, file) => sum + file.bytes, 0) }));

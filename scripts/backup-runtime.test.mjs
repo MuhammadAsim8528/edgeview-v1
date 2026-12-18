@@ -9,7 +9,10 @@ import initSqlJs from 'sql.js';
 import { acquireRuntimeLock } from '../shared/runtime_lock.mjs';
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-backup-'));
 const script = process.argv[2] ? path.resolve(process.argv[2]) : fileURLToPath(new URL('./backup-runtime.mjs', import.meta.url));
-const run = (...args) => spawnSync(process.execPath, [...args, script], { cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer: 1024 * 1024 });
+const backupEnv = { ...process.env };
+delete backupEnv.EDGEVIEW_CONFIG; delete backupEnv.EDGEVIEW_V1_DATA_DIR;
+const runWithEnv = (env, ...args) => spawnSync(process.execPath, [...args, script], { cwd: root, env, encoding: 'utf8', timeout: 15000, maxBuffer: 1024 * 1024 });
+const run = (...args) => runWithEnv(backupEnv, ...args);
 try {
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'not-edgeview' }));
   assert.notEqual(run().status, 0, 'wrong working directory must not be backed up');
@@ -20,6 +23,18 @@ try {
   assert.equal(fs.existsSync(path.join(root, 'backups')), false, 'live-lock refusal precedes writes');
   assert.equal(fs.readFileSync(path.join(root, 'edgeview.db.lock'),'utf8'),String(process.pid));
   fs.unlinkSync(path.join(root, 'edgeview.db.lock'));
+  // Visible redirects outside the supported standard root are rejected before
+  // lock/staging and never cause the redirected file/tree to be read or copied.
+  const outsideTree=path.join(root,'external-synthetic'); fs.mkdirSync(outsideTree);
+  const redirectedConfig=path.join(outsideTree,'custom-config.json');
+  fs.writeFileSync(redirectedConfig,'{"synthetic":"not-inspected"}');
+  for(const [name,value] of [['EDGEVIEW_V1_DATA_DIR',outsideTree],['EDGEVIEW_CONFIG',redirectedConfig]]){
+    const refused=runWithEnv({...backupEnv,[name]:value});
+    assert.notEqual(refused.status,0); assert.match(refused.stderr,/Standard root backup refused/);
+    assert.equal(fs.existsSync(path.join(root,'edgeview.db.lock')),false);
+    assert.equal(fs.existsSync(path.join(root,'backups')),false);
+    assert.equal(fs.readFileSync(redirectedConfig,'utf8'),'{"synthetic":"not-inspected"}');
+  }
   // Empty, invalid and stale-looking locks are never reclaimed by guessing.
   for (const value of ['', 'invalid-owner', '999999999']) {
     const lock = path.join(root, 'edgeview.db.lock');
@@ -57,10 +72,14 @@ try {
   fs.writeFileSync(path.join(legacyOnly, 'pharma_db.json'), legacyBytes);
   fs.writeFileSync(path.join(legacyOnly, '.env'), 'SYNTHETIC_PRIVATE=not-in-backup');
   fs.writeFileSync(path.join(legacyOnly, 'unrelated.json'), '{"synthetic":"not-in-backup"}');
-  const legacyBackup = spawnSync(process.execPath, [script], { cwd: legacyOnly, encoding: 'utf8', timeout: 15000 });
+  const legacyBackup = spawnSync(process.execPath, [script], { cwd: legacyOnly, env: backupEnv, encoding: 'utf8', timeout: 15000 });
   assert.equal(legacyBackup.status, 0, 'legacy-only snapshot must succeed: ' + legacyBackup.stderr);
   const legacyResult = JSON.parse(legacyBackup.stdout);
+  assert.equal(legacyResult.scope,'standard-installation-root');
+  assert.match(legacyResult.scope_warning,/external state is not verified/);
   const legacyManifest = JSON.parse(fs.readFileSync(path.join(legacyResult.backup, 'manifest.json')));
+  assert.equal(legacyManifest.scope,'standard-installation-root');
+  assert.match(legacyManifest.scope_warning,/\.env and config\.prev\.json are excluded/);
   assert.deepEqual(legacyManifest.files, [{ path: 'pharma_db.json', bytes: legacyBytes.length, sha256: crypto.createHash('sha256').update(legacyBytes).digest('hex') }]);
   const legacyRestore = path.join(root, 'legacy-restore'); fs.mkdirSync(legacyRestore);
   fs.copyFileSync(path.join(legacyResult.backup, 'pharma_db.json'), path.join(legacyRestore, 'pharma_db.json'), fs.constants.COPYFILE_EXCL);
@@ -71,11 +90,14 @@ try {
   const race = path.join(root,'race'); fs.mkdirSync(race);
   fs.writeFileSync(path.join(race,'package.json'),JSON.stringify({name:'edgeview'}));
   for(const file of ['edgeview.db','edgeview_db.json']) fs.writeFileSync(path.join(race,file),'fixture-generation-1');
+  const inside=path.join(race,'data','custom-synthetic');fs.mkdirSync(inside,{recursive:true});
+  fs.writeFileSync(path.join(inside,'fixture.txt'),'included data tree');
   const raceFixture = new URL('./test-fixtures/backup-copy-race.mjs',import.meta.url).href;
-  const guarded=spawnSync(process.execPath,['--import',raceFixture,script],{cwd:race,encoding:'utf8',timeout:15000});
+  const guarded=spawnSync(process.execPath,['--import',raceFixture,script],{cwd:race,env:{...backupEnv,EDGEVIEW_V1_DATA_DIR:inside,EDGEVIEW_CONFIG:path.join(race,'config.json')},encoding:'utf8',timeout:15000});
   assert.equal(guarded.status,0,guarded.stderr);
   assert.equal(fs.readFileSync(path.join(race,'race-result.txt'),'utf8'),'blocked','interleaved cooperating mutation must be rejected');
   const raceBackup=JSON.parse(guarded.stdout).backup;
+  assert.equal(fs.readFileSync(path.join(raceBackup,'data','custom-synthetic','fixture.txt'),'utf8'),'included data tree');
   for(const file of ['edgeview.db','edgeview_db.json']){
     assert.equal(fs.readFileSync(path.join(raceBackup,file),'utf8'),'fixture-generation-1');
     assert.equal(fs.readFileSync(path.join(race,file),'utf8'),'fixture-generation-1');
@@ -122,5 +144,5 @@ try {
   const linked = run();
   assert.notEqual(linked.status, 0); assert.match(linked.stderr, /links are not supported/);
   assert.deepEqual(fs.readFileSync(path.join(result.backup, 'manifest.json')), priorManifest, 'later failure must not alter a completed backup');
-  console.log('PASS live/stale/invalid-lock refusal, unavailable hardlink filesystem, replacement ownership, cross-file mutation exclusion, incomplete publication, manifest hashes and isolated SQLite/current JSON/legacy JSON/evidence restore');
+  console.log('PASS root-scope external override refusal and included custom data, live/stale/invalid-lock refusal, unavailable hardlink filesystem, replacement ownership, cross-file mutation exclusion, incomplete publication, manifest hashes and isolated SQLite/current JSON/legacy JSON/evidence restore');
 } finally { fs.rmSync(root, { recursive: true, force: true }); }

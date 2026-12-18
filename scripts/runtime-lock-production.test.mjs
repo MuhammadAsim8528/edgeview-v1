@@ -68,8 +68,8 @@ function backendRefused(){
   assert.notEqual(attempt.status,0);
   assert.match(attempt.stderr,/runtime lock already exists/);
 }
-function maintenance(args=[],extraEnv={}){
-  return spawnSync(process.execPath,['--import',tsx,'scripts/maintain-v1-evidence.ts',...args],{cwd:app,env:{...env,...extraEnv},encoding:'utf8',timeout:15000});
+function maintenance(args=[],extraEnv={},cwd=app){
+  return spawnSync(process.execPath,['--import',tsx,path.join(app,'scripts/maintain-v1-evidence.ts'),...args],{cwd,env:{...env,...extraEnv},encoding:'utf8',timeout:15000});
 }
 function maintenanceRefused(){
   const attempted=maintenance(['--quarantine']);
@@ -112,7 +112,8 @@ try {
   assert.equal(Number(fs.readFileSync(lock,'utf8')),snapshot.child.pid);
   backendRefused();
   maintenanceRefused();
-  const readOnly=maintenance();
+  const alternateCwd=path.join(app,'other-synthetic-cwd');fs.mkdirSync(alternateCwd);
+  const readOnly=maintenance([],{},alternateCwd);
   assert.equal(readOnly.status,0,readOnly.stderr);
   assert.equal(JSON.parse(readOnly.stdout).invalid.length,1);
   assert.equal(fs.readFileSync(broken,'utf8'),'{"synthetic":');
@@ -129,7 +130,7 @@ try {
   assert.equal(fs.readFileSync(path.join(result.backup,'data','synthetic-fixture.json'),'utf8'),'{"synthetic":"unchanged"}');
   const manifest=fs.readFileSync(path.join(result.backup,'manifest.json'));
   fs.unlinkSync(pause); fs.unlinkSync(resume);
-  const applied=maintenance(['--quarantine']);
+  const applied=maintenance(['--quarantine'],{},alternateCwd);
   assert.equal(applied.status,0,applied.stderr);
   assert.equal(fs.existsSync(lock),false,'maintenance completes and releases its lock');
   const report=JSON.parse(applied.stdout);
