@@ -15,6 +15,7 @@
   "devDependencies": {
     "@types/node": "22.14.0",
     "@types/papaparse": "5.5.3",
+    "fake-indexeddb": "6.2.5",
     "playwright": "1.62.1",
     "tsx": "4.21.0",
     "typescript": "5.8.2",

@@ -9,17 +9,31 @@
   <title>EdgeView · Local browser worksheet</title>
 </head>
 <body>
-  <header><strong>EDGEVIEW</strong><span class="badge">Browser worksheet · session only</span></header>
+  <header><strong>EDGEVIEW</strong><span class="badge">Browser worksheet · local only</span></header>
   <main>
     <h1>Review trade data locally</h1>
-    <p class="sub">CSV/TSV slice, no account or server processing. Files stay in this browser tab's dedicated worker memory. Reload or clear discards the working dataset and mapping. This is not a replacement for the desktop workflow.</p>
+    <p class="sub">CSV/TSV slice, no account or server processing. By default, files stay in this tab's worker memory. Reload clears the session. You may explicitly save one workspace on this browser and resume it later. This is not a replacement for the desktop workflow.</p>
     <section>
       <h2>1. Open an original UTF-8 file</h2>
-      <p>Up to 10 MiB, 20,000 rows, 160 columns and 500,000 cells. The initial worksheet and worker scripts must load; durable offline storage is not included.</p>
+      <p>Up to 10 MiB, 20,000 rows, 160 columns and 500,000 cells. The initial worksheet and worker scripts must load. No source data is uploaded.</p>
       <label for="source">Choose original CSV or TSV</label>
       <input id="source" type="file" accept=".csv,.tsv">
       <button id="clear">Cancel / clear local session</button>
       <p id="status" role="status" aria-live="polite">No local dataset loaded.</p>
+    </section>
+    <section>
+      <h2>Optional: save one workspace on this browser</h2>
+      <p>Session-only by default. Saving copies the original file and applied amount mapping into this origin's IndexedDB. No account, identifiers, or network requests. Filters and draft mappings are not saved. Shared-device users may be able to access this unencrypted copy; browser storage can be cleared or evicted.</p>
+      <label class="check"><input type="checkbox" id="persist-confirm" disabled> I choose to save or replace this local copy on this browser.</label>
+      <button id="persist" disabled>Save local workspace</button>
+      <button id="resume">Resume saved copy (replace current tab)</button>
+      <p id="workspace-status" role="status" aria-live="polite">Session only until you explicitly save. Resume a previously saved copy here.</p>
+      <button id="saved-original">Download saved original bytes</button>
+      <button id="saved-mapping">Download saved mapping metadata</button>
+      <p>Keep the original and metadata somewhere safe. If browser storage is lost, open the original again and use the metadata to review and reapply its mapping. Downloads are not deleted by clearing this worksheet.</p>
+      <label class="check"><input type="checkbox" id="delete-confirm"> I want to delete the saved workspace from this browser.</label>
+      <button id="delete-workspace" disabled>Delete saved workspace (keep current tab)</button>
+      <p>Cancel / clear local session discards only the current tab. Use Delete saved workspace to remove the saved copy; close other tabs if needed. This is not secure physical erasure.</p>
     </section>
     <section>
       <h2>2. Review source amounts</h2>
@@ -47,6 +61,7 @@
       <div class="controls"><button id="prev" disabled>Previous</button><span id="page"></span><button id="next" disabled>Next</button></div>
       <button id="export" disabled>Download filtered grouped CSV</button>
       <button id="original" disabled>Download original bytes</button>
+      <button id="current-mapping" disabled>Download current mapping metadata</button>
       <p>Original download preserves every source byte, including potentially active spreadsheet formulas. Open as text if the source is untrusted. The grouped download escapes formula-like cells.</p>
     </section>
   </main>

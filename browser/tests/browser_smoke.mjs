@@ -40,6 +40,7 @@ try {
   const errors = [];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin,{waitUntil:'networkidle'});
+  assert.ok(!(await page.evaluate(async()=>await indexedDB.databases())).some(db=>db.name==='edgeview-local-workspace'), 'no workspace database is opened by default');
   const source = Buffer.from('Shipment ID,Date,Country,Importer,Exporter,Item,TOT_FC\r\nS1,2026-09-01,Kenya,Buyer,Seller,A,100\r\nS1,2026-09-01,Kenya,Buyer,Seller,B,100\r\nS1,2026-09-01,Uganda,Buyer,Seller,C,25\r\n');
   await page.locator('#source').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:source});
   await page.locator('#counts').filter({hasText:'2 grouped records · 2 amounts need review'}).waitFor();
@@ -66,6 +67,91 @@ try {
   const [original] = await Promise.all([page.waitForEvent('download'),page.locator('#original').click()]);
   const originalPath = path.join(downloadDir,'original.csv'); await original.saveAs(originalPath);
   assert.deepEqual(await fs.readFile(originalPath),source,'original bytes are unchanged');
+  assert.ok(!(await page.evaluate(async()=>await indexedDB.databases())).some(db=>db.name==='edgeview-local-workspace'), 'import, mapping and downloads must remain session-only before opt-in');
+  assert.equal(await page.locator('#persist').isDisabled(),true);
+  await page.locator('#persist-confirm').check();
+  await page.locator('#persist').click();
+  await page.locator('#workspace-status').filter({hasText:'Local workspace saved on this browser'}).waitFor();
+
+  // A new page must not automatically expose saved content. Explicit resume
+  // reparses original bytes and reapplies only the committed reviewed mapping.
+  await page.reload({waitUntil:'networkidle'});
+  assert.equal(await page.locator('#rows tr').count(),0);
+  assert.equal(await page.locator('#original').isDisabled(),true);
+  await page.locator('#resume').click();
+  await page.locator('#workspace-status').filter({hasText:'Saved workspace resumed with its reviewed mapping'}).waitFor();
+  await page.locator('#counts').filter({hasText:'2 grouped records · 0 amounts need review'}).waitFor();
+  assert.equal(await page.locator('#rows tr').first().locator('td').nth(5).textContent(),'100');
+  assert.equal(await page.locator('#semantics').inputValue(),'repeated-header');
+  assert.equal(await page.locator('#country').inputValue(),'','filters are not persisted');
+  const [backup] = await Promise.all([page.waitForEvent('download'),page.locator('#saved-original').click()]);
+  const backupPath = path.join(downloadDir,'saved-original.csv'); await backup.saveAs(backupPath);
+  assert.deepEqual(await fs.readFile(backupPath),source);
+  const [metadata] = await Promise.all([page.waitForEvent('download'),page.locator('#saved-mapping').click()]);
+  const metadataPath = path.join(downloadDir,'saved-mapping.json'); await metadata.saveAs(metadataPath);
+  const metadataJson = JSON.parse(await fs.readFile(metadataPath,'utf8'));
+  assert.deepEqual(metadataJson.mapping,{column:'TOT_FC',currency:'USD',semantics:'repeated-header',reviewed:true});
+  assert.equal(metadataJson.bytes,source.length);
+  assert.equal(metadataJson.schema,1);
+
+  // An async IndexedDB read canceled in the same event-loop turn must never
+  // populate the cleared tab, even when the read itself completes later.
+  await page.locator('#clear').click();
+  await page.evaluate(()=>{
+    document.getElementById('resume').click();
+    document.getElementById('clear').click();
+  });
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator('#rows tr').count(),0);
+  assert.equal(await page.locator('#original').isDisabled(),true);
+  await page.locator('#resume').click();
+  await page.locator('#counts').filter({hasText:'2 grouped records · 0 amounts need review'}).waitFor();
+
+  // Inject only synthetic browser storage failures; committed snapshot survives.
+  await page.evaluate(()=>{
+    window.fixturePut = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(){throw new DOMException('Synthetic quota','QuotaExceededError');};
+  });
+  await page.locator('#semantics').selectOption('line');
+  assert.equal(await page.locator('#persist').isDisabled(),true,'draft mapping cannot be persisted');
+  await page.locator('#confirmed').check();
+  await page.locator('#save').click();
+  await page.locator('#rows tr').first().locator('td').nth(5).filter({hasText:/^200$/}).waitFor();
+  await page.locator('#persist-confirm').check();
+  await page.locator('#persist').click();
+  await page.locator('#workspace-status').filter({hasText:'quota was exceeded'}).waitFor();
+  await page.evaluate(()=>{IDBObjectStore.prototype.put=window.fixturePut;delete window.fixturePut;});
+  await page.locator('#resume').click();
+  await page.locator('#rows tr').first().locator('td').nth(5).filter({hasText:/^100$/}).waitFor();
+
+  // Corrupt synthetic metadata in native IndexedDB; resume must fail closed
+  // without silently remapping or deleting the original backup.
+  await page.locator('#clear').click();
+  await page.evaluate(async()=>{
+    const request=indexedDB.open('edgeview-local-workspace',1);
+    const db=await new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+    const tx=db.transaction('workspaces','readwrite');
+    const store=tx.objectStore('workspaces');
+    const get=store.get('current');
+    get.onsuccess=()=>{const record=get.result; record.mapping.currency='EUR'; store.put(record,'current');};
+    await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});
+    db.close();
+  });
+  await page.locator('#resume').click();
+  await page.locator('#workspace-status').filter({hasText:'mapping is invalid'}).waitFor();
+  assert.equal(await page.locator('#rows tr').count(),0);
+  const [recovery] = await Promise.all([page.waitForEvent('download'),page.locator('#saved-original').click()]);
+  const recoveryPath=path.join(downloadDir,'recovery.csv');await recovery.saveAs(recoveryPath);
+  assert.deepEqual(await fs.readFile(recoveryPath),source);
+  assert.equal(await page.locator('#delete-workspace').isDisabled(),true);
+  await page.locator('#delete-confirm').check();
+  await page.locator('#delete-workspace').click();
+  await page.locator('#workspace-status').filter({hasText:'No saved workspace remains'}).waitFor();
+  await page.reload({waitUntil:'networkidle'});
+  await page.locator('#resume').click();
+  await page.locator('#workspace-status').filter({hasText:'No saved local workspace exists'}).waitFor();
+  assert.equal(await page.locator('#rows tr').count(),0);
+
   const blocked = await page.evaluate(async ()=>{try{await fetch('/synthetic-csp-check');return false;}catch{return true;}});
   assert.ok(blocked,'CSP connect-src none blocks fetch');
   await page.locator('#clear').click();
@@ -87,7 +173,7 @@ try {
   assert.ok(requests.every(request=>request.method==='GET' && staticPaths.has(request.url)), 'static GET assets only; no source data requests');
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log('PASS Chromium local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, oversized/malformed rejection, cancel/reset, CSP fetch blocked, and no data/network requests.');
+  console.log('PASS Chromium local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, oversized/malformed rejection, cancel/reset, CSP fetch blocked, and no data/network requests.');
 } finally {
   await browser?.close();
   await fs.rm(downloadDir,{recursive:true,force:true});
