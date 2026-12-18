@@ -201,6 +201,10 @@ function receive(response: WorkerResponse) {
           + info.formulas + ' formula cell(s) read using saved cache only; ' + info.uncachedFormulas
           + ' uncached formula(s) blank. Cache may be stale. Source indices are zero-based physical worksheet rows.';
         tableProvenance.textContent = 'Worksheet: ' + info.sheet + ' · Zero-based physical row indices (header is index 0). Formula caches are saved values only, not recalculated.';
+      } else if (response.dbfInfo) {
+        const info = response.dbfInfo;
+        sourceInfo.textContent = info.format + ' without memo; ' + info.encoding + '. ' + info.physicalRecords.toLocaleString() + ' physical records, ' + info.deletedRecords.toLocaleString() + ' deleted record(s) excluded. Numeric lexemes are retained as text; blanks stay blank.';
+        tableProvenance.textContent = 'DBF source · Zero-based physical record indices including gaps for deleted records; ' + info.encoding + '.';
       } else {
         sourceInfo.textContent = 'UTF-8 text source. Source indices count parsed data records from zero, excluding headings and skipped empty lines.';
         tableProvenance.textContent = 'Text source · Zero-based parsed record indices, excluding headings and skipped empty lines.';
@@ -261,7 +265,7 @@ function receive(response: WorkerResponse) {
 
 function openFile(selected: File, recovered?: Snapshot) {
   clearSession('Opening source file in a local worker…', 'pending', !recovered);
-  if (!supportedLocalFileName(selected.name)) { source.value = ''; message('Only UTF-8 CSV, TSV or standard XLSX is supported.', 'error'); return; }
+  if (!supportedLocalFileName(selected.name)) { source.value = ''; message('Only UTF-8 CSV, TSV, standard XLSX or bounded dBASE III DBF is supported. NVL format is not inferred; export UTF-8 CSV/TSV from source software.', 'error'); return; }
   if (!selected.size || selected.size > LIMITS.bytes) { source.value = ''; message('File is empty or exceeds the 10 MiB local limit.', 'error'); return; }
   file = selected; restoring = recovered ?? null;
   sourceName.textContent = 'Current source: ' + selected.name; sourceName.hidden = false;

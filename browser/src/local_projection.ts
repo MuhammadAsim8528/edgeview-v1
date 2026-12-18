@@ -6,13 +6,15 @@ export { LIMITS } from './limits';
 type Row = Record<string, string>;
 export type Mapping = { column: string; currency: 'USD' | 'non-USD' | 'unknown'; semantics: 'line' | 'repeated-header' | 'unknown'; reviewed: true };
 export type Filters = { country: string; importer: string; product: string };
-export type DisplayRow = { date: string; country: string; importer: string; exporter: string; item: string; amount: string | null; amountStatus: string; amountReason: string; grouping: string; sourceIndices: number[]; sourceSheet?: string; sourceFormulaCache?: string };
+export type DisplayRow = { date: string; country: string; importer: string; exporter: string; item: string; amount: string | null; amountStatus: string; amountReason: string; grouping: string; sourceIndices: number[]; sourceSheet?: string; sourceFormulaCache?: string; dbfFormatEncoding?: string; dbfRecordProvenance?: string };
 
 export type XlsxSourceInfo = { sheet: string; sheetCount: number; formulas: number; uncachedFormulas: number };
+export type DbfSourceInfo = { format: 'dBASE III-compatible 0x03'; encoding: 'Windows-1252 (LDID 0x03)'; physicalRecords: number; deletedRecords: number };
 export interface LocalDataset {
   columns: string[]; rows: Row[];
-  sourceIndices?: number[]; // physical worksheet row positions for XLSX
+  sourceIndices?: number[]; // zero-based physical positions for XLSX/DBF
   sourceInfo?: XlsxSourceInfo;
+  dbfInfo?: DbfSourceInfo;
 }
 
 export function parseLocalText(text: string, delimiter: ',' | '\t'): LocalDataset {
@@ -49,8 +51,12 @@ export function parseLocalText(text: string, delimiter: ',' | '\t'): LocalDatase
 }
 
 export async function parseLocalFile(file: File): Promise<LocalDataset> {
-  if (!supportedLocalFileName(file.name)) throw new Error('Only UTF-8 CSV, TSV or standard XLSX is supported in this browser slice.');
+  if (!supportedLocalFileName(file.name)) throw new Error('Only UTF-8 CSV, TSV, standard XLSX or bounded dBASE III DBF is supported. NVL format is not inferred; use source software to export UTF-8 CSV/TSV.');
   if (!file.size || file.size > LIMITS.bytes) throw new Error('File is empty or exceeds the 10 MiB local limit.');
+  if (/\.dbf$/i.test(file.name)) {
+    const { parseLocalDbf } = await import('./dbf_local');
+    return parseLocalDbf(file);
+  }
   if (/\.xlsx$/i.test(file.name)) {
     const { parseLocalXlsx } = await import('./xlsx_local');
     return parseLocalXlsx(file);
@@ -72,6 +78,10 @@ function checkedMapping(dataset: LocalDataset, mapping: Mapping | null): Shipmen
 
 /** The desktop's pure grouping module is the sole monetary aggregation implementation. */
 export function projectLocalDataset(dataset: LocalDataset, mapping: Mapping | null): DisplayRow[] {
+  if (dataset.dbfInfo && (dataset.sourceInfo || !dataset.sourceIndices || dataset.sourceIndices.length !== dataset.rows.length
+    || dataset.dbfInfo.physicalRecords-dataset.dbfInfo.deletedRecords !== dataset.rows.length
+    || dataset.sourceIndices.some((index,position)=>!Number.isSafeInteger(index) || index<0 || index>=dataset.dbfInfo!.physicalRecords
+      || (position>0 && dataset.sourceIndices![position-1]>=index)))) throw new Error('Invalid original DBF record positions.');
   if (dataset.sourceInfo && (!dataset.sourceIndices || dataset.sourceIndices.length !== dataset.rows.length
     || new Set(dataset.sourceIndices).size !== dataset.rows.length
     || dataset.sourceIndices.some(index=>!Number.isSafeInteger(index) || index < 1))) {
@@ -86,6 +96,10 @@ export function projectLocalDataset(dataset: LocalDataset, mapping: Mapping | nu
     ...(dataset.sourceInfo ? {
       sourceSheet:dataset.sourceInfo.sheet,
       sourceFormulaCache:formulaCacheNote(dataset.sourceInfo),
+    } : {}),
+    ...(dataset.dbfInfo ? {
+      dbfFormatEncoding:dataset.dbfInfo.format+'; '+dataset.dbfInfo.encoding,
+      dbfRecordProvenance:dbfRecordNote(dataset.dbfInfo),
     } : {}),
   }));
 }
@@ -129,17 +143,24 @@ function formulaCacheNote(info: XlsxSourceInfo): string {
     : 'No formula cells detected in the imported worksheet.';
 }
 
+export function dbfRecordNote(info: DbfSourceInfo): string {
+  return 'Zero-based physical DBF record indices (not active-row ordinal); '+info.deletedRecords+' deleted record(s) excluded of '+info.physicalRecords+' physical records. Numeric lexemes retained as text.';
+}
+export function reviewedExportHasDbf(rows: DisplayRow[], dbfInfo?: DbfSourceInfo): boolean {
+  return !!dbfInfo || rows.some(row=>row.dbfFormatEncoding !== undefined);
+}
 export function reviewedExportHasWorksheet(rows: DisplayRow[], sourceInfo?: XlsxSourceInfo): boolean {
   return !!sourceInfo || rows.some(row=>row.sourceSheet !== undefined);
 }
-export function reviewedExportHeader(worksheet: boolean): string[] {
-  return ['Date', 'Country', 'Importer', 'Exporter', 'Products', 'Exact amount (USD)', 'Amount status', 'Review reason', 'Grouping status', 'Source row indices (zero-based)', ...(worksheet ? ['Source worksheet', 'Worksheet formula cache provenance'] : [])];
+export function reviewedExportHeader(worksheet: boolean, dbf = false): string[] {
+  return ['Date', 'Country', 'Importer', 'Exporter', 'Products', 'Exact amount (USD)', 'Amount status', 'Review reason', 'Grouping status', 'Source row indices (zero-based)', ...(worksheet ? ['Source worksheet', 'Worksheet formula cache provenance'] : []), ...(dbf ? ['DBF source format and encoding', 'DBF physical record provenance'] : [])];
 }
-export function reviewedExportCells(row: DisplayRow, worksheet: boolean, sourceInfo?: XlsxSourceInfo): string[] {
-  return [row.date,row.country,row.importer,row.exporter,row.item,row.amount ?? 'Needs review',row.amountStatus,row.amountReason,row.grouping,row.sourceIndices.join(';'),...(worksheet ? [row.sourceSheet ?? '', row.sourceFormulaCache ?? (sourceInfo ? formulaCacheNote(sourceInfo) : '')] : [])];
+export function reviewedExportCells(row: DisplayRow, worksheet: boolean, sourceInfo?: XlsxSourceInfo, dbf = false, dbfInfo?: DbfSourceInfo): string[] {
+  return [row.date,row.country,row.importer,row.exporter,row.item,row.amount ?? 'Needs review',row.amountStatus,row.amountReason,row.grouping,row.sourceIndices.join(';'),...(worksheet ? [row.sourceSheet ?? '', row.sourceFormulaCache ?? (sourceInfo ? formulaCacheNote(sourceInfo) : '')] : []),
+    ...(dbf ? [row.dbfFormatEncoding ?? (dbfInfo ? dbfInfo.format+'; '+dbfInfo.encoding : ''), row.dbfRecordProvenance ?? (dbfInfo ? dbfRecordNote(dbfInfo) : '')] : [])];
 }
-export function exportReviewedCsv(rows: DisplayRow[], sourceInfo?: XlsxSourceInfo): string {
+export function exportReviewedCsv(rows: DisplayRow[], sourceInfo?: XlsxSourceInfo, dbfInfo?: DbfSourceInfo): string {
   // Derived spreadsheet download is formula-injection guarded. Original bytes are separate.
-  const worksheet = reviewedExportHasWorksheet(rows, sourceInfo);
-  return Papa.unparse({ fields: reviewedExportHeader(worksheet), data: rows.map(row => reviewedExportCells(row,worksheet,sourceInfo)) }, { escapeFormulae: true, quotes: true, newline: '\r\n' });
+  const worksheet = reviewedExportHasWorksheet(rows, sourceInfo), dbf = reviewedExportHasDbf(rows, dbfInfo);
+  return Papa.unparse({ fields: reviewedExportHeader(worksheet,dbf), data: rows.map(row => reviewedExportCells(row,worksheet,sourceInfo,dbf,dbfInfo)) }, { escapeFormulae: true, quotes: true, newline: '\r\n' });
 }

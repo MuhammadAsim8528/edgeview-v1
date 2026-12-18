@@ -12,16 +12,16 @@
   <header><strong>EDGEVIEW</strong><span class="badge">Browser worksheet · local only</span></header>
   <main>
     <h1>Review trade data locally</h1>
-    <p class="sub">CSV/TSV and bounded XLSX slice, no account or server processing. By default, files stay in this tab's worker memory. Reload clears the session. You may explicitly save one workspace on this browser and resume it later. This is not a replacement for the desktop workflow.</p>
+    <p class="sub">CSV/TSV, bounded XLSX and dBASE III DBF slice, no account or server processing. By default, files stay in this tab's worker memory. Reload clears the session. You may explicitly save one workspace on this browser and resume it later. This is not a replacement for the desktop workflow.</p>
     <nav class="steps" aria-label="Worksheet sections">
       <a href="#open-heading">Open file</a><a href="#mapping-heading">Review amounts</a><a href="#worksheet-heading">Worksheet</a><a href="#workspace-heading">Saved workspace</a>
     </nav>
     <section aria-labelledby="open-heading">
       <h2 id="open-heading" tabindex="-1">1. Open an original local file</h2>
-      <p>Up to 10 MiB, 20,000 rows, 160 columns and 500,000 cells. Standard non-macro XLSX reads only the first visible worksheet, with bounded archive expansion; displayed formatting is not interpreted. The worksheet and worker assets must load. No source data is uploaded.</p>
-      <label for="source">Choose or replace original UTF-8 CSV/TSV or standard XLSX</label>
+      <p>Up to 10 MiB, 20,000 rows, 160 columns and 500,000 cells. Standard non-macro XLSX reads only the first visible worksheet, with bounded archive expansion; displayed formatting is not interpreted. DBF admits only dBASE III-compatible 0x03 without memo, explicit Windows-1252 language driver 0x03, and fixed C/N/D/L fields. NVL/unknown encodings need a local UTF-8 export from source software. The worksheet and worker assets must load. No source data is uploaded.</p>
+      <label for="source">Choose or replace original UTF-8 CSV/TSV, standard XLSX or bounded DBF</label>
       <div class="actions">
-        <input id="source" type="file" accept=".csv,.tsv,.xlsx" aria-describedby="source-help">
+        <input id="source" type="file" accept=".csv,.tsv,.xlsx,.dbf" aria-describedby="source-help">
         <button id="clear" type="button">Cancel / clear local session</button>
       </div>
       <p id="source-help" class="hint">Opening another file replaces this tab's dataset, not a previously saved copy.</p>

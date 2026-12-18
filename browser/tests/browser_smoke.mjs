@@ -6,6 +6,7 @@ import os from 'node:os';
 import { chromium } from 'playwright';
 import { fileURLToPath } from 'node:url';
 import { parseLocalFile } from '../src/local_projection.ts';
+import { makeDbfFixture } from './dbf_fixture.ts';
 import { DOC_REL, normalWorksheet, xlsxParts, zipParts } from './xlsx_fixture.ts';
 
 import { headersFor } from '../scripts/static-policy.mjs';
@@ -360,6 +361,56 @@ try {
     assert.match(await page.locator('#view-status').textContent(),/No grouped records match/);
     assert.equal(await page.locator('#worksheet-scroll').getAttribute('aria-busy'),'false');
   }
+  // The DBF raw-byte parser remains lazy and runs inside the restricted worker.
+  await page.locator('#clear').click();
+  const dbfBytes=makeDbfFixture();
+  assert.ok(!requests.some(r=>r.url.includes('dbf_local-')), 'other formats do not fetch DBF parser');
+  await page.locator('#source').setInputFiles({name:'unknown.nvl',mimeType:'application/octet-stream',buffer:dbfBytes});
+  await page.locator('#status').filter({hasText:'NVL format is not inferred'}).waitFor();
+  assert.ok(!requests.some(r=>r.url.includes('dbf_local-')));
+  await page.locator('#source').setInputFiles({name:'synthetic.dbf',mimeType:'application/octet-stream',buffer:dbfBytes});
+  await page.locator('#source-info').filter({hasText:'5 physical records, 1 deleted record(s) excluded'}).waitFor();
+  assert.match(await page.locator('#table-provenance').textContent(),/physical record indices including gaps/);
+  assert.match(await page.locator('#source-info').textContent(),/Windows-1252/);
+  assert.ok(requests.some(r=>r.url.includes('dbf_local-')), 'DBF worker lazy asset fetched');
+  await page.locator('#counts').filter({hasText:'3 grouped records · 3 amounts need review'}).waitFor();
+  await page.locator('#column').selectOption('TOT_FC'); await page.locator('#currency').selectOption('USD');
+  await page.locator('#semantics').selectOption('line'); await page.locator('#confirmed').check(); await page.locator('#save').click();
+  await page.locator('#rows tr').first().locator('td').nth(5).filter({hasText:/^9007199254740993\.11$/}).waitFor();
+  await page.locator('#counts').filter({hasText:'3 grouped records · 1 amount needs review'}).waitFor();
+  assert.match(await page.locator('#rows').textContent(),/Café €/);
+  const [dbfCsv]=await Promise.all([page.waitForEvent('download'),page.locator('#export').click()]);
+  const dbfCsvPath=path.join(downloadDir,'dbf-grouped.csv'); await dbfCsv.saveAs(dbfCsvPath);
+  const dbfCsvText=await fs.readFile(dbfCsvPath,'utf8');
+  assert.match(dbfCsvText,/9007199254740993\.11/);
+  assert.match(dbfCsvText,/0;2/);
+  assert.match(dbfCsvText,/DBF physical record provenance/);
+  const [dbfXlsx]=await Promise.all([page.waitForEvent('download'),page.locator('#export-xlsx').click()]);
+  const dbfXlsxPath=path.join(downloadDir,'dbf-grouped.xlsx'); await dbfXlsx.saveAs(dbfXlsxPath);
+  const dbfReport=await parseLocalFile(new File([await fs.readFile(dbfXlsxPath)],'dbf-grouped.xlsx'));
+  assert.deepEqual(dbfReport.rows.map(row=>row['Exact amount (USD)']),['9007199254740993.11','Needs review','0']);
+  assert.deepEqual(dbfReport.rows.map(row=>row['Source row indices (zero-based)']),['0;2','3','4']);
+  const [dbfOriginal]=await Promise.all([page.waitForEvent('download'),page.locator('#original').click()]);
+  const dbfOriginalPath=path.join(downloadDir,'original.dbf'); await dbfOriginal.saveAs(dbfOriginalPath);
+  assert.deepEqual(await fs.readFile(dbfOriginalPath),dbfBytes);
+  await page.locator('#persist-confirm').check(); await page.locator('#persist').click();
+  await page.locator('#workspace-status').filter({hasText:'Local workspace saved on this browser'}).waitFor();
+  await page.reload({waitUntil:'networkidle'});
+  assert.equal(await page.locator('#rows tr').count(),0);
+  await page.locator('#resume').click();
+  await page.locator('#workspace-status').filter({hasText:'Saved workspace resumed with its reviewed mapping'}).waitFor();
+  await page.locator('#rows tr').first().locator('td').nth(5).filter({hasText:/^9007199254740993\.11$/}).waitFor();
+  await page.locator('#source-info').filter({hasText:'1 deleted record(s) excluded'}).waitFor();
+  const [dbfSaved]=await Promise.all([page.waitForEvent('download'),page.locator('#saved-original').click()]);
+  const dbfSavedPath=path.join(downloadDir,'saved.dbf'); await dbfSaved.saveAs(dbfSavedPath);
+  assert.deepEqual(await fs.readFile(dbfSavedPath),dbfBytes);
+  await page.locator('#delete-confirm').check(); await page.locator('#delete-workspace').click();
+  await page.locator('#workspace-status').filter({hasText:'No saved workspace remains'}).waitFor();
+  const corruptDbf=Buffer.from(dbfBytes); corruptDbf[29]=0;
+  await page.locator('#source').setInputFiles({name:'unsupported.dbf',mimeType:'application/octet-stream',buffer:corruptDbf});
+  await page.locator('#status').filter({hasText:'Unsupported or unmarked encoding'}).waitFor();
+  assert.equal(await page.locator('#rows tr').count(),0);
+  assert.equal(await page.locator('#export').isDisabled(),true);
   // Server evidence covers dedicated worker requests as well as document
   // requests, even on Chromium builds that don't expose every worker response.
   for(const file of manifest.files.filter(file=>file.path.startsWith('assets/'))) {
@@ -398,7 +449,7 @@ try {
       await response.arrayBuffer();
     }
   }
-  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, exact filtered subtotal and public monthly aggregate, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, desktop and 390/320 px independent scroll, keyboard focus, exact amount and provenance readability, draft/empty/error states, CSP fetch blocked, and no data/network requests.');
+  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, exact filtered subtotal and public monthly aggregate, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, desktop and 390/320 px independent scroll, keyboard focus, exact amount and provenance readability, draft/empty/error states, bounded DBF lazy import, exact physical positions and totals, CP1252, byte backup, snapshot restore, CSV/XLSX export, unknown NVL and unmarked encoding refusal, CSP fetch blocked, and no data/network requests.');
 } finally {
   await browser?.close();
   await fs.rm(downloadDir,{recursive:true,force:true});

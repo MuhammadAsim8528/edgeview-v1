@@ -21,7 +21,7 @@ port.onmessage = async ({ data: request }) => {
         const nextDataset = await parseLocalFile(request.file);
         const nextProjection = projectLocalDataset(nextDataset, null);
         dataset = nextDataset; projected = nextProjection; revision++;
-        port.postMessage({ id, kind: 'imported', columns: dataset.columns, sourceRows: dataset.rows.length, revision, ...(dataset.sourceInfo ? { sourceInfo: dataset.sourceInfo } : {}) });
+        port.postMessage({ id, kind: 'imported', columns: dataset.columns, sourceRows: dataset.rows.length, revision, ...(dataset.sourceInfo ? { sourceInfo: dataset.sourceInfo } : {}), ...(dataset.dbfInfo ? { dbfInfo: dataset.dbfInfo } : {}) });
       } finally { importing = false; }
       return;
     }
@@ -50,13 +50,13 @@ port.onmessage = async ({ data: request }) => {
         exporting = true;
         try {
           const { exportReviewedXlsx } = await import('./xlsx_export');
-          const xlsx = await exportReviewedXlsx(snapshot, dataset.sourceInfo);
+          const xlsx = await exportReviewedXlsx(snapshot, dataset.sourceInfo, dataset.dbfInfo);
           if (request.expectedView !== displayedView || filtered !== snapshot) throw new Error('View changed. Refresh before downloading.');
           port.postMessage({ id, kind: 'exported-xlsx', xlsx });
         } finally { exporting = false; }
         return;
       }
-      const csv = new Blob([exportReviewedCsv(filtered,dataset?.sourceInfo)], {type:'text/csv;charset=utf-8'});
+      const csv = new Blob([exportReviewedCsv(filtered,dataset?.sourceInfo,dataset?.dbfInfo)], {type:'text/csv;charset=utf-8'});
       port.postMessage({ id, kind: 'exported', csv }); return;
     }
     throw new Error('Unsupported local request.');
