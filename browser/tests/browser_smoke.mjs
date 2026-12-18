@@ -8,17 +8,25 @@ import { fileURLToPath } from 'node:url';
 import { parseLocalFile } from '../src/local_projection.ts';
 import { DOC_REL, normalWorksheet, xlsxParts, zipParts } from './xlsx_fixture.ts';
 
+import { headersFor } from '../scripts/static-policy.mjs';
+import { verifyStaticManifest } from '../scripts/static-distribution.mjs';
+
 const root = fileURLToPath(new URL('../dist/',import.meta.url));
-const csp = "default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'none'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'";
-const staticPaths = new Set(['/','/index.html',...((await fs.readdir(path.join(root,'assets'))).map(name=>'/assets/'+name))]);
+const manifest=verifyStaticManifest(root);
+const mount='/release/worksheet/';
+const staticPaths=new Map();
+for(const prefix of ['/',mount]) {
+  staticPaths.set(prefix,'index.html');
+  for(const file of manifest.files) staticPaths.set(prefix+file.path,file.path);
+  staticPaths.set(prefix+'static-manifest.json','static-manifest.json');
+}
 const requests = [];
 const server = http.createServer(async (req,res) => {
   requests.push({ method:req.method, url:req.url });
   if (req.method !== 'GET' || !staticPaths.has(req.url)) { res.writeHead(404).end(); return; }
-  const location = req.url === '/' ? 'index.html' : req.url.slice(1);
-  const type = location.endsWith('.js') ? 'text/javascript' : location.endsWith('.css') ? 'text/css' : 'text/html';
+  const location=staticPaths.get(req.url);
   try {
-    res.writeHead(200,{'Content-Type':type,'Content-Security-Policy':csp,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
+    res.writeHead(200,headersFor(location));
     res.end(await fs.readFile(path.join(root,location)));
   } catch { res.writeHead(404).end(); }
 });
@@ -38,10 +46,35 @@ try {
     }
     return route.continue();
   });
-  const page = await context.newPage();
-  const errors = [];
+  const errors=[], headerFailures=[], headerChecks=[];
+  const observed=new Set();
+  context.on('response',response=>{
+    const url=new URL(response.url()), relative=staticPaths.get(url.pathname);
+    if(url.origin!==origin || !relative) return;
+    observed.add(url.pathname);
+    headerChecks.push((async()=>{
+      try {
+        const actual=await response.allHeaders();
+        for(const [name,value] of Object.entries(headersFor(relative))) {
+          if(actual[name.toLowerCase()]!==value) headerFailures.push({path:url.pathname,name,actual:actual[name.toLowerCase()]});
+        }
+        if(response.status()!==200) headerFailures.push({path:url.pathname,status:response.status()});
+      } catch(error) { headerFailures.push({path:url.pathname,error:String(error)}); }
+    })());
+  });
+  // Root and nested mount load the same artifact without a host-specific build.
+  const rootPage=await context.newPage();
+  rootPage.on('pageerror',error=>errors.push(error.message));
+  await rootPage.goto(origin+'/',{waitUntil:'networkidle'});
+  await rootPage.locator('#source').waitFor({state:'attached'});
+  assert.ok(observed.has('/'),'root document loaded');
+  assert.ok([...observed].some(url=>url.startsWith('/assets/index-')&&url.endsWith('.js')),'root JavaScript entry loaded');
+  await rootPage.close();
+
+  const page=await context.newPage();
   page.on('pageerror',error=>errors.push(error.message));
-  await page.goto(origin,{waitUntil:'networkidle'});
+  await page.goto(origin+mount,{waitUntil:'networkidle'});
+  assert.equal(new URL(page.url()).pathname,mount);
   assert.ok(!(await page.evaluate(async()=>await indexedDB.databases())).some(db=>db.name==='edgeview-local-workspace'), 'no workspace database is opened by default');
   const source = Buffer.from('Shipment ID,Date,Country,Importer,Exporter,Item,TOT_FC\r\nS1,2026-09-01,Kenya,Buyer,Seller,A,100\r\nS1,2026-09-01,Kenya,Buyer,Seller,B,100\r\nS1,2026-09-01,Uganda,Buyer,Seller,C,25\r\n');
   await page.locator('#source').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:source});
@@ -262,12 +295,28 @@ try {
   await page.locator('#status').filter({hasText:'External or unsupported XLSX relationships'}).waitFor();
   assert.equal(await page.locator('#rows tr').count(),0);
   assert.equal(await page.locator('#export').isDisabled(),true);
+  // Server evidence covers dedicated worker requests as well as document
+  // requests, even on Chromium builds that don't expose every worker response.
+  for(const file of manifest.files.filter(file=>file.path.startsWith('assets/'))) {
+    assert.ok(requests.some(request=>request.url===mount+file.path),'missing nested asset request: '+file.path);
+  }
+  assert.ok(observed.has(mount),'nested document loaded');
+  await Promise.all(headerChecks);
+  assert.deepEqual(headerFailures,[],'actual browser responses must carry canonical CSP, MIME and cache policy');
   assert.deepEqual(external,[]);
   assert.deepEqual(unexpected,[]);
   assert.ok(requests.every(request=>request.method==='GET' && staticPaths.has(request.url)), 'static GET assets only; no source data requests');
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log('PASS Chromium local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, CSP fetch blocked, and no data/network requests.');
+  for(const prefix of ['/',mount]) {
+    for(const relative of [...manifest.files.map(file=>file.path),'static-manifest.json']) {
+      const response=await fetch(origin+prefix+relative);
+      assert.equal(response.status,200);
+      for(const [name,value] of Object.entries(headersFor(relative))) assert.equal(response.headers.get(name),value,relative+' '+name);
+      await response.arrayBuffer();
+    }
+  }
+  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, CSP fetch blocked, and no data/network requests.');
 } finally {
   await browser?.close();
   await fs.rm(downloadDir,{recursive:true,force:true});

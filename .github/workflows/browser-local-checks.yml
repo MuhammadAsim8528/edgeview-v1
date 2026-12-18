@@ -32,6 +32,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run verify:static
       - run: npx playwright install --with-deps chromium --only-shell
       # Only synthetic data. Smoke server accepts static GET assets and the
       # browser blocks all other requests; no package publication or deployment.
