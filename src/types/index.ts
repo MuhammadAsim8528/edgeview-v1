@@ -248,7 +248,9 @@ export type ActiveTab = 'files' | 'summary' | 'country' | 'stats' | 'contacts' |
 
 export interface GlobalStatsSummary {
   total_records: number;
-  total_value: number;
+  total_value: number | null;
+  total_value_decimal?: string | null;
+  unresolved_count?: number;
   total_countries: number;
   total_companies: number;
 }
@@ -256,54 +258,70 @@ export interface GlobalStatsSummary {
 export interface StatsCountryItem {
   country: string;
   importers_count: number;
-  total_value: number;
+  total_value: number | null;
+  total_value_decimal?: string | null;
+  unresolved_count?: number;
   records_count: number;
 }
 
 export interface StatsImporterItem {
   importer: string;
   exporters_count: number;
-  total_value: number;
+  total_value: number | null;
+  total_value_decimal?: string | null;
+  unresolved_count?: number;
   shipments_count: number;
 }
 
 export interface ImporterStatsSummary {
   country: string;
   importer: string;
-  total_export_value: number;
+  total_export_value: number | null;
+  total_export_value_decimal?: string | null;
+  unresolved_count?: number;
   total_exporters: number;
   total_shipments: number;
 }
 
 export interface ProductRepetitionItem {
   product: string;
-  quantity: number;
+  quantity: number | string | null;
   unit: string;
   shipments: number;
-  total_value: number;
-  percentage: number;
+  total_value: number | null;
+  total_value_decimal?: string | null;
+  unresolved_count?: number;
+  percentage: number | null;
 }
 
 export interface ExporterDistributionItem {
   exporter: string;
   products_count: number;
   shipments: number;
-  total_value: number;
-  percentage: number;
+  total_value: number | null;
+  total_value_decimal?: string | null;
+  unresolved_count?: number;
+  percentage: number | null;
 }
 
 export interface ShipmentDetailItem {
   date: string;
   invoice_no: string;
   product: string;
-  quantity: number;
+  quantity: number | string | null;
   unit: string;
-  total_value: number;
+  total_value: number | null;
+  total_value_decimal?: string | null;
+  unresolved_count?: number;
   exporter: string;
   importer: string;
   country: string;
   hs_code?: string;
   raw_row?: Record<string, any>;
+  grouping_status?: string;
+  amount_status?: string;
+  amount_reason?: string;
+  source_row_indices?: number[];
 }
 
 export interface HistoryFileItem {

@@ -1,0 +1,120 @@
+import { spawn } from 'node:child_process';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { unusedTestPort } from './test-server-port.mjs';
+
+const port = Number(process.env.EDGEVIEW_RELEASE_TEST_PORT || await unusedTestPort());
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid isolated test port.');
+const base = `http://127.0.0.1:${port}`;
+const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-release-smoke-'));
+const isolatedEnv = {
+  ...process.env,
+  PORT: String(port),
+  NODE_ENV: 'test',
+  EDGEVIEW_TEST_MODE: '1',
+  EDGEVIEW_TEST_DB_DIR: testRoot,
+  EDGEVIEW_JSON_DB: path.join(testRoot, 'persistence.json'),
+  EDGEVIEW_SQLITE_DB: path.join(testRoot, 'operational.db'),
+  EDGEVIEW_V1_DATA_DIR: path.join(testRoot, 'runs'),
+  EDGEVIEW_CONFIG: path.join(testRoot, 'config.json'),
+  SERPER_API_KEY: '',
+  HUNTER_API_KEY: '',
+  NVIDIA_API_KEY: '',
+  GROQ_API_KEY: '',
+  FIRECRAWL_API_KEY: '',
+  TAVILY_API_KEY: '',
+  EXA_API_KEY: '',
+  LINKUP_API_KEY: '',
+  APIFY_API_KEY: '',
+  GEMINI_API_KEY: '',
+};
+const child = spawn(process.execPath, ['dist/server.cjs'], {
+  cwd: process.cwd(),
+  env: isolatedEnv,
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+
+let stderr = '';
+child.stderr.on('data', chunk => { stderr += String(chunk); });
+
+async function waitForHealth() {
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null || child.signalCode !== null) throw new Error('Isolated release server exited before becoming healthy.');
+    let response;
+    try {
+      response = await fetch(`${base}/api/health`);
+    } catch {}
+    if (response?.ok) {
+      const identity = await response.clone().json();
+      if (identity.app?.pid !== child.pid) throw new Error('Test port belongs to a different process; no mutations permitted.');
+      return response;
+    }
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  throw new Error(`release server did not become healthy: ${stderr.slice(-1000)}`);
+}
+
+async function get(route) {
+  const response = await fetch(base + route);
+  assert.equal(response.status, 200, route);
+  return response.json();
+}
+
+try {
+  await waitForHealth();
+  const fixture = [
+    'Date,Importer,Exporter,Country,Item,INVOICE_NO,Total Value (USD),Original extra',
+    '2026-01-01,Alpha,Maker,Kenya,A,1,12.000001,original A',
+    '2026-01-02,Alpha,Other Maker,Kenya,B,2,0.100001,original B',
+    '2026-01-03,Alpha,Maker,Kenya,C,3,100,original C',
+    '2026-01-03,Alpha,Maker,Kenya,D,3,100,original D',
+    '2026-01-01,Alpha,Maker,Uganda,Z,1,999,original Z',
+  ].join('\n');
+  const upload = new FormData();
+  upload.append('file', new Blob([fixture]), 'synthetic-stats.csv');
+  const uploaded = await fetch(base + '/api/files/upload', { method: 'POST', body: upload });
+  const body = await uploaded.json();
+  assert.equal(uploaded.status, 201, JSON.stringify(body));
+  const id = body.data.id;
+  const query = new URLSearchParams({ country: 'Kenya', importer: 'Alpha', start_date: '2026-01-01', end_date: '2026-01-02' });
+  const stats = await get('/api/stats/files/' + id + '/analysis?' + query);
+  assert.equal(stats.summary.total_export_value_decimal, '12.100002');
+  assert.equal(stats.summary.unresolved_count, 0);
+  assert.equal(stats.shipments.length, 2);
+  assert.deepEqual(stats.shipments.map(row => row.total_value_decimal), ['12.000001', '0.100001']);
+  assert.deepEqual(stats.products.map(row => row.total_value_decimal), ['12.000001', '0.100001']);
+  assert.deepEqual(stats.exporters.map(row => row.total_value_decimal), ['12.000001', '0.100001']);
+  const fileView = await get('/api/files/' + id + '/data?' + new URLSearchParams(stats.view_filters));
+  assert.equal(fileView.view_revision, stats.view_revision);
+  assert.equal(fileView.total_count, stats.shipments.length);
+  assert.deepEqual(fileView.rows.map(row => row._edgeview_amount_decimal), stats.shipments.map(row => row.total_value_decimal));
+  const payload = { dataset: 'stats', format: 'csv', title: 'Synthetic stats', records: [], fileSource: {
+    fileId: id, mode: 'view', expectedCount: stats.shipments.length, revision: stats.view_revision, filters: stats.view_filters,
+  } };
+  const exported = await fetch(base + '/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  assert.equal(exported.status, 200);
+  const csv = await exported.text();
+  assert.ok(csv.includes('12.000001') && csv.includes('0.100001'));
+  assert.ok(!csv.includes('999') && !csv.includes('original Z'));
+  const stale = await fetch(base + '/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...payload, fileSource: { ...payload.fileSource, revision: 'a'.repeat(64) } }) });
+  assert.equal(stale.status, 400, 'stale analysis export must reject');
+  const uncertain = await get('/api/stats/files/' + id + '/analysis?country=Kenya&importer=Alpha');
+  assert.equal(uncertain.summary.total_export_value_decimal, null);
+  assert.equal(uncertain.summary.unresolved_count, 1);
+  assert.equal(uncertain.summary.known_subtotal_decimal, '12.100002');
+  assert.equal(uncertain.shipments.length, 3);
+  const unresolved = uncertain.shipments.find(row => row.amount_status === 'review');
+  assert.equal(unresolved.total_value_decimal, null);
+  assert.equal(unresolved.source_row_indices.length, 2);
+  assert.ok(uncertain.products.every(row => row.percentage === null));
+  const mixedCountry = await get('/api/stats/files/' + id + '/analysis?country=ALL&importer=Alpha');
+  assert.equal(mixedCountry.shipments.length, 0, 'country required for importer identity');
+  console.log('PASS HTTP grouped record/chart/export exact decimal reconciliation, review state, country scope, and revision rejection');
+} finally {
+  child.kill();
+  await new Promise(resolve => child.once('exit', resolve));
+  fs.rmSync(testRoot, { recursive: true, force: true });
+}

@@ -29,16 +29,6 @@ export function selectFileViewRows(rawRows: Record<string, any>[], query: Record
       rows = rows.filter((r) => String(r.Importer || r.importer || '').toLowerCase() === importerFilter);
     }
 
-    if (startDate || endDate) {
-      rows = rows.filter((r) => {
-        const d = String(r.Date || r.date || '').trim();
-        if (!d) return true;
-        if (startDate && d < startDate) return false;
-        if (endDate && d > endDate) return false;
-        return true;
-      });
-    }
-
     if (isGrouped) {
       const sourceIndexes = rows.map(row => rowIndexes.get(row)!);
       rows = groupShipmentRows(rows).map(row => {
@@ -46,6 +36,19 @@ export function selectFileViewRows(rawRows: Record<string, any>[], query: Record
         return Array.isArray(indices) ? {
           ...row, _edgeview_source_row_indices: indices.map(index => sourceIndexes[index]),
         } : row;
+      });
+    }
+
+    if (startDate || endDate) {
+      rows = rows.filter((r) => {
+        let d = String(r.Date || r.date || '').trim();
+        if (/^\d{8}$/.test(d)) d = d.slice(0,4) + '-' + d.slice(4,6) + '-' + d.slice(6);
+        // Unknown dates cannot be admitted into an explicitly bounded interval.
+        if (!/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(d)) return false;
+        const day = d.slice(0,10);
+        if (startDate && day < startDate) return false;
+        if (endDate && day > endDate) return false;
+        return true;
       });
     }
 

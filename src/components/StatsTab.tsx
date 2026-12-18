@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { processAndValidateExportResponse } from '../utils/exportValidator';
 import { safeFetchJson } from '../utils/safeFetch';
 import {
@@ -50,6 +50,18 @@ interface StatsTabProps {
 
 type PeriodMode = 'full' | 'yearly' | 'monthly' | 'custom';
 type SortField = 'date' | 'invoice_no' | 'product' | 'quantity' | 'total_value' | 'exporter';
+function statsMoney(value: number | null | undefined, exact?: string | null): string {
+  if (value === null || exact === null) return 'Needs review';
+  if (typeof exact === 'string') return '$' + exact;
+  return value === undefined ? '—' : formatFullCurrency(value);
+}
+function statsPercent(value: number | null): string {
+  return value === null ? '—' : value + '%';
+}
+function statsQuantity(value: number | string | null): string {
+  return value === null ? 'Needs review' : String(value);
+}
+
 
 export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSelectFile, onOpenExport }) => {
   // Global Metrics State
@@ -72,6 +84,14 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
 
   // UI & Filter Search States
   const [isLoadingStats, setIsLoadingStats] = useState<boolean>(false);
+  const analysisRequest = useRef(0);
+  const selectedFileRef = useRef(selectedFileId);
+  selectedFileRef.current = selectedFileId;
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [analysisSnapshot, setAnalysisSnapshot] = useState<{ scope: string; revision: string; filters: Record<string, string> } | null>(null);
+  const analysisScope = JSON.stringify([selectedFileId, selectedCountry, selectedImporter, startDate, endDate]);
+  const analysisIsCurrent = analysisSnapshot?.scope === analysisScope;
+
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [productSearch, setProductSearch] = useState<string>('');
   const [exporterSearch, setExporterSearch] = useState<string>('');
@@ -178,13 +198,53 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
       });
   }, [historyFiles, historyFileSearch, historyFileSortField, historyFileSortDir]);
 
+  // For a selected file, use one atomic grouped snapshot for all charts, rows and export.
+  const loadFileAnalysis = async () => {
+    if (!selectedFileId) return;
+    const request = ++analysisRequest.current;
+    const scope = analysisScope;
+    setIsLoadingStats(true);
+    setAnalysisError(null);
+    setAnalysisSnapshot(null);
+    const params = new URLSearchParams({ country: selectedCountry, importer: selectedImporter, start_date: startDate, end_date: endDate });
+    const result = await safeFetchJson<any>('/api/stats/files/' + encodeURIComponent(selectedFileId) + '/analysis?' + params);
+    if (request !== analysisRequest.current) return;
+    setIsLoadingStats(false);
+    if (!result.ok || !result.data) {
+      setAnalysisError(result.error || 'Could not load grouped file analysis.');
+      setGlobalStats(null); setCountries([]); setImporters([]); setImporterSummary(null);
+      setProducts([]); setExporters([]); setShipments([]);
+      return;
+    }
+    const data = result.data;
+    setGlobalStats(data.overview);
+    setCountries(data.countries);
+    setImporters(data.importers);
+    const nextImporter = data.importers[0]?.importer || '';
+    if (selectedCountry !== 'ALL' && nextImporter !== selectedImporter && !data.importers.some((item: StatsImporterItem) => item.importer.toLowerCase() === selectedImporter.toLowerCase())) {
+      setSelectedImporter(nextImporter);
+    } else {
+      setImporterSummary(data.summary); setProducts(data.products); setExporters(data.exporters); setShipments(data.shipments);
+      setAnalysisSnapshot({ scope, revision: data.view_revision, filters: data.view_filters });
+    }
+    setCurrentPage(1);
+    setSelectedExporterFilter('');
+  };
+
+  useEffect(() => {
+    if (!selectedFileId) return;
+    loadFileAnalysis();
+    return () => { analysisRequest.current++; };
+  }, [analysisScope]);
+
   // 1. Fetch Global Summary & Country List
   useEffect(() => {
-    fetchGlobalData();
+    if (!selectedFileId) fetchGlobalData();
     fetchHistoryFiles();
   }, [selectedFileId, files]);
 
   const fetchGlobalData = async () => {
+    if (selectedFileId) return loadFileAnalysis();
     try {
       const fileParam = selectedFileId ? `?file_id=${selectedFileId}` : '';
       const [sumRes, countRes] = await Promise.all([
@@ -192,6 +252,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
         safeFetchJson<StatsCountryItem[]>(`/api/stats/countries${fileParam}`),
       ]);
 
+      if (selectedFileRef.current) return;
       if (sumRes.ok && sumRes.data) {
         setGlobalStats(sumRes.data);
       }
@@ -206,7 +267,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
 
   // 2. Fetch Importers when Country changes
   useEffect(() => {
-    fetchImportersForCountry(selectedCountry);
+    if (!selectedFileId) fetchImportersForCountry(selectedCountry);
   }, [selectedCountry, selectedFileId]);
 
   const fetchImportersForCountry = async (cName: string, preserveSelectedImporter?: string) => {
@@ -215,6 +276,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
       const encodedCountry = encodeURIComponent(cName || 'ALL');
       const { ok, data } = await safeFetchJson<StatsImporterItem[]>(`/api/stats/countries/${encodedCountry}/importers${fileParam}`);
 
+      if (selectedFileRef.current) return;
       if (ok && Array.isArray(data)) {
         const impList = data;
         setImporters(impList);
@@ -235,17 +297,17 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
 
   const handleCountryChange = (cName: string) => {
     setSelectedCountry(cName);
+    if (selectedFileId) { setSelectedImporter(''); return; }
     fetchImportersForCountry(cName, '');
   };
 
   // 3. Load Stats & Detailed Shipments when selected importer changes
   useEffect(() => {
-    if (selectedImporter) {
-      loadImporterStats();
-    }
-  }, [selectedImporter]);
+    if (!selectedFileId && selectedImporter) loadImporterStats();
+  }, [selectedImporter, selectedCountry, startDate, endDate, selectedFileId]);
 
   const loadImporterStats = async () => {
+    if (selectedFileId) return loadFileAnalysis();
     if (!selectedImporter) return;
     setIsLoadingStats(true);
     setCurrentPage(1);
@@ -266,6 +328,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
         safeFetchJson<any[]>(`/api/stats/importers/${encodeURIComponent(selectedImporter)}/shipments${queryStr}`),
       ]);
 
+      if (selectedFileRef.current) return;
       if (sumRes.ok && sumRes.data) {
         const sumData = sumRes.data;
         setImporterSummary(sumData);
@@ -305,10 +368,12 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
       return;
     }
     setSelectedImporter(impName);
+    if (selectedFileId) return;
 
     try {
       const fileParam = selectedFileId ? `file_id=${selectedFileId}` : '';
       const sumRes = await safeFetchJson<ImporterStatsSummary>(`/api/stats/importers/${encodeURIComponent(impName)}/summary?${fileParam}`);
+      if (selectedFileRef.current) return;
       if (sumRes.ok && sumRes.data) {
         const sumData = sumRes.data;
         const extractedCountry = sumData.country;
@@ -319,6 +384,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
 
           // 3 & 4. Fetch importers for country and update company filter dropdown
           const impRes = await safeFetchJson<StatsImporterItem[]>(`/api/stats/countries/${encodeURIComponent(extractedCountry)}/importers?${fileParam}`);
+          if (selectedFileRef.current) return;
           if (impRes.ok && impRes.data) {
             setImporters(impRes.data);
           }
@@ -334,6 +400,17 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
 
   const handleExportCSV = async () => {
     if (!selectedImporter) return;
+
+    if (selectedFileId && onOpenExport) {
+      if (!analysisIsCurrent || !analysisSnapshot || !shipments.length) return;
+      onOpenExport({
+        dataset: 'stats', title: 'Grouped importer analysis: ' + selectedImporter, records: [],
+        fileSource: { fileId: selectedFileId, mode: 'view', expectedCount: shipments.length, revision: analysisSnapshot.revision, filters: analysisSnapshot.filters },
+        filenamePrefix: 'EdgeView_Stats_' + selectedImporter.replace(/[^a-zA-Z0-9_-]/g, '_'),
+      });
+      return;
+    }
+    if (selectedFileId) return; // no legacy CSV fallback for grouped snapshot
 
     if (onOpenExport) {
       const cleanName = selectedImporter.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -475,7 +552,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">History / Stats Dashboard</h1>
           </div>
           <p className="text-xs text-gray-400 mt-1">
-            Persisted trade activity analytics, country-to-importer drill-down, and invoice shipment details.
+            {selectedFileId ? 'Grouped analysis from the selected dataset. Amounts with unknown currency or semantics require review.' : 'Legacy cross-file analytics; select a dataset for reconciled shipment totals.'}
           </p>
         </div>
 
@@ -488,6 +565,9 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
         </button>
       </div>
 
+      {analysisError && <div role="alert" className="text-rose-400 text-xs">{analysisError}</div>}
+      {selectedFileId && selectedCountry === 'ALL' && <div className="text-gray-400 text-xs">Choose a country before selecting an importer. Company names from different countries are not merged.</div>}
+      {selectedFileId && importerSummary?.unresolved_count ? <div className="text-amber-400 text-xs">{importerSummary.unresolved_count} grouped amounts need review; complete totals and percentage shares are unavailable.</div> : null}
       {/* Top Summary KPI Cards (Issue 1: Number Overflow fixed) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Records */}
@@ -498,7 +578,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
           <div className="min-w-0 flex-1 overflow-hidden">
             <div className="text-xs text-gray-400 font-medium truncate">Total Records</div>
             <div className="text-xl sm:text-2xl font-extrabold text-white font-mono mt-0.5 truncate text-ellipsis">
-              {globalStats ? globalStats.total_records.toLocaleString() : '—'}
+              {globalStats && (!selectedFileId || analysisIsCurrent) ? globalStats.total_records.toLocaleString() : '—'}
             </div>
           </div>
         </div>
@@ -512,13 +592,13 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
             <div className="text-xs text-gray-400 font-medium truncate">Total Value (USD)</div>
             <div
               className="text-xl sm:text-2xl font-extrabold text-[#10b981] font-mono mt-0.5 truncate text-ellipsis"
-              title={globalStats ? formatFullCurrency(globalStats.total_value) : ''}
+              title={globalStats && (!selectedFileId || analysisIsCurrent) ? statsMoney(globalStats.total_value, globalStats.total_value_decimal) : ''}
             >
-              {globalStats ? formatCurrency(globalStats.total_value) : '—'}
+              {globalStats && (!selectedFileId || analysisIsCurrent) ? statsMoney(globalStats.total_value, globalStats.total_value_decimal) : '—'}
             </div>
-            {globalStats && globalStats.total_value >= 1000000 && (
+            {globalStats && globalStats.total_value !== null && globalStats.total_value >= 1000000 && (
               <div className="text-[10px] text-gray-400 font-mono truncate">
-                {formatFullCurrency(globalStats.total_value)}
+                {statsMoney(globalStats.total_value, globalStats.total_value_decimal)}
               </div>
             )}
           </div>
@@ -532,7 +612,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
           <div className="min-w-0 flex-1 overflow-hidden">
             <div className="text-xs text-gray-400 font-medium truncate">Total Countries</div>
             <div className="text-xl sm:text-2xl font-extrabold text-white font-mono mt-0.5 truncate text-ellipsis">
-              {globalStats ? globalStats.total_countries : '—'}
+              {globalStats && (!selectedFileId || analysisIsCurrent) ? globalStats.total_countries : '—'}
             </div>
           </div>
         </div>
@@ -545,7 +625,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
           <div className="min-w-0 flex-1 overflow-hidden">
             <div className="text-xs text-gray-400 font-medium truncate">Total Importers</div>
             <div className="text-xl sm:text-2xl font-extrabold text-white font-mono mt-0.5 truncate text-ellipsis">
-              {globalStats ? globalStats.total_companies : '—'}
+              {globalStats && (!selectedFileId || analysisIsCurrent) ? globalStats.total_companies : '—'}
             </div>
           </div>
         </div>
@@ -796,7 +876,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
               ) : (
                 importers.map((imp) => (
                   <option key={imp.importer} value={imp.importer}>
-                    {imp.importer} ({formatCurrency(imp.total_value)})
+                    {imp.importer} ({statsMoney(imp.total_value, imp.total_value_decimal)})
                   </option>
                 ))
               )}
@@ -886,7 +966,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
       </div>
 
       {/* 3. Main Dashboard Stats for Selected Importer */}
-      {selectedImporter ? (
+      {selectedImporter && (!selectedFileId || analysisIsCurrent) ? (
         <div className="space-y-6">
           {/* Header & Importer Summary Row */}
           <div className="bg-[#1a1a1a] border border-[#262626] rounded-xl p-5 space-y-4 shadow-sm">
@@ -907,11 +987,11 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
 
               <button
                 onClick={handleExportCSV}
-                disabled={isExporting}
+                disabled={isExporting || isLoadingStats || (Boolean(selectedFileId) && (!analysisIsCurrent || !shipments.length))}
                 className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-[#10b981] hover:bg-[#0d9668] text-white text-xs font-semibold shadow-xs transition-colors shrink-0 disabled:opacity-50"
               >
                 <Download className="w-4 h-4" />
-                <span>{isExporting ? 'Exporting...' : 'Export Full History & Invoices'}</span>
+                <span>{isExporting ? 'Exporting...' : 'Export Selected Scope & Invoices'}</span>
               </button>
             </div>
 
@@ -921,12 +1001,12 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
                 <div className="text-[11px] text-gray-400 uppercase font-semibold truncate">Total Export Value</div>
                 <div
                   className="text-lg sm:text-xl font-bold text-[#10b981] font-mono mt-1 truncate text-ellipsis"
-                  title={formatFullCurrency(importerSummary?.total_export_value || 0)}
+                  title={statsMoney(importerSummary?.total_export_value, importerSummary?.total_export_value_decimal)}
                 >
-                  {formatCurrency(importerSummary?.total_export_value || 0)}
+                  {statsMoney(importerSummary?.total_export_value, importerSummary?.total_export_value_decimal)}
                 </div>
                 <div className="text-[10px] text-gray-400 font-mono mt-0.5 truncate">
-                  {formatFullCurrency(importerSummary?.total_export_value || 0)}
+                  {statsMoney(importerSummary?.total_export_value, importerSummary?.total_export_value_decimal)}
                 </div>
               </div>
 
@@ -971,16 +1051,16 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
                           {p.product}
                         </span>
                         <div className="flex items-center space-x-2 font-mono text-[11px]">
-                          <span className="text-gray-400" title={formatFullCurrency(p.total_value)}>
-                            {formatCurrency(p.total_value)}
+                          <span className="text-gray-400" title={statsMoney(p.total_value, p.total_value_decimal)}>
+                            {statsMoney(p.total_value, p.total_value_decimal)}
                           </span>
-                          <span className="text-[#10b981] font-bold">{p.percentage}%</span>
+                          <span className="text-[#10b981] font-bold">{statsPercent(p.percentage)}</span>
                         </div>
                       </div>
                       <div className="w-full bg-[#242424] h-2.5 rounded-full overflow-hidden">
                         <div
                           className={`h-full ${BAR_COLORS[idx % BAR_COLORS.length]} transition-all duration-500 rounded-full`}
-                          style={{ width: `${Math.max(p.percentage, 3)}%` }}
+                          style={{ width: `${(p.percentage ?? 0)}%` }}
                         />
                       </div>
                     </div>
@@ -1010,16 +1090,16 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
                           {e.exporter}
                         </span>
                         <div className="flex items-center space-x-2 font-mono text-[11px]">
-                          <span className="text-gray-400" title={formatFullCurrency(e.total_value)}>
-                            {formatCurrency(e.total_value)}
+                          <span className="text-gray-400" title={statsMoney(e.total_value, e.total_value_decimal)}>
+                            {statsMoney(e.total_value, e.total_value_decimal)}
                           </span>
-                          <span className="text-blue-400 font-bold">{e.percentage}%</span>
+                          <span className="text-blue-400 font-bold">{statsPercent(e.percentage)}</span>
                         </div>
                       </div>
                       <div className="w-full bg-[#242424] h-2.5 rounded-full overflow-hidden">
                         <div
                           className={`h-full ${BAR_COLORS[(idx + 1) % BAR_COLORS.length]} transition-all duration-500 rounded-full`}
-                          style={{ width: `${Math.max(e.percentage, 3)}%` }}
+                          style={{ width: `${(e.percentage ?? 0)}%` }}
                         />
                       </div>
                     </div>
@@ -1164,13 +1244,13 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
                           {s.product}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono text-gray-300">
-                          {s.quantity.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 })}
+                          {statsQuantity(s.quantity)}
                         </td>
                         <td className="py-2.5 px-4 text-center font-mono text-xs text-gray-400">
                           <span className="px-1.5 py-0.5 bg-[#2a2a2a] rounded text-[10px]">{s.unit}</span>
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono text-white font-semibold whitespace-nowrap" title={formatFullCurrency(s.total_value)}>
-                          {formatFullCurrency(s.total_value)}
+                        <td className="py-2.5 px-4 text-right font-mono text-white font-semibold whitespace-nowrap" title={statsMoney(s.total_value, s.total_value_decimal)}>
+                          {statsMoney(s.total_value, s.total_value_decimal)}
                         </td>
                         <td className="py-2.5 px-4 font-medium text-gray-300 max-w-xs truncate" title={s.exporter}>
                           {s.exporter}
@@ -1230,7 +1310,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
                   <span>Products Exported (With Repetition Tracking)</span>
                 </h3>
                 <p className="text-[11px] text-gray-400 mt-0.5">
-                  Tracks total quantity, shipment repetition count, and export value per product.
+                  For grouped shipments, multiple products share one product-set row; amounts are not duplicated across individual products.
                 </p>
               </div>
 
@@ -1272,7 +1352,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
                           {p.product}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono text-gray-300">
-                          {p.quantity.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 })}
+                          {statsQuantity(p.quantity)}
                         </td>
                         <td className="py-2.5 px-4 text-center font-mono text-xs text-gray-400">
                           <span className="px-1.5 py-0.5 bg-[#2a2a2a] rounded text-[10px]">{p.unit}</span>
@@ -1282,11 +1362,11 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
                             {p.shipments} {p.shipments === 1 ? 'time' : 'times'}
                           </span>
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono text-white font-semibold" title={formatFullCurrency(p.total_value)}>
-                          {formatFullCurrency(p.total_value)}
+                        <td className="py-2.5 px-4 text-right font-mono text-white font-semibold" title={statsMoney(p.total_value, p.total_value_decimal)}>
+                          {statsMoney(p.total_value, p.total_value_decimal)}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono text-[#10b981] font-bold">
-                          {p.percentage}%
+                          {statsPercent(p.percentage)}
                         </td>
                       </tr>
                     ))
@@ -1351,11 +1431,11 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
                         <td className="py-2.5 px-4 text-center font-mono text-gray-300">
                           {e.shipments}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono text-white font-semibold" title={formatFullCurrency(e.total_value)}>
-                          {formatFullCurrency(e.total_value)}
+                        <td className="py-2.5 px-4 text-right font-mono text-white font-semibold" title={statsMoney(e.total_value, e.total_value_decimal)}>
+                          {statsMoney(e.total_value, e.total_value_decimal)}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono text-blue-400 font-bold">
-                          {e.percentage}%
+                          {statsPercent(e.percentage)}
                         </td>
                       </tr>
                     ))
@@ -1397,7 +1477,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
                 {Object.entries(selectedRawRecord).map(([key, value]) => (
                   <div key={key} className="flex flex-col sm:flex-row sm:items-center justify-between py-1 border-b border-[#222222] last:border-0">
                     <span className="text-gray-400 font-medium">{key}:</span>
-                    <span className="text-emerald-400 font-semibold break-all">{String(value)}</span>
+                    <span className="text-emerald-400 font-semibold break-all">{typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value)}</span>
                   </div>
                 ))}
               </div>

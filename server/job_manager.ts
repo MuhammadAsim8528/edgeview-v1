@@ -297,7 +297,11 @@ export function projectDeterministicContactFields(run: Pick<V1Run, 'company_name
     ...publicProfiles.map(result => String(result.url || '')),
     ...contactPages.flatMap(result => result.links || []),
   ].filter((url: string) => usefulSocialUrl(url, String(run.company_name || ''))).map(canonicalSocialUrl).filter(Boolean))].slice(0, 50);
-  const citedClaims = run.evidence_workspace?.accepted_claims || [];
+  // Stored labels are historical evidence, not authority. Recheck them
+  // against the currently attributable domain before projecting trusted data.
+  // The immutable raw run and rejected/accepted claims remain untouched.
+  const citedClaims = (run.evidence_workspace?.accepted_claims || []).filter(claim => Boolean(officialDomain)
+    && (claim.source_type !== 'official' || sameDomainOrSubdomain(claim.source_url, officialDomain)));
   const citedEmails = citedClaims.filter(claim => claim.field === 'email' && claim.source_type === 'official').map(claim => claim.value.toLowerCase()).filter(value => attributableEmail(value, officialDomain));
   const citedPhones = citedClaims.filter(claim => claim.field === 'phone' && claim.source_type === 'official').map(claim => claim.value).filter(value => validPhone(value) && isCountryCompatiblePhone(value, String(run.country || '')));
   const addresses = [...new Set([
@@ -310,7 +314,7 @@ export function projectDeterministicContactFields(run: Pick<V1Run, 'company_name
   for (const leader of structuredLeadersFromOfficialPages(officialPages, companyName)) {
     leaderMap.set(leader.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), leader);
   }
-  for (const leader of leadershipFromLinkedInResults(results, companyName)) {
+  for (const leader of officialDomain ? leadershipFromLinkedInResults(results, companyName) : []) {
     if (!leaderMap.has(leader.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim())) {
       leaderMap.set(leader.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), leader);
     }

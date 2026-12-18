@@ -221,6 +221,34 @@ const unresolvedProjection = projectDeterministicContactFields({
 });
 assert.deepEqual(unresolvedProjection.contact_persons, [], 'LinkedIn-only people remain evidence and are not projected without resolved company identity');
 
+// Old immutable runs may already label a wrong-country result as official.
+const staleOfficialEvidence = projectDeterministicContactFields({
+  company_name: 'Fixture Biologics Limited',
+  country: 'Kenya',
+  identity_resolution: { official_domain: 'fixturebiologics.co.ug', confidence: 'high', candidates: [] },
+  results: [{ provider: 'serper', status: 'success', url: 'https://fixturebiologics.co.ug/about', title: 'Fixture Biologics Limited', snippet: 'Headquarters in Uganda', metadata: {} }] as any,
+  evidence_workspace: { chunks: [], rejected_claims: [], accepted_claims: [
+    { field: 'phone', value: '+254 700 123456', source_result_id: 'x', source_url: 'https://fixturebiologics.co.ug/contact', source_type: 'official', quote: 'Phone +254 700 123456' },
+    { field: 'address', value: 'Synthetic foreign address', source_result_id: 'x', source_url: 'https://fixturebiologics.co.ug/contact', source_type: 'official', quote: 'Synthetic foreign address' },
+  ] },
+});
+assert.deepEqual(staleOfficialEvidence.phones_list, []);
+assert.deepEqual(staleOfficialEvidence.addresses, []);
+assert.deepEqual(staleOfficialEvidence.evidence, [], 'old source labels cannot override the newly resolved country identity');
+const mixedOfficialEvidence = projectDeterministicContactFields({
+  company_name: 'Fixture Biologics Limited',
+  country: 'Kenya',
+  identity_resolution: { official_domain: 'fixturebiologics.co.ke', confidence: 'high', candidates: [] },
+  results: [],
+  evidence_workspace: { chunks: [], rejected_claims: [], accepted_claims: [
+    { field: 'address', value: 'Local synthetic address', source_result_id: 'ke', source_url: 'https://fixturebiologics.co.ke/contact', source_type: 'official', quote: 'Local synthetic address' },
+    { field: 'address', value: 'Foreign synthetic address', source_result_id: 'ug', source_url: 'https://fixturebiologics.co.ug/contact', source_type: 'official', quote: 'Foreign synthetic address' },
+  ] },
+});
+assert.deepEqual(mixedOfficialEvidence.addresses, ['Local synthetic address']);
+assert.equal(mixedOfficialEvidence.evidence.length, 1);
+
+
 const ordinaryEmployee = projectDeterministicContactFields({
   company_name: 'Target Company',
   identity_resolution: { official_domain: 'target.example', confidence: 'high', candidates: [] },

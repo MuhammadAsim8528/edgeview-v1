@@ -8,6 +8,7 @@ import { db } from './server/db';
 import { parseFile } from './server/parsers';
 import { normalizeRow } from './server/grouping';
 import { fileViewRevision, selectFileViewRows, resolveFileExportSource, validateFileExportSource } from './server/file_view';
+import { projectShipmentRows, STATS_COLUMNS } from './server/stats_projection';
 import { computeSummary } from './server/summary';
 import { statsRouter } from './server/stats_router';
 import { uploadRouter } from './server/routes/upload';
@@ -1707,14 +1708,22 @@ app.post('/api/export', async (req, res) => {
     }
 
     if (payload.fileSource !== undefined) {
-      if (!['files', 'summary'].includes(payload.dataset) || payload.selectedRows?.length || payload.records?.length) {
+      if (!['files', 'summary', 'stats'].includes(payload.dataset) || payload.selectedRows?.length || payload.records?.length) {
         throw new ExportValidationError('File exports must use one source only.');
       }
       validateFileExportSource(payload.fileSource);
       const file = db.files.get(payload.fileSource.fileId);
       if (!file) return res.status(404).json({ error: 'File no longer exists. Refresh before exporting.' });
       const resolved = resolveFileExportSource(file, payload.fileSource);
-      payload = { ...payload, ...resolved };
+      if (payload.dataset === 'stats') {
+        if (payload.fileSource.mode !== 'view' || payload.fileSource.filters?.group_shipments !== 'true'
+          || !payload.fileSource.filters.country || payload.fileSource.filters.country.toLowerCase() === 'all' || !payload.fileSource.filters.importer) {
+          throw new ExportValidationError('Stats export requires a selected country and importer.');
+        }
+        payload = { ...payload, records: projectShipmentRows(resolved.records, file.rows), columns: STATS_COLUMNS };
+      } else {
+        payload = { ...payload, ...resolved };
+      }
     }
     const { buffer, contentType, filename, failedFormats } = await processExportRequest(payload);
 

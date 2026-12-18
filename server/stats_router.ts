@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { db } from './db';
+import { fileStatsAnalysis } from './stats_projection';
 import { getHistoryFilesFromDb, deleteFileFromHistory } from './sqlite_persistence';
 import { getSafeContentDisposition } from './utils/header_encoder';
 
@@ -101,6 +102,22 @@ function filterByDate(rows: ReturnType<typeof extractRowData>[], start?: string,
     return true;
   });
 }
+
+// One atomic grouped dataset snapshot for the selected-file dashboard.
+statsRouter.get('/files/:fileId/analysis', (req: Request, res: Response) => {
+  try {
+    const file = db.files.get(String(req.params.fileId));
+    if (!file) return res.status(404).json({ error: 'Selected file no longer exists.' });
+    const filters = {
+      country: parseQueryString(req.query.country), importer: parseQueryString(req.query.importer),
+      start_date: parseQueryString(req.query.start_date), end_date: parseQueryString(req.query.end_date),
+    };
+    if (Object.values(filters).some(value => value.length > 2000)) return res.status(400).json({ error: 'Invalid analysis filter.' });
+    return res.json(fileStatsAnalysis(file, filters));
+  } catch (error: any) {
+    return res.status(500).json({ error: error?.message || 'Failed to calculate grouped analysis' });
+  }
+});
 
 // 1. GET /api/stats/summary -> Global top level stats
 statsRouter.get('/summary', (req: Request, res: Response) => {

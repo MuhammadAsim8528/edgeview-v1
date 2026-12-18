@@ -91,6 +91,7 @@ jobs:
       - run: node scripts/history-production-runtime.test.mjs
       - run: node scripts/release-isolation.test.mjs
       - run: npm run test:release
+      - run: node scripts/file-stats-reconciliation.test.mjs
       - run: npm run package:windows
       - run: npm run verify:package
       - run: node scripts/backup-runtime.test.mjs ../../outputs/EdgeView-V1-Windows/scripts/backup-runtime.mjs
