@@ -85,6 +85,7 @@ try {
   await page.locator('#source').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:source});
   await page.locator('#counts').filter({hasText:'2 grouped records · 2 amounts need review'}).waitFor();
   assert.equal(await page.locator('#rows tr').count(),2);
+  assert.match(await page.locator('#view-summary').textContent(),/3 distinct source rows.*2 unresolved groups.*No known USD subtotal/);
   assert.match(await page.locator('#source-name').textContent(),/synthetic\.csv/);
   assert.match(await page.locator('#table-provenance').textContent(),/Zero-based parsed record indices/);
   await page.locator('#column').selectOption('TOT_FC');
@@ -95,6 +96,7 @@ try {
   await page.locator('#counts').filter({hasText:'2 grouped records · 0 amounts need review'}).waitFor();
   assert.equal(await page.evaluate(()=>document.activeElement?.id),'save','keyboard focus survives chained mapping and view updates');
   assert.equal(await page.locator('#rows tr').first().locator('td').nth(5).textContent(),'200');
+  assert.match(await page.locator('#view-summary').textContent(),/Known USD subtotal: 225 /);
   await page.locator('#semantics').selectOption('repeated-header');
   await page.locator('#confirmed').check();
   await page.locator('#save').click();
@@ -107,6 +109,7 @@ try {
   const [grouped] = await Promise.all([page.waitForEvent('download'),page.locator('#export').click()]);
   const groupedPath = path.join(downloadDir,'grouped.csv'); await grouped.saveAs(groupedPath);
   const groupedCsv = await fs.readFile(groupedPath,'utf8');
+  assert.match(await page.locator('#view-summary').textContent(),/1 group.*2 distinct source rows.*Known USD subtotal: 100 /);
   assert.ok(groupedCsv.includes('"Kenya"') && groupedCsv.includes('"100"') && !groupedCsv.includes('Uganda'));
   const [original] = await Promise.all([page.waitForEvent('download'),page.locator('#original').click()]);
   const originalPath = path.join(downloadDir,'original.csv'); await original.saveAs(originalPath);
@@ -365,6 +368,23 @@ try {
   assert.ok(observed.has(mount),'nested document loaded');
   await Promise.all(headerChecks);
   assert.deepEqual(headerFailures,[],'actual browser responses must carry canonical CSP, MIME and cache policy');
+  await page.locator('#clear').click();
+  // Published US Census January and February 2025 Canada export aggregates,
+  // converted from millions of nominal USD. No personal data or source requests.
+  const publicMonthly=Buffer.from('Date,Country,Item,USD\n2025-01-01,Canada,Monthly exports,27246200000\n2025-02-01,Canada,Monthly exports,28406500000\n');
+  await page.locator('#source').setInputFiles({name:'public-monthly.csv',mimeType:'text/csv',buffer:publicMonthly});
+  await page.locator('#counts').filter({hasText:'2 grouped records · 2 amounts need review'}).waitFor();
+  await page.locator('#column').selectOption('USD');
+  await page.locator('#currency').selectOption('USD');
+  await page.locator('#semantics').selectOption('line');
+  await page.locator('#confirmed').check();
+  await page.locator('#save').click();
+  await page.locator('#view-summary').filter({hasText:'Known USD subtotal: 55652700000'}).waitFor();
+  await page.locator('#country').fill('Mexico');
+  await page.locator('#filter').click();
+  await page.locator('#view-summary').filter({hasText:'No matching records; no subtotal'}).waitFor();
+  await page.locator('#clear').click();
+  assert.equal(await page.locator('#view-summary').textContent(),'No applied view summary yet.');
   assert.deepEqual(external,[]);
   assert.deepEqual(unexpected,[]);
   assert.ok(requests.every(request=>request.method==='GET' && staticPaths.has(request.url)), 'static GET assets only; no source data requests');
@@ -378,7 +398,7 @@ try {
       await response.arrayBuffer();
     }
   }
-  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, desktop and 390/320 px independent scroll, keyboard focus, exact amount and provenance readability, draft/empty/error states, CSP fetch blocked, and no data/network requests.');
+  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, exact filtered subtotal and public monthly aggregate, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, desktop and 390/320 px independent scroll, keyboard focus, exact amount and provenance readability, draft/empty/error states, CSP fetch blocked, and no data/network requests.');
 } finally {
   await browser?.close();
   await fs.rm(downloadDir,{recursive:true,force:true});

@@ -1,4 +1,4 @@
-import type { DisplayRow, Filters, Mapping, XlsxSourceInfo } from './local_projection';
+import type { DisplayRow, Filters, Mapping, XlsxSourceInfo, ViewSummary } from './local_projection';
 export type WorkerRequest =
   | { id: number; kind: 'import'; file: File }
   | { id: number; kind: 'mapping'; mapping: Mapping | null; expectedRevision: number }
@@ -7,7 +7,7 @@ export type WorkerRequest =
 export type WorkerResponse =
   | { id: number; kind: 'imported'; columns: string[]; sourceRows: number; revision: number; sourceInfo?: XlsxSourceInfo }
   | { id: number; kind: 'mapped'; revision: number }
-  | { id: number; kind: 'viewed'; rows: DisplayRow[]; total: number; unresolved: number; page: number; revision: number; view: string }
+  | { id: number; kind: 'viewed'; rows: DisplayRow[]; total: number; unresolved: number; page: number; revision: number; view: string; summary: ViewSummary }
   | { id: number; kind: 'exported'; csv: Blob }
   | { id: number; kind: 'exported-xlsx'; xlsx: Blob }
   | { id: number; kind: 'error'; error: string };

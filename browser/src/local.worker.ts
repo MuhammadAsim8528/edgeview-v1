@@ -1,4 +1,4 @@
-import { LIMITS, parseLocalFile, projectLocalDataset, filterLocalRows, exportReviewedCsv, type LocalDataset, type DisplayRow } from './local_projection';
+import { LIMITS, parseLocalFile, projectLocalDataset, filterLocalRows, summarizeLocalView, exportReviewedCsv, type LocalDataset, type DisplayRow } from './local_projection';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 const port = self as unknown as { onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null; postMessage(value: WorkerResponse): void };
@@ -37,8 +37,9 @@ port.onmessage = async ({ data: request }) => {
       filtered = filterLocalRows(projected, request.filters);
       const page = Math.min(request.page, Math.max(1, Math.ceil(filtered.length / LIMITS.page)));
       displayedView = revision + ':' + (++viewSequence);
+      const summary = summarizeLocalView(filtered);
       port.postMessage({ id, kind: 'viewed', rows: filtered.slice((page-1)*LIMITS.page,page*LIMITS.page),
-        total: filtered.length, unresolved: filtered.filter(row => row.amount === null).length, page, revision, view: displayedView });
+        total: filtered.length, unresolved: summary.unresolvedGroups, page, revision, view: displayedView, summary });
       return;
     }
     if (request.kind === 'export' || request.kind === 'export-xlsx') {

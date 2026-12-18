@@ -116,11 +116,15 @@ function dateIdentity(row: Row): { value: string; conflict: boolean } {
 type Decimal = { unscaled: bigint; scale: number };
 
 function parseDecimal(input: string): Decimal | null {
+  return parseDecimalWithLimit(input, 96);
+}
+
+function parseDecimalWithLimit(input: string, maxLength: number): Decimal | null {
   let value = input.trim();
   // Accept only conventional grouping commas, not arbitrary text or ambiguous decimal separators.
   if (/^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(value)) value = value.replace(/,/g, '');
   const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(value);
-  if (!match || value.length > 96) return null;
+  if (!match || value.length > maxLength) return null;
   const exp = Number(match[4] ?? 0);
   if (!Number.isInteger(exp) || Math.abs(exp) > 50) return null;
   let scale = (match[3]?.length ?? 0) - exp;
@@ -154,6 +158,22 @@ function exactScalar(decimal: Decimal): number | string {
 function sumDecimal(values: Decimal[]): Decimal {
   const scale = values.reduce((max, value) => Math.max(max, value.scale), 0);
   return { scale, unscaled: values.reduce((sum, value) => sum + value.unscaled * (10n ** BigInt(scale - value.scale)), 0n) };
+}
+
+/** Exact addition of canonical grouped decimal strings, not source inputs.
+ * Source parser's 96-character/50 exponent bounds plus 20k browser rows
+ * bound each group to at most 151 integer digits and 146 fractional
+ * digits plus sign and decimal point (300 chars conservatively). */
+export function sumGroupedDecimalTexts(values: readonly string[]): string | null {
+  if (!values.length || values.length > 20000) return null;
+  const parsed: Decimal[] = [];
+  for (const value of values) {
+    if (!/^-?\d+(?:\.\d+)?$/.test(value)) return null;
+    const decimal = parseDecimalWithLimit(value, 300);
+    if (!decimal || decimalText(decimal) !== value) return null;
+    parsed.push(decimal);
+  }
+  return decimalText(sumDecimal(parsed));
 }
 
 function readDecimal(row: Row, keys: readonly string[]): Decimal | null {

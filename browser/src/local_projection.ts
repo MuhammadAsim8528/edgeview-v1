@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import { groupShipmentRows, type ShipmentGroupingOptions } from '../../server/grouping';
+import { groupShipmentRows, sumGroupedDecimalTexts, type ShipmentGroupingOptions } from '../../server/grouping';
 
 import { LIMITS, supportedLocalFileName } from './limits';
 export { LIMITS } from './limits';
@@ -88,6 +88,31 @@ export function projectLocalDataset(dataset: LocalDataset, mapping: Mapping | nu
       sourceFormulaCache:formulaCacheNote(dataset.sourceInfo),
     } : {}),
   }));
+}
+
+export type ViewSummary = { groups: number; sourceRows: number | null; knownGroups: number; unresolvedGroups: number;
+  knownUsdSubtotal: string | null; coverage: 'empty' | 'unreviewed' | 'partial' | 'resolved' | 'inconsistent' };
+
+export function summarizeLocalView(rows: DisplayRow[]): ViewSummary {
+  const indices = new Set<number>(), amounts: string[] = [];
+  let consistent = true;
+  for (const row of rows) {
+    if (!row.sourceIndices.length) consistent = false;
+    for (const index of row.sourceIndices) {
+      if (!Number.isSafeInteger(index) || index < 0 || indices.has(index)) consistent = false;
+      indices.add(index);
+    }
+    if (row.amount !== null) {
+      if (row.amountStatus !== 'known') consistent = false;
+      amounts.push(row.amount);
+    } else if (row.amountStatus === 'known') consistent = false;
+  }
+  const subtotal = amounts.length && consistent ? sumGroupedDecimalTexts(amounts) : null;
+  if (amounts.length && subtotal === null) consistent = false;
+  return { groups: rows.length, sourceRows: consistent ? indices.size : null, knownGroups: amounts.length,
+    unresolvedGroups: rows.length - amounts.length, knownUsdSubtotal: consistent ? subtotal : null,
+    coverage: !consistent ? 'inconsistent' : !rows.length ? 'empty' : !amounts.length ? 'unreviewed' :
+      amounts.length !== rows.length ? 'partial' : 'resolved' };
 }
 
 const folded = (value: string) => value.trim().toLowerCase();

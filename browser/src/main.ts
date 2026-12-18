@@ -135,6 +135,7 @@ function request(value: WorkerRequest) {
 function refresh(newPage = 1) {
   if (!loaded || !worker) return;
   view = '';
+  element('view-summary').textContent = 'Applied view summary updating…';
   request({id: ++counter, kind:'view', filters: appliedFilters, page:newPage});
 }
 function clearSession(label = 'Local session cleared. No working dataset remains.', tone: NoticeTone = 'normal', preservePicker = false) {
@@ -145,7 +146,7 @@ function clearSession(label = 'Local session cleared. No working dataset remains
   if (!preservePicker) source.value = '';
   column.replaceChildren(new Option('Choose original column','')); currency.value = ''; semantics.value = '';
   confirmed.checked = false; country.value = ''; importer.value = ''; product.value = '';
-  rows.replaceChildren(); element('counts').textContent = 'No grouped view yet.'; element('page').textContent = 'No pages';
+  rows.replaceChildren(); element('counts').textContent = 'No grouped view yet.'; element('page').textContent = 'No pages'; element('view-summary').textContent = 'No applied view summary yet.';
   notice(element('mapping-status'), 'Unreviewed; amounts require review.', 'warning');
   for (const el of [sourceName, sourceInfo, tableProvenance]) { el.textContent = ''; el.hidden = true; }
   message(label, tone); controls();
@@ -184,6 +185,7 @@ function receive(response: WorkerResponse) {
       }
       if (!loaded) { clearSession(response.error, 'error'); return; }
       if (pendingMapping) { pendingMapping = null; mappingDraft = true; }
+      if (requestedKind === 'view') element('view-summary').textContent = 'Applied view summary unavailable; apply filters again.';
       viewError = { kind: requestedKind, text: response.error };
       message(response.error, 'error'); controls(); return;
     case 'imported':
@@ -239,6 +241,15 @@ function receive(response: WorkerResponse) {
       worksheetScroll.scrollTo({ top: 0, behavior: 'instant' });
       element('counts').textContent = response.total.toLocaleString() + (response.total === 1 ? ' grouped record · ' : ' grouped records · ')
         + response.unresolved.toLocaleString() + (response.unresolved === 1 ? ' amount needs review' : ' amounts need review');
+      const summary = response.summary;
+      const prefix = 'Applied filtered view (all pages): ' + summary.groups + (summary.groups === 1 ? ' group · ' : ' groups · ');
+      element('view-summary').textContent = prefix + (summary.sourceRows === null ? 'source-row count unavailable' : summary.sourceRows + ' distinct source rows')
+        + ' · ' + summary.knownGroups + (summary.knownGroups === 1 ? ' known USD group · ' : ' known USD groups · ') + summary.unresolvedGroups + (summary.unresolvedGroups === 1 ? ' unresolved group. ' : ' unresolved groups. ')
+        + (summary.coverage === 'inconsistent' ? 'Subtotal withheld: inconsistent source rows or amounts.' :
+          summary.coverage === 'empty' ? 'No matching records; no subtotal.' :
+          summary.coverage === 'unreviewed' ? 'No known USD subtotal; review or verify amounts and currency.' :
+          (summary.coverage === 'partial' ? 'Partial known USD subtotal: ' : 'Known USD subtotal: ') + summary.knownUsdSubtotal
+          + (summary.coverage === 'partial' ? ' (unresolved amounts excluded; not a complete total).' : ' (all displayed group amounts resolved; not an audit of original shipments).'));
       element('page').textContent = total ? 'Page ' + page + ' of ' + Math.ceil(total/LIMITS.page) : 'No pages';
       controls(); break;
     case 'exported-xlsx':
