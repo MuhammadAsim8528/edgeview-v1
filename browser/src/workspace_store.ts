@@ -1,4 +1,4 @@
-import { LIMITS } from './limits';
+import { LIMITS, supportedLocalFileName } from './limits';
 import type { Mapping } from './local_projection';
 
 export const WORKSPACE_DB = 'edgeview-local-workspace';
@@ -25,7 +25,7 @@ function validateOriginal(value: unknown): { name: string; original: Blob; lastM
   const raw = object(value);
   if (raw.schema !== VERSION) throw new Error('Saved workspace schema is unsupported. Nothing was changed.');
   const { name, original, lastModified } = raw;
-  if (typeof name !== 'string' || name.length > 300 || !/\.(csv|tsv)$/i.test(name) || /[\\/\u0000-\u001f]/.test(name)
+  if (typeof name !== 'string' || name.length > 300 || !supportedLocalFileName(name) || /[\\/\u0000-\u001f]/.test(name)
     || !(original instanceof Blob) || original.size <= 0 || original.size > LIMITS.bytes
     || typeof lastModified !== 'number' || !Number.isSafeInteger(lastModified) || lastModified < 0) {
     throw new Error('Saved original file metadata or bytes are invalid. Nothing was changed.');

@@ -40,7 +40,7 @@ test('strict UTF-8, source bounds, quoting and duplicate/reserved headers', asyn
   assert.throws(()=>parseLocalText('A,B\n'+'1,2\n'.repeat(LIMITS.rows+1),','),/row\/cell/);
   await assert.rejects(parseLocalFile(new File([new Uint8Array([0xff,0xfe])],'bad.csv')),/UTF-8/);
   await assert.rejects(parseLocalFile(new File([new Uint8Array(LIMITS.bytes+1)],'large.csv')),/10 MiB/);
-  await assert.rejects(parseLocalFile(new File(['A,B\n1,2'],'bad.xlsx')),/CSV or TSV/);
+  await assert.rejects(parseLocalFile(new File(['A,B\n1,2'],'bad.xls')),/CSV, TSV or standard XLSX/);
   assert.equal((await parseLocalFile(new File([text],'fixture.csv'))).rows.length,3);
 });
 test('derived export escapes formula-like source values and preserves exact money text', () => {

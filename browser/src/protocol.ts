@@ -1,11 +1,11 @@
-import type { DisplayRow, Filters, Mapping } from './local_projection';
+import type { DisplayRow, Filters, Mapping, XlsxSourceInfo } from './local_projection';
 export type WorkerRequest =
   | { id: number; kind: 'import'; file: File }
   | { id: number; kind: 'mapping'; mapping: Mapping | null; expectedRevision: number }
   | { id: number; kind: 'view'; filters: Filters; page: number }
   | { id: number; kind: 'export'; expectedView: string };
 export type WorkerResponse =
-  | { id: number; kind: 'imported'; columns: string[]; sourceRows: number; revision: number }
+  | { id: number; kind: 'imported'; columns: string[]; sourceRows: number; revision: number; sourceInfo?: XlsxSourceInfo }
   | { id: number; kind: 'mapped'; revision: number }
   | { id: number; kind: 'viewed'; rows: DisplayRow[]; total: number; unresolved: number; page: number; revision: number; view: string }
   | { id: number; kind: 'exported'; csv: Blob }

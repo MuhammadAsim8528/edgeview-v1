@@ -1,14 +1,19 @@
 import Papa from 'papaparse';
 import { groupShipmentRows, type ShipmentGroupingOptions } from '../../server/grouping';
 
-import { LIMITS } from './limits';
+import { LIMITS, supportedLocalFileName } from './limits';
 export { LIMITS } from './limits';
 type Row = Record<string, string>;
 export type Mapping = { column: string; currency: 'USD' | 'non-USD' | 'unknown'; semantics: 'line' | 'repeated-header' | 'unknown'; reviewed: true };
 export type Filters = { country: string; importer: string; product: string };
-export type DisplayRow = { date: string; country: string; importer: string; exporter: string; item: string; amount: string | null; amountStatus: string; amountReason: string; grouping: string; sourceIndices: number[] };
+export type DisplayRow = { date: string; country: string; importer: string; exporter: string; item: string; amount: string | null; amountStatus: string; amountReason: string; grouping: string; sourceIndices: number[]; sourceSheet?: string; sourceFormulaCache?: string };
 
-export interface LocalDataset { columns: string[]; rows: Row[]; }
+export type XlsxSourceInfo = { sheet: string; sheetCount: number; formulas: number; uncachedFormulas: number };
+export interface LocalDataset {
+  columns: string[]; rows: Row[];
+  sourceIndices?: number[]; // physical worksheet row positions for XLSX
+  sourceInfo?: XlsxSourceInfo;
+}
 
 export function parseLocalText(text: string, delimiter: ',' | '\t'): LocalDataset {
   // The worker also checks the original byte size before decoding.
@@ -44,8 +49,12 @@ export function parseLocalText(text: string, delimiter: ',' | '\t'): LocalDatase
 }
 
 export async function parseLocalFile(file: File): Promise<LocalDataset> {
-  if (!/\.(csv|tsv)$/i.test(file.name)) throw new Error('Only UTF-8 CSV or TSV is supported in this browser slice.');
+  if (!supportedLocalFileName(file.name)) throw new Error('Only UTF-8 CSV, TSV or standard XLSX is supported in this browser slice.');
   if (!file.size || file.size > LIMITS.bytes) throw new Error('File is empty or exceeds the 10 MiB local limit.');
+  if (/\.xlsx$/i.test(file.name)) {
+    const { parseLocalXlsx } = await import('./xlsx_local');
+    return parseLocalXlsx(file);
+  }
   let text: string;
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()); }
   catch { throw new Error('File is not valid UTF-8 text. Export UTF-8 CSV/TSV and retry.'); }
@@ -63,12 +72,21 @@ function checkedMapping(dataset: LocalDataset, mapping: Mapping | null): Shipmen
 
 /** The desktop's pure grouping module is the sole monetary aggregation implementation. */
 export function projectLocalDataset(dataset: LocalDataset, mapping: Mapping | null): DisplayRow[] {
+  if (dataset.sourceInfo && (!dataset.sourceIndices || dataset.sourceIndices.length !== dataset.rows.length
+    || new Set(dataset.sourceIndices).size !== dataset.rows.length
+    || dataset.sourceIndices.some(index=>!Number.isSafeInteger(index) || index < 1))) {
+    throw new Error('Invalid original worksheet row positions.');
+  }
   return groupShipmentRows(dataset.rows, checkedMapping(dataset, mapping)).map(row => ({
     date: String(row.Date ?? ''), country: String(row.Country ?? ''), importer: String(row.Importer ?? ''),
     exporter: String(row.Exporter ?? ''), item: String(row.Item ?? ''),
     amount: row._edgeview_amount_status === 'known' ? String(row._edgeview_amount_decimal) : null,
     amountStatus: String(row._edgeview_amount_status), amountReason: String(row._edgeview_amount_reason ?? ''),
-    grouping: String(row._edgeview_grouping_status), sourceIndices: row._edgeview_source_row_indices,
+    grouping: String(row._edgeview_grouping_status), sourceIndices: (row._edgeview_source_row_indices as number[]).map(index=>dataset.sourceIndices?.[index] ?? index),
+    ...(dataset.sourceInfo ? {
+      sourceSheet:dataset.sourceInfo.sheet,
+      sourceFormulaCache:formulaCacheNote(dataset.sourceInfo),
+    } : {}),
   }));
 }
 
@@ -80,11 +98,18 @@ export function filterLocalRows(rows: DisplayRow[], filters: Filters): DisplayRo
     (!importer || folded(row.importer) === importer) && (!product || folded(row.item).includes(product)));
 }
 
-export function exportReviewedCsv(rows: DisplayRow[]): string {
+function formulaCacheNote(info: XlsxSourceInfo): string {
+  return info.formulas
+    ? 'Worksheet contains '+info.formulas+' formula cell(s), '+info.uncachedFormulas+' without saved value; saved values only, not recalculated and may be stale.'
+    : 'No formula cells detected in the imported worksheet.';
+}
+
+export function exportReviewedCsv(rows: DisplayRow[], sourceInfo?: XlsxSourceInfo): string {
   // Derived spreadsheet download is formula-injection guarded. Original byte
   // download is a separate UI action and does not use this transformation.
+  const worksheet = !!sourceInfo || rows.some(row=>row.sourceSheet !== undefined);
   return Papa.unparse({
-    fields: ['Date', 'Country', 'Importer', 'Exporter', 'Products', 'Exact amount (USD)', 'Amount status', 'Review reason', 'Grouping status', 'Source row indices (zero-based)'],
-    data: rows.map(row => [row.date,row.country,row.importer,row.exporter,row.item,row.amount ?? 'Needs review',row.amountStatus,row.amountReason,row.grouping,row.sourceIndices.join(';')]),
+    fields: ['Date', 'Country', 'Importer', 'Exporter', 'Products', 'Exact amount (USD)', 'Amount status', 'Review reason', 'Grouping status', 'Source row indices (zero-based)', ...(worksheet ? ['Source worksheet', 'Worksheet formula cache provenance'] : [])],
+    data: rows.map(row => [row.date,row.country,row.importer,row.exporter,row.item,row.amount ?? 'Needs review',row.amountStatus,row.amountReason,row.grouping,row.sourceIndices.join(';'),...(worksheet ? [row.sourceSheet ?? '', row.sourceFormulaCache ?? (sourceInfo ? formulaCacheNote(sourceInfo) : '')] : [])]),
   }, { escapeFormulae: true, quotes: true, newline: '\r\n' });
 }

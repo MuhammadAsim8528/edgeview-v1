@@ -1,5 +1,5 @@
 import './style.css';
-import { LIMITS } from './limits';
+import { LIMITS, supportedLocalFileName } from './limits';
 import type { Mapping, Filters } from './local_projection';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 import { deleteSavedWorkspace, metadataFor, originalFile, readSavedWorkspace, saveWorkspace, snapshotFor, validateSnapshot, type Snapshot } from './workspace_store';
@@ -88,6 +88,7 @@ function clearSession(label = 'Local session cleared. No working dataset remains
   confirmed.checked = false; country.value = ''; importer.value = ''; product.value = '';
   rows.replaceChildren(); element('counts').textContent = ''; element('page').textContent = '';
   element('mapping-status').textContent = 'Unreviewed; amounts require review.';
+  element('source-info').textContent = '';
   message(label); controls();
 }
 function download(blob: Blob, filename: string) {
@@ -118,6 +119,13 @@ function receive(response: WorkerResponse) {
       loaded = true; revision = response.revision;
       column.replaceChildren(new Option('Choose original column',''), ...response.columns.map(name => new Option(name,name)));
       message(response.sourceRows.toLocaleString() + ' product lines loaded in local memory.');
+      if (response.sourceInfo) {
+        const info = response.sourceInfo;
+        element('source-info').textContent = 'First visible worksheet: ' + info.sheet + ' (' + info.sheetCount
+          + ' worksheet(s) in workbook). Numeric cells retain stored text; display styles and date serial conversion are not applied. '
+          + info.formulas + ' formula cell(s) read using saved cache only; ' + info.uncachedFormulas
+          + ' uncached formula(s) blank. Cache may be stale. Source indices are zero-based physical worksheet rows.';
+      }
       if (restoring?.mapping) {
         const mapping = restoring.mapping;
         column.value = mapping.column; currency.value = mapping.currency; semantics.value = mapping.semantics;
@@ -156,7 +164,7 @@ function receive(response: WorkerResponse) {
 
 function openFile(selected: File, recovered?: Snapshot) {
   clearSession('Opening source file in a local worker…');
-  if (!/\.(csv|tsv)$/i.test(selected.name)) { message('Only UTF-8 CSV or TSV is supported.'); return; }
+  if (!supportedLocalFileName(selected.name)) { message('Only UTF-8 CSV, TSV or standard XLSX is supported.'); return; }
   if (!selected.size || selected.size > LIMITS.bytes) { message('File is empty or exceeds the 10 MiB local limit.'); return; }
   file = selected; restoring = recovered ?? null;
   const nextWorker = new Worker(new URL('./local.worker.ts',import.meta.url),{type:'module'});

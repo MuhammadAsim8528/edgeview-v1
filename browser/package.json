@@ -7,10 +7,12 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
-    "test:browser": "node tests/browser_smoke.mjs"
+    "test:browser": "node --import tsx tests/browser_smoke.mjs"
   },
   "dependencies": {
-    "papaparse": "5.7.2"
+    "@zip.js/zip.js": "2.27.0",
+    "papaparse": "5.7.2",
+    "saxes": "6.0.0"
   },
   "devDependencies": {
     "@types/node": "22.14.0",
