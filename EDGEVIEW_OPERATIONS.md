@@ -119,6 +119,21 @@ writers; keep them stopped too. Failed attempts remain explicitly INCOMPLETE
 for inspection. Protected credentials remain bound
 to their Windows user/machine; copying them is not portable key recovery.
 
+### Verify a completed backup and rehearse recovery
+
+Run `npm run verify:backup -- "<completed EdgeView backup folder>"` from an installed source folder. This is read-only: it checks the original generated format-1 manifest, its path inventory, file sizes and SHA-256 values, and refuses incomplete folders, unsafe/duplicate paths, links, missing or unlisted files, malformed/edited manifests and mismatched bytes. Preserve the original completed folder name and manifest; do not edit the manifest to make a check pass. Legacy format-1 manifests without scope fields are accepted as `legacy-standard-root-unverified`, not a completeness guarantee. The reader bounds manifest input to 64 MiB and 250,000 listed files. Safe empty directories under data/uploads are permitted, but empty-directory existence is not part of the manifest's file verification. A successful check proves listed bytes match the manifest, not authenticity/signature, database integrity, credential portability, completeness or external state.
+
+For recovery rehearsal, not an automatic in-place restore:
+
+1. Stop the original backend and all backup/maintenance operations normally. Preserve the original installation and its current runtime files unchanged, and keep a separate completed backup. Check whether the real launch configuration redirects state outside standard-root scope.
+2. Verify the completed backup as above; if verification fails, stop. Keep the original and backup unchanged for recovery investigation.
+3. Extract the **same release package used when the backup was created** into a new, separate clean folder on a supported local filesystem. Do not start it yet or overwrite an existing runtime. Verify that the release package is the intended build and that the destination has no runtime database/data files.
+4. Copy only the verified manifest-listed member files into their same relative paths in the new clean installation, preserving their bytes. Never copy the backup manifest into the application root, rename legacy `pharma_db.json` to `edgeview_db.json`, or overwrite unrelated files. Compare each destination member's SHA-256 and size with the verified manifest before starting. Keep the original backup unmodified. If any copy or validation fails, stop and preserve the failed candidate separately.
+5. Start the separate restored installation and verify the expected dataset/history, original headings/cells and reviewed mapping, grouped totals/provenance and exports; stop normally and restart to verify durability. Check health and any credential recovery separately. Protected credentials are bound to their Windows user/machine; this procedure does not establish portable key recovery.
+6. Only after acceptance, choose the restored installation for use. If it fails, stop it and return to the original preserved installation rather than overwriting it. Never run two installations against shared external runtime state.
+
+The packaged recovery regression uses invented local rows and the same package in two isolated installations, never a user's database. This is not an upgrade-schema migration matrix, a production-data restore, an automatic restore UI, or a filesystem shadow copy.
+
 ### Evidence audit and quarantine
 
 From the source checkout, `node --max-old-space-size=384 --import tsx scripts/maintain-v1-evidence.ts`
