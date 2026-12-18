@@ -70,6 +70,10 @@ jobs:
       - run: node --import tsx server/tests/export_selection_validation.test.ts
       - run: node --import tsx server/tests/export_path_boundary.test.ts
       - run: node --import tsx server/tests/text_parse_budget.test.ts
+      - run: node --import tsx --test server/tests/source_amount_preservation.test.ts
+      - run: node --import tsx server/tests/shipment_grouping_accuracy.test.ts
+      - run: node --import tsx server/tests/deduplication_regression.test.ts
+      - run: node --import tsx --test server/tests/file_export_source.test.ts
       - run: node --import tsx server/tests/history_provenance.test.ts
       - run: node --import tsx server/tests/export_paging_client.test.ts
       - run: node --import tsx server/tests/provider_diagnostic_payload.test.ts
@@ -92,6 +96,7 @@ jobs:
       - run: node scripts/backup-runtime.test.mjs ../../outputs/EdgeView-V1-Windows/scripts/backup-runtime.mjs
       - run: node scripts/package-launch-check.test.mjs
       - run: node scripts/package-cold-runtime.test.mjs
+      - run: node scripts/package-bat-cold-launch.test.mjs
       - run: node scripts/generate-sbom.mjs
       - name: Hash release package
         id: release-files

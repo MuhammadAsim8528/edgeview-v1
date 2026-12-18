@@ -1,3 +1,5 @@
+import { normalizeCountryExact } from '../src/utils/countryNormalizer';
+
 export interface DomainEvidence {
   url: string;
   title?: string;
@@ -126,19 +128,37 @@ const COUNTRY_ALIASES: Record<string, string[]> = {
 
 function countryVariants(country: string): string[] {
   const normalized = country.toLowerCase().replace(/\s+/g, ' ').trim();
-  return COUNTRY_ALIASES[normalized] || [normalized];
+  const canonical = normalizeCountryExact(country).toLowerCase();
+  const names = new Set([normalized, canonical, ...(COUNTRY_ALIASES[normalized] || []), ...(COUNTRY_ALIASES[canonical] || [])]);
+  // Include known reverse spelling variants (e.g. Kazakhstan/Kazakistan).
+  for (const [alias, variants] of Object.entries(COUNTRY_ALIASES)) {
+    if (variants.includes(canonical)) {
+      names.add(alias);
+      for (const variant of variants) names.add(variant);
+    }
+  }
+  return [...names].filter(Boolean);
 }
 
-function countrySupported(domain: string, country: string, evidenceText: string): boolean {
-  const variants = countryVariants(country);
-  if (variants.some(variant => variant && evidenceText.includes(variant))) return true;
-  const suffix = domain.split('.').at(-1) || '';
-  return variants.some(variant => (COUNTRY_SUFFIXES[variant] || []).includes(suffix));
+function countryMentions(evidenceText: string, variants: string[]): string[] {
+  // Complete words and longest phrases first: Nigeria is not Niger;
+  // South Sudan is not Sudan, and northern/southern branches stay distinct.
+  const names = [...new Set([...Object.keys(COUNTRY_SUFFIXES), ...variants])]
+    .filter(name => name.length >= 4)
+    .sort((a, b) => b.length - a.length);
+  const pattern = names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const normalizedEvidence = evidenceText.replace(/[\s\-]+/g, ' ');
+  return [...normalizedEvidence.matchAll(new RegExp(`\\b(?:${pattern})\\b`, 'gi'))].map(match => match[0].toLowerCase());
 }
 
 function countrySuffixSupported(domain: string, country: string): boolean {
   const suffix = domain.split('.').at(-1) || '';
   return countryVariants(country).some(variant => (COUNTRY_SUFFIXES[variant] || []).includes(suffix));
+}
+
+function knownForeignSuffix(domain: string, country: string): boolean {
+  const suffix = domain.split('.').at(-1) || '';
+  return Object.values(COUNTRY_SUFFIXES).some(suffixes => suffixes.includes(suffix)) && !countrySuffixSupported(domain, country);
 }
 
 export function resolveOfficialDomain(companyName: string, country: string, evidence: DomainEvidence[]): DomainResolution {
@@ -158,6 +178,8 @@ export function resolveOfficialDomain(companyName: string, country: string, evid
   }
 
   const candidates: DomainCandidate[] = [];
+  const geographySupport = new Set<string>();
+  const variants = countryVariants(country);
   for (const [domain, items] of grouped) {
     const reasons: string[] = [];
     if (isDirectoryOrPlatformDomain(domain)) {
@@ -177,14 +199,19 @@ export function resolveOfficialDomain(companyName: string, country: string, evid
     const identityRatio = distinctive.length ? titleMatches.length / distinctive.length : 0;
     if (identityRatio >= 0.75) { score += 25; reasons.push('search evidence strongly matches company identity'); }
     else if (identityRatio >= 0.5) { score += 12; reasons.push('search evidence partly matches company identity'); }
-    if (country && evidenceText.includes(country.toLowerCase())) { score += 8; reasons.push('search evidence mentions target country'); }
+    const mentions = countryMentions(evidenceText, variants);
+    const targetMentioned = mentions.some(mention => variants.includes(mention));
+    if (targetMentioned) { score += 8; reasons.push('search evidence mentions target country'); }
     const providers = new Set(items.map(item => item.provider).filter(Boolean));
     if (providers.size >= 2) { score += 10; reasons.push('supported by multiple search providers'); }
     if (items.some(item => Number(item.rank || 99) <= 2)) score += 5;
     // A domain must itself match the company. Repeated directory-style pages or
     // title/snippet mentions alone never establish ownership.
-    const geographicIdentity = countrySupported(domain, country, evidenceText);
-    if (geographicIdentity) reasons.push('domain or evidence matches target country');
+    const geographicIdentity = targetMentioned || countrySuffixSupported(domain, country);
+    if (geographicIdentity) {
+      reasons.push('domain or evidence matches target country');
+      geographySupport.add(domain);
+    }
     else reasons.push('no evidence connects this domain to the target country');
     const domainIdentityRatio = distinctive.length ? matched.length / distinctive.length : 0;
     const compactMatch = compactCompany.length >= 5 && (distinctive.length >= 2
@@ -210,18 +237,23 @@ export function resolveOfficialDomain(companyName: string, country: string, evid
     // company/domain match and near-complete identity evidence; generic-token
     // matches and directory/platform domains cannot qualify.
     const topRanked = items.some(item => Number(item.rank || 99) <= 3);
+    // The country-neutral fallback is not valid when evidence explicitly points
+    // elsewhere. Reject rather than confuse same-name entities in two markets.
+    const foreignGeographicEvidence = knownForeignSuffix(domain, country) || mentions.some(mention => !variants.includes(mention));
     const exactGlobalIdentity = sufficientlySpecificDomain
+      && !foreignGeographicEvidence
       && (compactMatch || coreCompactMatch || exactShortIndustryBrand)
       && identityRatio >= 0.75
       && topRanked
       && score >= 65;
+    if (foreignGeographicEvidence && !geographicIdentity) reasons.push('foreign-country evidence prevents country-neutral fallback');
     if (exactGlobalIdentity && !geographicIdentity) reasons.push('exact top-ranked global identity accepted without a country-bearing domain');
     const accepted = (matched.length > 0 || compactMatch || coreCompactMatch || shortExactAcronym || exactShortIndustryBrand)
       && sufficientlySpecificDomain && identityRatio >= 0.5 && score >= 45 && (geographicIdentity || exactGlobalIdentity);
     if (!accepted) reasons.push('insufficient domain-to-company ownership evidence');
     candidates.push({ domain, score, accepted, reasons, evidence_urls: [...new Set(items.map(i => i.url))] });
   }
-  candidates.sort((a, b) => b.score - a.score || a.domain.localeCompare(b.domain));
+  candidates.sort((a, b) => Number(geographySupport.has(b.domain)) - Number(geographySupport.has(a.domain)) || b.score - a.score || a.domain.localeCompare(b.domain));
   const winner = candidates.find(candidate => candidate.accepted);
   return { official_domain: winner?.domain || '', confidence: winner ? (winner.score >= 70 ? 'high' : 'medium') : 'none', candidates };
 }

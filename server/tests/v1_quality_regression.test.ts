@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { isDirectoryOrPlatformDomain, registrableDomain, resolveOfficialDomain } from '../v1_identity';
 import { validPhone, validBusinessEmail, plausiblePersonName, projectDeterministicContactFields, safeDecodeUriComponent } from '../job_manager';
 import { classifyRunStatus, fallbackIdentityQueries } from '../v1_engine';
+import { selectContactEntity, selectContactCacheRow, applyEnrichmentDetailsToContact } from '../contact_projection';
 
 for (const garbage of ['2022-01-13', '2010-03-19', '2025-04-24', '13.109856', '50412 - 00200']) {
   assert.equal(validPhone(garbage), false, `${garbage} must never be displayed as a phone number`);
@@ -39,6 +40,26 @@ assert.deepEqual(fallbackIdentityQueries('Hyperpharm Ltd', 'Mauritius', 3), [
 assert.equal(classifyRunStatus(0, true, 3), 'PARTIAL', 'successful empty searches are a NOT_FOUND outcome, not an engine failure');
 assert.equal(classifyRunStatus(0, true, 0), 'FAILED', 'a run with no result and no successful search really failed');
 
+// The explicit contact selector is an identity constraint, not a shortcut around country/name.
+const syntheticContacts = [
+  { id: 'ke', company_name: 'Fixture Pharma Ltd', country: 'Kenya', entity_key: 'fixture pharma ltd__kenya', email: 'info@fixture.test' },
+  { id: 'ug', company_name: 'Fixture Pharma Ltd', country: 'Uganda', entity_key: 'fixture pharma ltd__uganda' },
+];
+assert.equal(selectContactEntity(syntheticContacts, { id: 'ke', company_name: 'Fixture Pharma Ltd.', country: 'KE' }), syntheticContacts[0]);
+assert.equal(selectContactEntity(syntheticContacts, { id: 'ke', company_name: 'Fixture Pharma Ltd', country: 'Uganda' }), null);
+assert.equal(selectContactEntity(syntheticContacts, { id: 'ke', company_name: 'Different Company', country: 'Kenya' }), null);
+assert.equal(selectContactEntity(syntheticContacts, { id: 'ke', entity_key: 'fixture pharma ltd__uganda' }), null);
+assert.equal(selectContactEntity(syntheticContacts, { entity_key: 'fixture pharma ltd__kenya', country: 'Uganda' }), null);
+assert.equal(selectContactEntity(syntheticContacts, { company_name: 'Fixture Pharma Ltd' }), null);
+assert.equal(selectContactEntity(syntheticContacts, { id: 'ke', company_name: '???' }), null);
+assert.equal(selectContactEntity(syntheticContacts, { id: 'ke', country: 'Unknown' }), null);
+assert.equal(selectContactEntity(syntheticContacts, { company_name: 'Fixture Pharma Ltd', country: 'UG' }), syntheticContacts[1]);
+const conflictingCacheRow = { company_name: 'fixture pharma ltd__kenya', details_json: JSON.stringify({ country: 'Uganda', email: 'foreign@fixture.test' }) };
+assert.equal(selectContactCacheRow([conflictingCacheRow], syntheticContacts[0]), null);
+const preservedContact = { ...syntheticContacts[0] };
+applyEnrichmentDetailsToContact(preservedContact, { country: 'Uganda', email: 'foreign@fixture.test', invalidate_existing_identity: true });
+assert.deepEqual(preservedContact, syntheticContacts[0], 'foreign evidence must neither overwrite nor invalidate a trusted country contact');
+
 assert.equal(isDirectoryOrPlatformDomain('www.volza.com'), true);
 assert.equal(isDirectoryOrPlatformDomain('trial.medpath.com'), true);
 assert.equal(isDirectoryOrPlatformDomain('slimpharma.com'), false);
@@ -58,6 +79,20 @@ const exactGlobalCom = resolveOfficialDomain('ACME BIOLOGICS LIMITED', 'Kenya', 
   { url: 'https://acmebiologics.com/about', title: 'ACME Biologics Limited', snippet: 'About our company', provider: 'serper', rank: 1 },
 ]);
 assert.equal(exactGlobalCom.official_domain, 'acmebiologics.com', 'an exact top-ranked global company identity must not require the country in the snippet');
+
+const foreignBranchOnly = resolveOfficialDomain('Fixture Biologics Limited', 'Kenya', [
+  { url: 'https://fixturebiologics.co.ug/about', title: 'Fixture Biologics Limited', snippet: 'Headquarters in Uganda', provider: 'serper', rank: 1 },
+]);
+assert.equal(foreignBranchOnly.official_domain, '', 'an exact company name on a foreign country domain cannot establish the requested branch');
+const distinctCountry = resolveOfficialDomain('Fixture Biologics Limited', 'Sudan', [
+  { url: 'https://fixturebiologics.com/about', title: 'Fixture Biologics Limited', snippet: 'Headquarters in South-Sudan', provider: 'serper', rank: 1 },
+]);
+assert.equal(distinctCountry.official_domain, '', 'South Sudan is not geographic evidence for Sudan');
+const matchedCountry = resolveOfficialDomain('Fixture Biologics Limited', 'KE', [
+  { url: 'https://fixturebiologics.com/about', title: 'Fixture Biologics Limited', snippet: 'About our company', provider: 'serper', rank: 1 },
+  { url: 'https://fixturebiologics.co.ke/about', title: 'Fixture Biologics Limited', snippet: 'Kenya', provider: 'serper', rank: 3 },
+]);
+assert.equal(matchedCountry.official_domain, 'fixturebiologics.co.ke', 'explicit country evidence outranks country-neutral exact brand identity');
 
 const pharmatrade = resolveOfficialDomain('PHARMATRADE ETHICALS LTD', 'Kenya', [
   { url: 'https://volza.com/company-profile/pharmatrade-ethicals', title: 'Pharmatrade Ethicals import data', provider: 'serper', rank: 1 },

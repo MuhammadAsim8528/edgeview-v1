@@ -18,6 +18,7 @@ export interface GlobalExportPayload {
   dataset: string; // e.g., 'files' | 'contacts' | 'outreach' | 'country' | 'reports' | 'stats' | 'summary'
   title: string;
   records: any[];
+  fileSource?: { fileId: string; mode: 'raw' | 'view'; expectedCount: number; revision?: string; filters?: Record<string, string> };
   columns?: { key: string; header: string }[];
   selectedRows?: any[];
   filters?: Record<string, any>;
@@ -47,7 +48,7 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
 
   if (!isOpen || !payload) return null;
 
-  const totalRecords = payload.records ? payload.records.length : 0;
+  const totalRecords = payload.fileSource?.expectedCount ?? payload.records?.length ?? 0;
   const selectedCount = payload.selectedRows ? payload.selectedRows.length : 0;
   const effectiveCount = selectedCount > 0 ? selectedCount : totalRecords;
 
@@ -67,6 +68,7 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
         dataset: payload.dataset,
         title: payload.title,
         records: payload.records,
+        fileSource: payload.fileSource,
         columns: payload.columns,
         selectedRows: payload.selectedRows,
         filters: payload.filters,

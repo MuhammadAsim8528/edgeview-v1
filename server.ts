@@ -6,7 +6,8 @@ import compression from 'compression';
 import { createServer as createViteServer } from 'vite';
 import { db } from './server/db';
 import { parseFile } from './server/parsers';
-import { normalizeRow, groupShipmentRows } from './server/grouping';
+import { normalizeRow } from './server/grouping';
+import { fileViewRevision, selectFileViewRows, resolveFileExportSource, validateFileExportSource } from './server/file_view';
 import { computeSummary } from './server/summary';
 import { statsRouter } from './server/stats_router';
 import { uploadRouter } from './server/routes/upload';
@@ -31,13 +32,13 @@ import {
   getConfigPath,
   protectStoredCredentialsAtStartup,
 } from './server/settings';
-import { processExportRequest, transformFullDatasetRecords, FULL_DATASET_COLUMNS, generateCsvData, generateXlsxWorkbook, contactReportColumns, flattenContactReportRows } from './server/export_manager';
+import { processExportRequest, generateCsvData, generateXlsxWorkbook, contactReportColumns, flattenContactReportRows } from './server/export_manager';
 import { buildContactReport } from './server/contact_report_model';
 import { ExportValidationError } from './server/export_validation';
 import { getSafeContentDisposition, getSafeAsciiHeaderValue } from './server/utils/header_encoder';
 import { getBackendLockPath, getProjectRoot, getSqlitePath, isTestProcess } from './server/db_paths';
 import { selectContactEntity } from './server/contact_projection';
-import { canonicalCompanyIdentityKey } from './server/company_identity';
+import { canonicalCompanyIdentityKey, canonicalCountryIdentityKey } from './server/company_identity';
 import { getV1EngineDiagnostics, getV1ProviderMetrics, getV1Run, listV1RunSummaries, runV1Enrichment, resetV1ProviderFailureState } from './server/v1_engine';
 import { persistV1ContactOverlay, projectHistoricalContactFields, stopJobsForShutdown } from './server/job_manager';
 import { installRuntimeLogging, readRuntimeLogs } from './server/runtime_log';
@@ -378,66 +379,7 @@ app.get('/api/files/:id/data', (req, res) => {
     const offset = req.query.offset === undefined ? 0 : Number(req.query.offset);
     if ((req.query.limit !== undefined && (typeof req.query.limit !== 'string' || !/^\d+$/.test(req.query.limit))) || !Number.isInteger(limit) || limit < 1 || limit > 1000
       || (req.query.offset !== undefined && (typeof req.query.offset !== 'string' || !/^\d+$/.test(req.query.offset))) || !Number.isSafeInteger(offset) || offset < 0) return res.status(400).json({ error: 'Pagination requires limit 1–1000 and a non-negative integer offset.' });
-    const search = (req.query.search as string || '').toLowerCase().trim();
-    const sortBy = req.query.sort_by as string;
-    const sortDir = (req.query.sort_dir as string || 'asc').toLowerCase();
-
-    const isGrouped = req.query.group_shipments === 'true' || req.query.group === 'true';
-    const productFilter = (req.query.product as string || '').toLowerCase().trim();
-    const countryFilter = (req.query.country as string || '').toLowerCase().trim();
-    const importerFilter = (req.query.importer as string || '').toLowerCase().trim();
-    const startDate = (req.query.start_date as string || '').trim();
-    const endDate = (req.query.end_date as string || '').trim();
-
-    let rows = (file.rows || []).map(normalizeRow);
-
-    if (isGrouped) {
-      rows = groupShipmentRows(rows);
-    }
-
-    if (productFilter) {
-      rows = rows.filter((r) => String(r.Item || r.item || '').toLowerCase().includes(productFilter));
-    }
-
-    if (countryFilter) {
-      rows = rows.filter((r) => String(r.Country || r.country || '').toLowerCase() === countryFilter);
-    }
-
-    if (importerFilter) {
-      rows = rows.filter((r) => String(r.Importer || r.importer || '').toLowerCase() === importerFilter);
-    }
-
-    if (startDate || endDate) {
-      rows = rows.filter((r) => {
-        const d = String(r.Date || r.date || '').trim();
-        if (!d) return true;
-        if (startDate && d < startDate) return false;
-        if (endDate && d > endDate) return false;
-        return true;
-      });
-    }
-
-    if (search) {
-      rows = rows.filter((r) =>
-        Object.values(r).some((v) => String(v).toLowerCase().includes(search))
-      );
-    }
-
-    if (sortBy) {
-      rows = [...rows].sort((a, b) => {
-        const valA = a[sortBy];
-        const valB = b[sortBy];
-        if (typeof valA === 'number' && typeof valB === 'number') {
-          return sortDir === 'asc' ? valA - valB : valB - valA;
-        }
-        const strA = String(valA ?? '').toLowerCase();
-        const strB = String(valB ?? '').toLowerCase();
-        if (strA < strB) return sortDir === 'asc' ? -1 : 1;
-        if (strA > strB) return sortDir === 'asc' ? 1 : -1;
-        return 0;
-      });
-    }
-
+    const rows = selectFileViewRows(file.rows || [], req.query);
     const paginatedRows = rows.slice(offset, offset + limit);
 
     res.json({
@@ -446,6 +388,7 @@ app.get('/api/files/:id/data', (req, res) => {
       name: file.name,
       total_count: rows.length,
       total_rows: rows.length,
+      view_revision: fileViewRevision(rows, file.columns),
       limit,
       offset,
       columns: file.columns,
@@ -820,26 +763,34 @@ app.post('/api/enrich/company', async (req, res) => {
     const { company_name, id, forceFetch, country, entity_key } = req.body;
     let cleanCompany: string;
     let cleanCountry: string | undefined;
+    let cleanId: string | undefined;
+    let cleanEntityKey: string | undefined;
     try {
       cleanCompany = boundedText(company_name, 'Company name', 300, true)!;
       cleanCountry = boundedText(country, 'Country', 120);
-      boundedText(id, 'Contact id', 200);
-      boundedText(entity_key, 'Entity key', 500);
+      cleanId = boundedText(id, 'Contact id', 200);
+      cleanEntityKey = boundedText(entity_key, 'Entity key', 500);
     } catch (error: any) {
       return res.status(400).json({ success: false, error: error?.message || 'Invalid enrichment input.' });
     }
 
+    if (!canonicalCompanyIdentityKey(cleanCompany) || (cleanCountry && !canonicalCountryIdentityKey(cleanCountry))) {
+      return res.status(400).json({ success: false, error: 'A meaningful company name and country are required for identity-anchored V1 enrichment.' });
+    }
     let resolvedCountry = cleanCountry || '';
     const contactList = Array.from(db.contacts.values());
-    let ctxContact = selectContactEntity(contactList, { id, company_name: cleanCompany, country: resolvedCountry, entity_key });
-    if (!ctxContact && !id && !country && !entity_key) {
+    const ctxContact = selectContactEntity(contactList, { id: cleanId, company_name: cleanCompany, country: resolvedCountry, entity_key: cleanEntityKey });
+    if (!ctxContact && (cleanId || cleanEntityKey)) {
+      return res.status(409).json({ success: false, code: 'CONTACT_IDENTITY_MISMATCH', error: 'Selected contact no longer matches the supplied company or country. Refresh the contact and try again.' });
+    }
+    if (!ctxContact && !cleanId && !cleanCountry && !cleanEntityKey) {
       const matches = contactList.filter((contact) => canonicalCompanyIdentityKey(contact.company_name) === canonicalCompanyIdentityKey(cleanCompany));
       if (matches.length > 1) {
         return res.status(409).json({ success: false, error: 'Company name is ambiguous. Supply contact id, entity_key, or country.' });
       }
     }
-    if (!resolvedCountry && ctxContact) resolvedCountry = String(ctxContact.country || ctxContact.normalized_country || '').trim();
-    if (!resolvedCountry) return res.status(400).json({ success: false, error: 'Country is required for identity-anchored V1 enrichment.' });
+    if (!resolvedCountry && ctxContact) resolvedCountry = canonicalCountryIdentityKey(ctxContact.country) ? String(ctxContact.country).trim() : String(ctxContact.normalized_country || '').trim();
+    if (!canonicalCountryIdentityKey(resolvedCountry)) return res.status(400).json({ success: false, error: 'Country is required for identity-anchored V1 enrichment.' });
     const capability = buildV1Capabilities().company_enrichment;
     if (!capability.available) return unavailableCapabilityResponse(res, capability);
     const run = await runV1Enrichment(cleanCompany, resolvedCountry);
@@ -1750,11 +1701,21 @@ function sanitizeCSVCell(val: any): string {
 // Unified Global Export Manager Endpoint
 app.post('/api/export', async (req, res) => {
   try {
-    const payload = req.body;
+    let payload = req.body;
     if (!payload || !payload.dataset || !payload.format) {
       return res.status(400).json({ error: 'Invalid export payload. Required: dataset and format.' });
     }
 
+    if (payload.fileSource !== undefined) {
+      if (!['files', 'summary'].includes(payload.dataset) || payload.selectedRows?.length || payload.records?.length) {
+        throw new ExportValidationError('File exports must use one source only.');
+      }
+      validateFileExportSource(payload.fileSource);
+      const file = db.files.get(payload.fileSource.fileId);
+      if (!file) return res.status(404).json({ error: 'File no longer exists. Refresh before exporting.' });
+      const resolved = resolveFileExportSource(file, payload.fileSource);
+      payload = { ...payload, ...resolved };
+    }
     const { buffer, contentType, filename, failedFormats } = await processExportRequest(payload);
 
     res.setHeader('Content-Type', contentType);
@@ -1779,8 +1740,7 @@ app.get('/api/export/csv/:fileId', (req, res) => {
       return res.status(404).json({ error: 'No data to export for this file' });
     }
 
-    const transformed = transformFullDatasetRecords(file.rows);
-    const csvContent = generateCsvData(FULL_DATASET_COLUMNS, transformed);
+    const csvContent = generateCsvData(file.columns.map(key => ({ key, header: key })), file.rows);
     const baseName = (file.name || 'export').replace(/\.[^/.]+$/, '');
     const exportFilename = `${baseName}_export.csv`;
 

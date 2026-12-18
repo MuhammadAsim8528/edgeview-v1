@@ -33,5 +33,32 @@ try {
   assert.equal(fs.readFileSync(path.join(stage,'README.md'),'utf8'), original);
   assert.equal(fs.readFileSync(zip,'utf8'), original, 'copy/archive failure must preserve the previous ZIP');
   assert.equal(fs.readdirSync(outputs).some(name => name.startsWith('.edgeview-package-')), false);
-  console.log('PASS packaging preserves runtime data, operator edits and previous artifacts on build failure.');
+  // A successful release must include the repository's license, not only its source.
+  const directories = ['assets', 'dist', 'public', 'server', 'shared', 'src', 'docs'];
+  for (const directory of directories) {
+    fs.mkdirSync(path.join(project, directory), { recursive: true });
+    fs.writeFileSync(path.join(project, directory, 'fixture.txt'), 'synthetic');
+  }
+  const scripts = ['build-if-needed.mjs','verify-package.mjs','dev-server.mjs','ensure-dependencies.mjs','doctor.mjs','backup-runtime.mjs','build-metadata.mjs'];
+  fs.mkdirSync(path.join(project, 'scripts'));
+  for (const file of scripts) fs.writeFileSync(path.join(project, 'scripts',file), 'synthetic');
+  for (const file of [
+    '.gitignore', 'EDGEVIEW_ARCHITECTURE.md', 'EDGEVIEW_ENGINEERING_AUDIT.md', 'EDGEVIEW_CONTROL_AUDIT.md', 'EDGEVIEW_LICENSING_DESIGN.md', 'EDGEVIEW_OPERATIONS.md',
+    'EDGEVIEW_QA_REPORT.md', 'EDGEVIEW_SECURITY_AUDIT.md', 'EDGEVIEW_V1_VERIFICATION.md', 'EdgeView.bat', 'README.md', 'index.html',
+    'package-lock.json', 'package.json', 'tsconfig.json', 'vite.config.ts', 'server.ts', 'eslint.config.js',
+  ]) fs.writeFileSync(path.join(project, file), 'synthetic');
+  const license = fs.readFileSync('LICENSE');
+  fs.writeFileSync(path.join(project, 'LICENSE'), license);
+  const completeBuild = run();
+  assert.equal(completeBuild.status, 0, completeBuild.stderr);
+  assert.ok(fs.existsSync(path.join(stage, 'LICENSE')), 'the staged distribution must include LICENSE');
+  assert.deepEqual(fs.readFileSync(path.join(stage, 'LICENSE')), license);
+  const manifest = JSON.parse(fs.readFileSync(path.join(stage, 'PACKAGE_MANIFEST.json'), 'utf8'));
+  assert.equal(manifest.files.find(entry => entry.path === 'LICENSE')?.sha256, crypto.createHash('sha256').update(license).digest('hex'));
+  const extracted = path.join(root, 'extracted');
+  fs.mkdirSync(extracted);
+  const unpack = spawnSync('tar', ['-xf', zip, '-C', extracted], { encoding: 'utf8' });
+  assert.equal(unpack.status, 0, unpack.stderr);
+  assert.deepEqual(fs.readFileSync(path.join(extracted,'EdgeView-V1-Windows','LICENSE')), license);
+  console.log('PASS packaging preserves runtime data, operator edits and previous artifacts on build failure, and includes the license in the staged and archived release.');
 } finally { fs.rmSync(root, { recursive: true, force: true }); }

@@ -10,147 +10,290 @@ export const EXPRESS_COLUMN_MAP: Record<string, string> = {
   cntry: 'Country', CNTRY: 'Country',
 };
 
-export function normalizeRow(row: Record<string, any>): Record<string, any> {
+type Row = Record<string, any>;
+
+function clean(value: unknown): string {
+  if (value === null || value === undefined || (typeof value !== 'string' && typeof value !== 'number')) return '';
+  const result = String(value).trim();
+  return /^(?:undefined|null|n\/a|unknown|—)$/i.test(result) ? '' : result;
+}
+
+function canonicalKey(key: string): string {
+  return key.trim().toLowerCase().replace(/[\s_-]+/g, '');
+}
+
+function valuesFor(row: Row, keys: readonly string[]): string[] {
+  const wanted = new Set(keys.map(canonicalKey));
+  return Object.entries(row).filter(([key]) => wanted.has(canonicalKey(key)))
+    .map(([, value]) => clean(value)).filter(Boolean);
+}
+
+function consistent(values: string[], fold = false): { value: string; conflict: boolean } {
+  const distinct = new Set(values.map(value => fold ? value.replace(/\s+/g, ' ').toLowerCase() : value));
+  return { value: values[0] ?? '', conflict: distinct.size > 1 };
+}
+
+// Never overwrite source headings or let input column order choose a conflicting alias.
+export function normalizeRow(row: Row): Row {
   if (!row || typeof row !== 'object') return {};
-  const mapped: Record<string, any> = { ...row };
-  for (const [k, v] of Object.entries(row)) {
-    if (EXPRESS_COLUMN_MAP[k]) {
-      mapped[EXPRESS_COLUMN_MAP[k]] = v;
-    } else if (EXPRESS_COLUMN_MAP[k.toUpperCase()]) {
-      mapped[EXPRESS_COLUMN_MAP[k.toUpperCase()]] = v;
+  const mapped = { ...row };
+  const aliases = new Map<string, string[]>();
+  for (const [key, target] of Object.entries(EXPRESS_COLUMN_MAP)) {
+    aliases.set(target, [...(aliases.get(target) ?? []), key]);
+  }
+  for (const [target, keys] of aliases) {
+    if (clean(mapped[target])) continue;
+    const usableKeys = target === 'Total Value (USD)' && rowCurrency(row) !== 'USD'
+      ? keys.filter(key => isUsdHeading(key)) : keys;
+    const raw = valuesFor(row, usableKeys);
+    const result = consistent(raw);
+    if (!result.conflict && result.value) {
+      // Preserve the original scalar type where possible.
+      const original = Object.entries(row).find(([key, value]) =>
+        usableKeys.some(alias => canonicalKey(alias) === canonicalKey(key)) && clean(value) === result.value);
+      mapped[target] = original?.[1] ?? result.value;
     }
   }
   return mapped;
 }
 
-const QTY_KEYS = ['Qty', 'qty', 'QTY', 'Quantity', 'quantity', 'QUANTITY'];
+const QTY_KEYS = ['Qty', 'Quantity'];
+const UNIT_KEYS = ['UNT', 'UNIT', 'UOM'];
+const AMOUNT_KEYS = [
+  'Total Value (USD)', 'Total FC (USD)', 'TOT_FC', 'total_cost_usd',
+  'VAL_USD', 'Invoice_Value', 'total_fc_usd', 'Total Cost (USD)', 'TOT_FC_USD',
+];
+const USD_KEYS = AMOUNT_KEYS.filter(key => /usd/i.test(key));
+const CURRENCY_KEYS = ['FC', 'Currency', 'Currency_Code', 'CurrencyCode', 'CURR', 'CCY'];
 
-function readQty(normR: Record<string, any>, row: Record<string, any>): number {
-  for (const k of QTY_KEYS) {
-    const val = normR[k] ?? row[k];
-    if (val !== undefined && val !== null && val !== '') {
-      const num = Number(val);
-      if (!isNaN(num) && num > 0) return num;
-    }
-  }
-  return NaN;
+function isUsdHeading(key: string): boolean {
+  return USD_KEYS.some(alias => canonicalKey(alias) === canonicalKey(key));
 }
 
-export function groupShipmentRows(rows: Record<string, any>[]): Record<string, any>[] {
-  const groupsMap = new Map<string, {
-    key: string;
-    items: string[];
-    date: string;
-    country: string;
-    importer: string;
-    exporter: string;
-    tot_fc_values: number[];
-    qty_values: number[];
-    sampleRow: Record<string, any>;
-  }>();
+function rowCurrency(row: Row): string {
+  const result = consistent(valuesFor(row, CURRENCY_KEYS).map(value => value.toUpperCase()));
+  return result.conflict ? '' : result.value;
+}
 
-  for (const row of rows) {
-    const normR = normalizeRow(row);
+const DATE_KEYS = ['Date', 'BE_DATE', 'BE_DATE_1', 'BE_DT', 'shipment_date', 'SHIP_DATE'];
+const COUNTRY_KEYS = ['Country', 'country_name', 'DESTINATION_COUNTRY', 'cntry'];
+const IMPORTER_KEYS = ['Importer', 'importer_name', 'BUYER_NAME', 'Customer_Name', 'BUYER', 'CONSIGNEE'];
+const EXPORTER_KEYS = ['Exporter', 'exporter_name', 'SUPPLIER_NAME', 'Supplier_Name', 'SELLER', 'SUPPLIER'];
+const ID_FAMILIES = [
+  ['shipment_id', 'shipment_no'],
+  ['BE_LINK', 'BE_LINK_1'],
+  ['BE_NO', 'BE_NUMBER'],
+  ['INVOICE_NO', 'INVOICE_NUM', 'INVOICE_NUMBER', 'INV_NO'],
+  ['BILL_NO', 'BILL_NUMBER'],
+  ['LC_NO', 'LC_NUMBER', 'LC_NUM'],
+  ['IGM_NO', 'IGM_LINK'],
+  ['GROUP_LINK'],
+] as const;
 
-    let groupKey = '';
-    const possibleKeys = [
-      'BE_LINK', 'be_link', 'LC_NO', 'lc_no', 'BE_NO', 'be_no',
-      'INVOICE_NO', 'invoice_no', 'BILL_NO', 'bill_no', 'IGM_NO', 'igm_no',
-      'SHIPMENT_ID', 'shipment_id', 'group_link', 'GROUP_LINK'
-    ];
+function safeDay(value: string): string {
+  const compact = /^(\d{4})(\d{2})(\d{2})$/.exec(value);
+  const iso = compact ? compact.slice(1).join('-') : value;
+  const match = /^\d{4}-\d{2}-\d{2}$/.exec(iso);
+  if (!match) return '';
+  const parsed = new Date(iso + 'T00:00:00Z');
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== iso) return '';
+  return iso;
+}
 
-    for (const k of possibleKeys) {
-      if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
-        groupKey = String(row[k]).trim();
-        break;
-      }
+function dateIdentity(row: Row): { value: string; conflict: boolean } {
+  const raw = valuesFor(row, DATE_KEYS);
+  const normalized = raw.map(value => safeDay(value) || value);
+  const timestamps = normalized.filter(value => /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(value));
+  // A parser may add a date-only alias. Preserve more specific shipment times.
+  if (timestamps.length) {
+    const result = consistent(timestamps);
+    return { value: result.value, conflict: result.conflict || normalized.some(value =>
+      !timestamps.includes(value) && value !== result.value.slice(0, 10)) };
+  }
+  return consistent(normalized);
+}
+
+type Decimal = { unscaled: bigint; scale: number };
+
+function parseDecimal(input: string): Decimal | null {
+  let value = input.trim();
+  // Accept only conventional grouping commas, not arbitrary text or ambiguous decimal separators.
+  if (/^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(value)) value = value.replace(/,/g, '');
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(value);
+  if (!match || value.length > 96) return null;
+  const exp = Number(match[4] ?? 0);
+  if (!Number.isInteger(exp) || Math.abs(exp) > 50) return null;
+  let scale = (match[3]?.length ?? 0) - exp;
+  let unscaled = BigInt(match[2] + (match[3] ?? '')) * (match[1] === '-' ? -1n : 1n);
+  if (scale < 0) {
+    unscaled *= 10n ** BigInt(-scale);
+    scale = 0;
+  }
+  while (scale > 0 && unscaled % 10n === 0n) {
+    unscaled /= 10n;
+    scale--;
+  }
+  return { unscaled, scale };
+}
+
+function decimalText(number: Decimal): string {
+  const negative = number.unscaled < 0n;
+  const digits = String(negative ? -number.unscaled : number.unscaled).padStart(number.scale + 1, '0');
+  const result = number.scale ? digits.slice(0, -number.scale) + '.' + digits.slice(-number.scale) : digits;
+  // Sum may end in zero even though each addend was normalized.
+  return (negative ? '-' : '') + (number.scale ? result.replace(/0+$/, '').replace(/\.$/, '') : result);
+}
+
+function exactScalar(decimal: Decimal): number | string {
+  const result = decimalText(decimal);
+  const num = Number(result);
+  const roundtrip = Number.isFinite(num) ? parseDecimal(String(num)) : null;
+  return roundtrip && decimalText(roundtrip) === result ? num : result;
+}
+
+function sumDecimal(values: Decimal[]): Decimal {
+  const scale = values.reduce((max, value) => Math.max(max, value.scale), 0);
+  return { scale, unscaled: values.reduce((sum, value) => sum + value.unscaled * (10n ** BigInt(scale - value.scale)), 0n) };
+}
+
+function readDecimal(row: Row, keys: readonly string[]): Decimal | null {
+  const values = valuesFor(row, keys);
+  const parsed = values.map(parseDecimal);
+  if (!parsed.length || parsed.some(value => value === null)) return null;
+  const numbers = parsed as Decimal[];
+  return numbers.every(value => decimalText(value) === decimalText(numbers[0])) ? numbers[0] : null;
+}
+
+export interface ShipmentGroupingOptions {
+  /** Must come from an explicit, reviewed dataset mapping, never inferred from equal amounts. */
+  amountSemantics?: 'line' | 'repeated-header';
+  /** An explicitly selected source field can resolve conflicting alias columns. */
+  amountColumn?: string;
+  /** Explicitly reviewed dataset mapping that says the selected field is USD. */
+  amountCurrency?: 'USD';
+}
+
+function readAmount(row: Row, options: ShipmentGroupingOptions): { value: Decimal | null; reason: string } {
+  if (options.amountColumn) {
+    const raw = clean(row[options.amountColumn]);
+    if (!raw) return { value: null, reason: 'missing-or-conflicting-value' };
+    const currencyKnown = isUsdHeading(options.amountColumn)
+      || options.amountCurrency === 'USD' || rowCurrency(row) === 'USD';
+    if (!currencyKnown) return { value: null, reason: 'unknown-currency' };
+    const value = parseDecimal(raw);
+    return { value, reason: value === null ? 'missing-or-conflicting-value' : '' };
+  }
+  const rawUsd = valuesFor(row, USD_KEYS);
+  const rawAmounts = valuesFor(row, AMOUNT_KEYS);
+  if (!rawAmounts.length) return { value: null, reason: 'missing-or-conflicting-value' };
+  if (!rawUsd.length && rowCurrency(row) !== 'USD' && options.amountCurrency !== 'USD') {
+    return { value: null, reason: 'unknown-currency' };
+  }
+  const value = readDecimal(row, AMOUNT_KEYS);
+  return { value, reason: value === null ? 'missing-or-conflicting-value' : '' };
+}
+
+interface PreparedRow {
+  sourceIndex: number;
+  raw: Row;
+  display: Row;
+  date: string;
+  country: string;
+  importer: string;
+  exporter: string;
+  context: string;
+  identity: string[];
+  hasStrongIdentity: boolean;
+  conflict: boolean;
+}
+
+function prepare(row: Row, sourceIndex: number): PreparedRow {
+  const date = dateIdentity(row);
+  const country = consistent(valuesFor(row, COUNTRY_KEYS), true);
+  const importer = consistent(valuesFor(row, IMPORTER_KEYS), true);
+  const exporter = consistent(valuesFor(row, EXPORTER_KEYS), true);
+  const ids = ID_FAMILIES.map(keys => consistent(valuesFor(row, keys)));
+  const scope = (value: string) => value.replace(/\s+/g, ' ').toLowerCase();
+  return {
+    sourceIndex, raw: row, display: normalizeRow(row),
+    date: date.value, country: country.value, importer: importer.value, exporter: exporter.value,
+    context: JSON.stringify([date.value, scope(country.value), scope(importer.value), scope(exporter.value)]),
+    identity: ids.map(id => id.value),
+    hasStrongIdentity: ids.slice(0, 5).some(id => id.value),
+    conflict: date.conflict || country.conflict || importer.conflict || exporter.conflict || ids.some(id => id.conflict),
+  };
+}
+
+export function groupShipmentRows(rows: Row[], options: ShipmentGroupingOptions = {}): Row[] {
+  const prepared = rows.map(prepare);
+  // Missing-ID rows never attach to a known document or bridge two such documents.
+  const contextsWithIds = new Set(prepared.filter(row => row.identity.some(Boolean)).map(row => row.context));
+  const groups = new Map<string, { status: string; rows: PreparedRow[] }>();
+  for (const row of prepared) {
+    const hasParties = Boolean(row.importer && row.exporter);
+    const completeDay = Boolean(safeDay(row.date) && row.country && hasParties);
+    let status = 'single-row';
+    let key = JSON.stringify(['row', row.sourceIndex]);
+    if (row.conflict) {
+      status = 'review';
+    } else if (row.hasStrongIdentity && hasParties) {
+      status = 'identified';
+      key = JSON.stringify(['identified', row.context, row.identity]);
+    } else if (completeDay && !row.identity.some(Boolean) && !contextsWithIds.has(row.context)) {
+      status = 'inferred';
+      key = JSON.stringify(['inferred', row.context]);
     }
-
-    const dateVal = String(normR['Date'] || normR['BE_DATE'] || row['Date'] || '').trim();
-    const countryVal = String(normR['Country'] || normR['COUNTRY'] || row['Country'] || '').trim();
-    const importerVal = String(normR['Importer'] || normR['IMPORTER'] || row['Importer'] || '').trim();
-    const exporterVal = String(normR['Exporter'] || normR['EXPORTER'] || row['Exporter'] || '').trim();
-
-    if (!groupKey) {
-      groupKey = `${dateVal}_${countryVal}_${importerVal}_${exporterVal}`.toLowerCase().trim();
-    }
-
-    if (!groupKey || groupKey === '___') {
-      groupKey = `row_${Math.random()}`;
-    }
-
-    if (!groupsMap.has(groupKey)) {
-      groupsMap.set(groupKey, {
-        key: groupKey,
-        items: [],
-        date: dateVal,
-        country: countryVal,
-        importer: importerVal,
-        exporter: exporterVal,
-        tot_fc_values: [],
-        qty_values: [],
-        sampleRow: normR,
-      });
-    }
-
-    const group = groupsMap.get(groupKey)!;
-
-    const itemVal = String(normR['Item'] || normR['ITEM'] || row['Item'] || '').trim();
-    if (itemVal && !group.items.includes(itemVal)) {
-      group.items.push(itemVal);
-    }
-
-    const fcVal = normR['Total Value (USD)'] || normR['Total FC (USD)'] || normR['TOT_FC'] || row['Total Value (USD)'] || row['Total FC (USD)'];
-    const numFc = Number(fcVal);
-    if (!isNaN(numFc) && numFc > 0) {
-      group.tot_fc_values.push(numFc);
-    }
-
-    const numQty = readQty(normR, row);
-    if (!isNaN(numQty) && numQty > 0) {
-      group.qty_values.push(numQty);
-    }
+    const group = groups.get(key);
+    if (group) group.rows.push(row);
+    else groups.set(key, { status, rows: [row] });
   }
 
-  const groupedResult: Record<string, any>[] = [];
-  for (const grp of groupsMap.values()) {
-    const combinedItems = grp.items.join(', ');
-
-    let totFc = 0;
-    if (grp.tot_fc_values.length > 0) {
-      const allSame = grp.tot_fc_values.every((v) => Math.abs(v - grp.tot_fc_values[0]) < 0.001);
-      if (allSame) {
-        totFc = grp.tot_fc_values[0];
+  return Array.from(groups.values(), group => {
+    const first = group.rows[0];
+    const items = Array.from(new Set(group.rows.map(row => clean(row.display.Item)).filter(Boolean)));
+    const amounts = group.rows.map(row => readAmount(row.raw, options));
+    let amount: Decimal | null = null;
+    let amountReason = amounts.find(result => !result.value)?.reason ?? '';
+    const fullyKnown = amounts.every(result => result.value !== null);
+    if (fullyKnown) {
+      const values = amounts.map(result => result.value as Decimal);
+      if (values.length === 1 || options.amountSemantics === 'line') {
+        amount = sumDecimal(values);
+      } else if (options.amountSemantics === 'repeated-header') {
+        if (group.status !== 'identified') amountReason = 'inferred-header-identity';
+        else if (!values.every(value => decimalText(value) === decimalText(values[0]))) amountReason = 'conflicting-header-totals';
+        else amount = values[0];
       } else {
-        totFc = grp.tot_fc_values.reduce((sum, v) => sum + v, 0);
+        amountReason = 'unknown-semantics';
       }
     }
+    const total = amount === null ? null : exactScalar(amount);
+    const quantities = group.rows.map(row => readDecimal(row.raw, QTY_KEYS));
+    const units = new Set(group.rows.flatMap(row => valuesFor(row.raw, UNIT_KEYS)).map(unit => unit.toLowerCase()));
+    const qty = units.size <= 1 && quantities.every(value => value !== null)
+      ? exactScalar(sumDecimal(quantities as Decimal[])) : null;
 
-    let totQty = grp.sampleRow['Qty'] ?? grp.sampleRow['qty'] ?? grp.sampleRow['Quantity'] ?? '';
-    if (grp.qty_values.length > 0) {
-      const allSame = grp.qty_values.every((v) => Math.abs(v - grp.qty_values[0]) < 0.001);
-      totQty = allSame ? grp.qty_values[0] : grp.qty_values.reduce((sum, v) => sum + v, 0);
+    // This is a derived display row, not a replacement for any stored source row.
+    // Suppress stale first-row amount/quantity aliases when the grouped amount is unresolved.
+    const display = { ...first.display };
+    for (const key of Object.keys(display)) {
+      if (AMOUNT_KEYS.some(alias => canonicalKey(alias) === canonicalKey(key))) display[key] = total;
+      if (QTY_KEYS.some(alias => canonicalKey(alias) === canonicalKey(key))) display[key] = qty;
     }
-
-    groupedResult.push({
-      ...grp.sampleRow,
-      Date: grp.date,
-      Country: grp.country,
-      Importer: grp.importer,
-      Exporter: grp.exporter,
-      'Total Value (USD)': totFc,
-      'Total FC (USD)': totFc,
-      Qty: totQty,
-      Quantity: totQty,
-      Item: combinedItems,
-      date: grp.date,
-      country: grp.country,
-      importer: grp.importer,
-      exporter: grp.exporter,
-      total_fc_usd: totFc,
-      item: combinedItems,
-    });
-  }
-
-  return groupedResult;
+    return {
+      ...display,
+      Date: first.date, Country: first.country, Importer: first.importer, Exporter: first.exporter,
+      'Total Value (USD)': total, 'Total FC (USD)': total,
+      Qty: qty, Quantity: qty, Item: items.join(', '),
+      date: first.date, country: first.country, importer: first.importer, exporter: first.exporter,
+      total_fc_usd: total, item: items.join(', '),
+      _groupCount: group.rows.length,
+      _isGroupedRow: true,
+      _edgeview_grouping_status: group.status,
+      _edgeview_amount_status: amount === null ? 'review' : 'known',
+      _edgeview_amount_reason: amount === null ? amountReason : null,
+      _edgeview_amount_decimal: amount === null ? null : decimalText(amount),
+      _edgeview_source_row_indices: group.rows.map(row => row.sourceIndex),
+    };
+  });
 }

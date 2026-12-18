@@ -1,0 +1,136 @@
+import { createHash } from 'node:crypto';
+import { normalizeRow, groupShipmentRows } from './grouping';
+import { ExportValidationError } from './export_validation';
+
+export function selectFileViewRows(rawRows: Record<string, any>[], query: Record<string, unknown>) {
+    const search = (query.search as string || '').toLowerCase().trim();
+    const sortBy = query.sort_by as string;
+    const sortDir = (query.sort_dir as string || 'asc').toLowerCase();
+
+    const isGrouped = query.group_shipments === 'true' || query.group === 'true';
+    const productFilter = (query.product as string || '').toLowerCase().trim();
+    const countryFilter = (query.country as string || '').toLowerCase().trim();
+    const importerFilter = (query.importer as string || '').toLowerCase().trim();
+    const startDate = (query.start_date as string || '').trim();
+    const endDate = (query.end_date as string || '').trim();
+
+    const rowIndexes = new Map<Record<string, any>, number>();
+    let rows = rawRows.map((row, index) => {
+      const normalized = normalizeRow(row);
+      rowIndexes.set(normalized, index);
+      return normalized;
+    });
+
+    if (countryFilter) {
+      rows = rows.filter((r) => String(r.Country || r.country || '').toLowerCase() === countryFilter);
+    }
+
+    if (importerFilter) {
+      rows = rows.filter((r) => String(r.Importer || r.importer || '').toLowerCase() === importerFilter);
+    }
+
+    if (startDate || endDate) {
+      rows = rows.filter((r) => {
+        const d = String(r.Date || r.date || '').trim();
+        if (!d) return true;
+        if (startDate && d < startDate) return false;
+        if (endDate && d > endDate) return false;
+        return true;
+      });
+    }
+
+    if (isGrouped) {
+      const sourceIndexes = rows.map(row => rowIndexes.get(row)!);
+      rows = groupShipmentRows(rows).map(row => {
+        const indices = row._edgeview_source_row_indices;
+        return Array.isArray(indices) ? {
+          ...row, _edgeview_source_row_indices: indices.map(index => sourceIndexes[index]),
+        } : row;
+      });
+    }
+
+    if (productFilter) {
+      rows = rows.filter((r) => String(r.Item || r.item || '').toLowerCase().includes(productFilter));
+    }
+
+    if (search) {
+      rows = rows.filter((r) =>
+        Object.values(r).some((v) => String(v).toLowerCase().includes(search))
+      );
+    }
+
+    if (sortBy) {
+      const sortKey = ({ date: 'Date', country: 'Country', importer: 'Importer', exporter: 'Exporter', item: 'Item', total_fc_usd: 'Total Value (USD)' } as Record<string, string>)[sortBy] || sortBy;
+      rows = [...rows].sort((a, b) => {
+        const valA = a[sortKey];
+        const valB = b[sortKey];
+        if (typeof valA === 'number' && typeof valB === 'number') {
+          return sortDir === 'asc' ? valA - valB : valB - valA;
+        }
+        const strA = String(valA ?? '').toLowerCase();
+        const strB = String(valB ?? '').toLowerCase();
+        if (strA < strB) return sortDir === 'asc' ? -1 : 1;
+        if (strA > strB) return sortDir === 'asc' ? 1 : -1;
+        return 0;
+      });
+    }
+
+    return rows;
+}
+
+// Hash the actual ordered cells that produced this view, not just its row count.
+export function fileViewRevision(rows: Record<string, any>[], columns: string[] = []): string {
+  const hash = createHash('sha256');
+  hash.update(JSON.stringify(columns));
+  for (const row of rows) hash.update(JSON.stringify(row) + '\n');
+  return hash.digest('hex');
+}
+
+export const FILE_VIEW_COLUMNS = [
+  { key: 'Date', header: 'Date' }, { key: 'Importer', header: 'Importer' },
+  { key: 'Country', header: 'Country' }, { key: 'Exporter', header: 'Exporter' },
+  { key: 'Item', header: 'Item' }, { key: 'Total Value (USD)', header: 'Total Value (USD)' },
+  { key: '_edgeview_grouping_status', header: 'Grouping status' },
+  { key: '_edgeview_amount_status', header: 'Amount status' },
+  { key: '_edgeview_source_row_indices', header: 'Source row indices (zero-based)' },
+];
+
+const QUERY_KEYS = new Set(['group_shipments', 'search', 'product', 'country', 'importer', 'start_date', 'end_date', 'sort_by', 'sort_dir']);
+
+export interface FileExportSource {
+  fileId: string;
+  mode: 'raw' | 'view';
+  expectedCount: number;
+  revision?: string;
+  filters?: Record<string, string>;
+}
+
+export function validateFileExportSource(value: unknown): asserts value is FileExportSource {
+  const v = value as FileExportSource | null;
+  if (!v || typeof v !== 'object' || Array.isArray(v) || typeof v.fileId !== 'string'
+    || !v.fileId || v.fileId.length > 250 || !['raw', 'view'].includes(v.mode)
+    || !Number.isSafeInteger(v.expectedCount) || v.expectedCount < 0
+    || (v.mode === 'view' && !v.revision)
+    || (v.revision !== undefined && (typeof v.revision !== 'string' || !/^[a-f0-9]{64}$/.test(v.revision)))
+    || (v.filters !== undefined && (!v.filters || typeof v.filters !== 'object' || Array.isArray(v.filters)
+      || Object.entries(v.filters).some(([key, val]) => !QUERY_KEYS.has(key) || typeof val !== 'string' || val.length > 2000)))
+    || (v.mode === 'raw' && v.filters !== undefined)) {
+    throw new ExportValidationError('Invalid file export source. Refresh the file and retry.');
+  }
+}
+
+// Resolve once on the server: raw exports preserve original headers; filtered
+// exports reuse the same selection function as the paginated table.
+export function resolveFileExportSource(file: { id: string; rows: Record<string, any>[]; columns: string[] }, source: FileExportSource) {
+  if (file.id !== source.fileId) throw new ExportValidationError('File identity changed. Refresh before exporting.');
+  const rows = source.mode === 'raw' ? file.rows : selectFileViewRows(file.rows, source.filters || {});
+  if (rows.length !== source.expectedCount || (source.revision && fileViewRevision(rows, file.columns) !== source.revision)) {
+    throw new ExportValidationError('Dataset changed. Refresh the file before exporting.');
+  }
+  return {
+    records: source.mode === 'view' ? rows.map(row => row._edgeview_amount_status ? {
+      ...row, 'Total Value (USD)': row._edgeview_amount_status === 'review' ? 'Needs review' : row._edgeview_amount_decimal,
+    } : row) : rows,
+    columns: source.mode === 'raw' ? file.columns.map(key => ({ key, header: key })) : FILE_VIEW_COLUMNS,
+  };
+}

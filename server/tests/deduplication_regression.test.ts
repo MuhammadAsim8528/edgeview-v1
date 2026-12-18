@@ -8,8 +8,8 @@ async function runRegressionTests() {
   // Shipment/invoice deduplication is performed at DISPLAY time via groupShipmentRows
   // (server.ts /api/files/:id/data?group_shipments=true). These tests assert that contract:
   //   (a) parse never drops or multiplies raw rows,
-  //   (b) groupShipmentRows merges by shipment/invoice/composite key without multiplying
-  //       total value, aggregates items, and sums quantity.
+  //   (b) groupShipmentRows merges compatible shipment/invoice/composite keys;
+  //       only documented amount semantics determine the aggregate, while items and line quantities are combined.
 
   // Test Case 1: Shipment ID grouping (display-time)
   console.log('\nTest Case 1: Grouping by Shipment ID (display-time)...');
@@ -27,7 +27,7 @@ async function runRegressionTests() {
   console.log('   ✅ parseFile preserves both raw line rows (no data loss).');
 
   // (b) Display-time grouping merges the two lines into one shipment
-  const grouped = groupShipmentRows(parsed.rows);
+  const grouped = groupShipmentRows(parsed.rows, { amountSemantics: 'repeated-header' });
   if (grouped.length !== 1) {
     throw new Error(`Test 1b Failed: Expected 1 grouped shipment row, got ${grouped.length}`);
   }
@@ -53,7 +53,7 @@ async function runRegressionTests() {
   if (parsedInvoice.rows.length !== 2) {
     throw new Error(`Test 2a Failed: parseFile must preserve raw invoice rows, expected 2, got ${parsedInvoice.rows.length}`);
   }
-  const groupedInvoice = groupShipmentRows(parsedInvoice.rows);
+  const groupedInvoice = groupShipmentRows(parsedInvoice.rows, { amountSemantics: 'repeated-header' });
   if (groupedInvoice.length !== 1) {
     throw new Error(`Test 2b Failed: Expected 1 grouped invoice row, got ${groupedInvoice.length}`);
   }
@@ -67,29 +67,29 @@ async function runRegressionTests() {
 
   // Test Case 3: Fallback composite-key grouping (display-time)
   console.log('\nTest Case 3: Fallback Composite Key Grouping...');
-  const csvComposite = 'Date,Item,Total Value (USD),Importer,Exporter,Qty\n' +
-                       '2026-08-11,Paracetamol,150,ClientA,VendorB,50\n' +
-                       '2026-08-11,Paracetamol,150,ClientA,VendorB,100\n';
+  const csvComposite = 'Date,Item,Total Value (USD),Importer,Exporter,Country,Qty\n' +
+                       '2026-08-11,Paracetamol,150,ClientA,VendorB,Kenya,50\n' +
+                       '2026-08-11,Paracetamol,150,ClientA,VendorB,Kenya,100\n';
   const parsedComposite = await parseFile('test_composite.csv', Buffer.from(csvComposite, 'utf-8'));
 
   if (parsedComposite.rows.length !== 2) {
     throw new Error(`Test 3a Failed: parseFile must preserve composite raw rows, expected 2, got ${parsedComposite.rows.length}`);
   }
-  const groupedComposite = groupShipmentRows(parsedComposite.rows);
+  const groupedComposite = groupShipmentRows(parsedComposite.rows, { amountSemantics: 'line' });
   if (groupedComposite.length !== 1) {
     throw new Error(`Test 3b Failed: Composite keys did not group: got ${groupedComposite.length}`);
   }
-  if (groupedComposite[0]['Total Value (USD)'] !== 150) {
-    throw new Error(`Test 3c Failed: Composite Total Value was changed or multiplied: ${groupedComposite[0]['Total Value (USD)']}`);
+  if (groupedComposite[0]['Total Value (USD)'] !== 300) {
+    throw new Error(`Test 3c Failed: Documented line amounts must sum: ${groupedComposite[0]['Total Value (USD)']}`);
   }
   if (groupedComposite[0]['Qty'] !== 150) {
     throw new Error(`Test 3d Failed: Composite grouped Qty was not summed (50+100): ${groupedComposite[0]['Qty']}`);
   }
-  console.log('   ✅ groupShipmentRows merges composite key -> total kept, Qty summed to 150.');
+  console.log('   ✅ groupShipmentRows merges compatible same-day composite key -> line amounts summed to 300, Qty summed to 150.');
 
   // Test Case 4: normalizeRow contract (shared with server.ts)
   console.log('\nTest Case 4: normalizeRow column alias mapping...');
-  const mapped = normalizeRow({ TOT_FC: 777, be_date: '2026-08-11', IMPORTER: 'Acme', EXPORTER: 'Globex' });
+  const mapped = normalizeRow({ TOT_FC: 777, FC: 'USD', be_date: '2026-08-11', IMPORTER: 'Acme', EXPORTER: 'Globex' });
   if (mapped['Total Value (USD)'] !== 777) throw new Error('Test 4 Failed: TOT_FC alias not mapped');
   if (mapped['Date'] !== '2026-08-11') throw new Error('Test 4 Failed: be_date alias not mapped');
   if (mapped['Importer'] !== 'Acme') throw new Error('Test 4 Failed: IMPORTER alias not mapped');

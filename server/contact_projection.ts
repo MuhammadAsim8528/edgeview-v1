@@ -7,6 +7,11 @@ import {
 
 export function applyEnrichmentDetailsToContact(contact: any, details: any): void {
   if (!contact || !details) return;
+  const currentCountry = canonicalCountryIdentityKey(contact.country)
+    || canonicalCountryIdentityKey(contact.normalized_country);
+  const detailCountry = canonicalCountryIdentityKey(details.country);
+  // Validate before touching any trusted fields (including invalidation).
+  if (currentCountry && detailCountry && currentCountry !== detailCountry) return;
   if (details.invalidate_existing_identity === true) {
     for (const field of ['email', 'phone', 'address', 'website', 'linkedin', 'industry', 'ceo']) contact[field] = '';
   }
@@ -14,8 +19,6 @@ export function applyEnrichmentDetailsToContact(contact: any, details: any): voi
     if (details[field]) contact[field] = details[field];
   }
   if (details.country) {
-    const currentCountry = canonicalCountryIdentityKey(contact.country);
-    const detailCountry = canonicalCountryIdentityKey(details.country);
     if (!currentCountry || currentCountry === detailCountry) contact.country = details.country;
   }
   for (const field of [
@@ -45,12 +48,13 @@ export function selectContactCacheRow(rows: any[], contact: any): any | null {
 
   const eligible = (rows || []).filter((row: any) => {
     const key = normalizeCacheKey(row?.company_name);
-    if (key === exactRoleKey || key === exactCountryKey) return true;
-    if (key !== lowerName) return false;
-    if (!country) return true;
     try {
       const storedCountry = canonicalCountryIdentityKey(JSON.parse(row.details_json || '{}').country);
-      return storedCountry === country;
+      // Even a matching key cannot authorize contradictory payload metadata.
+      if (country && storedCountry && storedCountry !== country) return false;
+      if ((exactRoleKey && key === exactRoleKey) || (exactCountryKey && key === exactCountryKey)) return true;
+      if (key !== lowerName) return false;
+      return !country || storedCountry === country;
     } catch (_) {
       return false;
     }
@@ -75,20 +79,20 @@ export function selectContactCacheRow(rows: any[], contact: any): any | null {
 /** Deterministically resolve one Contacts entity; ambiguous name-only input is rejected. */
 export function selectContactEntity(contacts: any[], query: { id?: string; company_name?: string; country?: string; entity_key?: string }): any | null {
   const all = contacts || [];
-  if (query.id) {
-    const id = String(query.id).trim().toLowerCase();
-    return all.find((contact) => String(contact?.id || '').trim().toLowerCase() === id) || null;
-  }
+  const id = String(query.id || '').trim().toLowerCase();
   const requestedEntity = String(query.entity_key || '').trim().toLowerCase();
-  if (requestedEntity) {
-    return all.find((contact) => String(contact?.entity_key || canonicalEntityIdentityKey(contact?.company_name, contact?.country)).toLowerCase() === requestedEntity) || null;
-  }
   const company = canonicalCompanyIdentityKey(query.company_name);
-  if (!company) return null;
   const country = canonicalCountryIdentityKey(query.country);
+  if (String(query.company_name || '').trim() && !company) return null;
+  if (String(query.country || '').trim() && !country) return null;
+  if (!id && !requestedEntity && !company) return null;
   const matches = all.filter((contact) => {
-    if (canonicalCompanyIdentityKey(contact?.company_name) !== company) return false;
-    return !country || canonicalCountryIdentityKey(contact?.country) === country;
+    const contactCountry = canonicalCountryIdentityKey(contact?.country)
+      || canonicalCountryIdentityKey(contact?.normalized_country);
+    if (id && String(contact?.id || '').trim().toLowerCase() !== id) return false;
+    if (requestedEntity && String(contact?.entity_key || canonicalEntityIdentityKey(contact?.company_name, contactCountry)).toLowerCase() !== requestedEntity) return false;
+    if (company && canonicalCompanyIdentityKey(contact?.company_name) !== company) return false;
+    return !country || contactCountry === country;
   });
   return matches.length === 1 ? matches[0] : null;
 }

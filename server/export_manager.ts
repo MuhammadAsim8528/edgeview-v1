@@ -1120,8 +1120,9 @@ export async function processFullDatasetExport(payload: NormalizedExportPayload)
     throw new Error('No valid records found in dataset to export.');
   }
 
-  const targetRecords = transformFullDatasetRecords(rawRecords);
-  const columns = FULL_DATASET_COLUMNS;
+  // Explicit columns are the report schema, not a hint to reinterpret values.
+  const targetRecords = payload.columns?.length ? rawRecords : transformFullDatasetRecords(rawRecords);
+  const columns = payload.columns?.length ? payload.columns : FULL_DATASET_COLUMNS;
 
   const currentDate = new Date().toISOString().split('T')[0];
   const safeTitle = (title || 'Dataset').replace(/[^a-zA-Z0-9_-]/g, '_');

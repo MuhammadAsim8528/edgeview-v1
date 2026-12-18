@@ -341,6 +341,13 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
         dataset: 'stats',
         title: `Importer Intelligence: ${selectedImporter}`,
         records: shipments,
+        columns: [
+          { key: 'date', header: 'Date' }, { key: 'invoice_no', header: 'Invoice' },
+          { key: 'importer', header: 'Importer' }, { key: 'country', header: 'Country' },
+          { key: 'exporter', header: 'Exporter' }, { key: 'product', header: 'Product' },
+          { key: 'quantity', header: 'Quantity' }, { key: 'unit', header: 'Unit' },
+          { key: 'total_value', header: 'Total value (USD)' },
+        ],
         filters: {
           country: selectedCountry,
           importer: selectedImporter,

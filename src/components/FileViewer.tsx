@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { safeFetchJson, fetchAllFileRows } from '../utils/safeFetch';
+import { safeFetchJson } from '../utils/safeFetch';
+import { processAndValidateExportResponse } from '../utils/exportValidator';
 import {
   Download,
   Search,
@@ -262,6 +263,13 @@ const getCellValue = (row: Record<string, any> | any[], col: DisplayColumn, file
     return '';
   }
 
+  // For derived groups, always read the authoritative projection before sample-row aliases.
+  if (actualRow._edgeview_grouping_status) {
+    const key = ({ date: 'Date', importer: 'Importer', country: 'Country', exporter: 'Exporter', item: 'Item', total_fc_usd: 'Total Value (USD)' } as Record<string, string>)[col.key];
+    if (col.key === 'total_fc_usd') return actualRow._edgeview_amount_status === 'review' ? 'Needs review' : actualRow._edgeview_amount_decimal ?? '';
+    if (key) return actualRow[key] ?? '';
+  }
+
   // Check direct col.actualCol if set
   if (col.actualCol && actualRow[col.actualCol] !== undefined && actualRow[col.actualCol] !== null && actualRow[col.actualCol] !== '') {
     return actualRow[col.actualCol];
@@ -416,7 +424,7 @@ const TableRow = React.memo<TableRowProps>(({ row, displayColumns, rowNum, fileC
 
         if (isDateCol && displayVal !== '') {
           displayVal = formatExcelDate(displayVal);
-        } else if (isUsdCol && displayVal !== '') {
+        } else if (isUsdCol && displayVal !== '' && !row._edgeview_amount_status) {
           if (typeof val === 'number') {
             displayVal = `$${val.toLocaleString(undefined, {
               minimumFractionDigits: 2,
@@ -455,7 +463,7 @@ const TableRow = React.memo<TableRowProps>(({ row, displayColumns, rowNum, fileC
                 {isGroupedRow && groupCount > 1 && (
                   <span className="inline-flex items-center gap-1 w-fit px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#10b981]/20 text-[#10b981] border border-[#10b981]/40">
                     <Layers className="w-2.5 h-2.5" />
-                    {groupCount} items grouped
+                    {groupCount} items grouped ({row._edgeview_grouping_status || 'unverified'})
                   </span>
                 )}
               </div>
@@ -505,12 +513,22 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
 
   // Server-Side Paginated State for Fast Large Dataset Transfer
   const [serverRows, setServerRows] = useState<any[]>([]);
+  const [serverView, setServerView] = useState<{key: string; revision: string} | null>(null);
   const [serverTotalCount, setServerTotalCount] = useState<number>(0);
   const [serverFilterOptions, setServerFilterOptions] = useState<{ countries: string[]; importers: string[] }>({ countries: [], importers: [] });
   const [isDataLoading, setIsDataLoading] = useState<boolean>(false);
 
   // Server-side paginated mode enforced for any file without rows or with > 50 rows
-  const isServerSide = !file?.rows || file.rows.length === 0 || file.rows.length > 50;
+  const isServerSide = Boolean(file?.id);
+
+  const viewFilters = {
+    group_shipments: String(isGrouped), search: debouncedSearch,
+    product: productFilter, country: countryFilter, importer: importerFilter,
+    start_date: startDate, end_date: endDate,
+    ...(sortColumn ? { sort_by: sortColumn, sort_dir: sortDirection } : {}),
+  };
+  const viewKey = JSON.stringify([file?.id, currentPage, pageSize, viewFilters]);
+  const viewIsCurrent = serverView?.key === viewKey;
 
   useEffect(() => {
     if (!file?.id || !isServerSide) return;
@@ -536,6 +554,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
       const { ok, data } = await safeFetchJson<any>(`/api/files/${encodeURIComponent(file.id)}/data?${params.toString()}`);
       if (isMounted && ok && data) {
         setServerRows(data.rows || data.data || []);
+        setServerView({ key: viewKey, revision: data.view_revision });
         setServerTotalCount(data.total_count ?? data.total_rows ?? 0);
         if (data.filter_options && (data.filter_options.countries?.length > 0 || data.filter_options.importers?.length > 0)) {
           setServerFilterOptions({
@@ -543,6 +562,10 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
             importers: data.filter_options.importers || [],
           });
         }
+      } else if (isMounted) {
+        setServerRows([]);
+        setServerTotalCount(0);
+        setServerView(null);
       }
       if (isMounted) setIsDataLoading(false);
     };
@@ -618,119 +641,6 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
     return displayColumns.filter((col) => allowedKeys.includes(col.key));
   }, [displayColumns]);
 
-  // 1. Grouping Logic: Combine items & sum FC when isGrouped is true
-  const processedData = useMemo(() => {
-    if (!isGrouped) return mappedData;
-
-    const groupsMap = new Map<string, {
-      key: string;
-      rows: any[];
-      items: string[];
-      date: string;
-      country: string;
-      importer: string;
-      exporter: string;
-      tot_fc_values: number[];
-      sampleRow: any;
-    }>();
-
-    mappedData.forEach((row) => {
-      // Find grouping identifier (BE_LINK, LC_NO, BE_NO, INVOICE_NO, etc.)
-      let groupKey = '';
-      const possibleLinkKeys = [
-        'BE_LINK', 'be_link', 'LC_NO', 'lc_no', 'BE_NO', 'be_no',
-        'INVOICE_NO', 'invoice_no', 'BILL_NO', 'bill_no', 'IGM_NO', 'igm_no',
-        'SHIPMENT_ID', 'shipment_id', 'group_link', 'GROUP_LINK'
-      ];
-
-      for (const k of possibleLinkKeys) {
-        if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
-          groupKey = String(row[k]).trim();
-          break;
-        }
-      }
-
-      const dateVal = formatExcelDate(getCellValue(row, displayColumns[0], fileColumns) || row['Date'] || '');
-      const countryVal = String(getCellValue(row, displayColumns[1], fileColumns) || row['Country'] || '').trim();
-      const importerVal = String(getCellValue(row, displayColumns[2], fileColumns) || row['Importer'] || '').trim();
-      const exporterVal = String(getCellValue(row, displayColumns[3], fileColumns) || row['Exporter'] || '').trim();
-
-      // Fallback composite key if no link ID is present
-      if (!groupKey) {
-        groupKey = `${dateVal}_${countryVal}_${importerVal}_${exporterVal}`.toLowerCase().trim();
-      }
-
-      if (!groupKey || groupKey === '___') {
-        groupKey = `row_${Math.random()}`;
-      }
-
-      if (!groupsMap.has(groupKey)) {
-        groupsMap.set(groupKey, {
-          key: groupKey,
-          rows: [],
-          items: [],
-          date: dateVal,
-          country: countryVal,
-          importer: importerVal,
-          exporter: exporterVal,
-          tot_fc_values: [],
-          sampleRow: row,
-        });
-      }
-
-      const group = groupsMap.get(groupKey)!;
-      group.rows.push(row);
-
-      // Collect Item
-      const itemVal = getCellValue(row, { key: 'item', label: 'Item', actualCol: null }, fileColumns) || row['Item'] || '';
-      if (itemVal && String(itemVal).trim()) {
-        group.items.push(String(itemVal).trim());
-      }
-
-      // Collect Total FC
-      const fcVal = getCellValue(row, { key: 'total_fc_usd', label: 'Total Value (USD)', actualCol: null }, fileColumns) || row['Total Value (USD)'] || getCellValue(row, { key: 'total_fc_usd', label: 'Total FC (USD)', actualCol: null }, fileColumns) || row['Total FC (USD)'];
-      const numFc = Number(fcVal);
-      if (!isNaN(numFc) && numFc > 0) {
-        group.tot_fc_values.push(numFc);
-      }
-    });
-
-    // Map groups back to single shipment rows
-    return Array.from(groupsMap.values()).map((group) => {
-      const uniqueItems = Array.from(new Set(group.items.filter(Boolean)));
-      const combinedItem = uniqueItems.join(', ');
-
-      let totalFc = 0;
-      if (group.tot_fc_values.length > 0) {
-        const allSame = group.tot_fc_values.every((v) => Math.abs(v - group.tot_fc_values[0]) < 0.001);
-        if (allSame) {
-          totalFc = group.tot_fc_values[0];
-        } else {
-          totalFc = group.tot_fc_values.reduce((sum, val) => sum + val, 0);
-        }
-      }
-
-      return {
-        ...group.sampleRow,
-        Date: group.date,
-        Country: group.country,
-        Importer: group.importer,
-        Exporter: group.exporter,
-        'Total Value (USD)': totalFc,
-        'Total FC (USD)': totalFc,
-        Item: combinedItem,
-        date: group.date,
-        country: group.country,
-        importer: group.importer,
-        exporter: group.exporter,
-        total_fc_usd: totalFc,
-        item: combinedItem,
-        _groupCount: group.rows.length,
-        _isGroupedRow: true,
-      };
-    });
-  }, [mappedData, isGrouped, displayColumns, fileColumns]);
-
   // Debounce search input
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -740,87 +650,10 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  // 2. Filter Processed Data using Product, Country, Importer, Date Range, and Search
-  const filteredRows = useMemo(() => {
-    return processedData.filter((row) => {
-      // Product Filter
-      if (productFilter.trim()) {
-        const itemVal = String(getCellValue(row, { key: 'item', label: 'Item', actualCol: null }, fileColumns) || row['Item'] || '').toLowerCase();
-        if (!itemVal.includes(productFilter.toLowerCase().trim())) {
-          return false;
-        }
-      }
-
-      // Country Filter
-      if (countryFilter) {
-        const countryVal = String(getCellValue(row, { key: 'country', label: 'Country', actualCol: null }, fileColumns) || row['Country'] || '').toLowerCase();
-        if (countryVal !== countryFilter.toLowerCase()) {
-          return false;
-        }
-      }
-
-      // Importer Filter
-      if (importerFilter) {
-        const importerVal = String(getCellValue(row, { key: 'importer', label: 'Importer', actualCol: null }, fileColumns) || row['Importer'] || '').toLowerCase();
-        if (importerVal !== importerFilter.toLowerCase()) {
-          return false;
-        }
-      }
-
-      // Date Range Filter
-      if (startDate || endDate) {
-        const rowDate = formatExcelDate(getCellValue(row, { key: 'date', label: 'Date', actualCol: null }, fileColumns) || row['Date'] || '');
-        if (rowDate) {
-          if (startDate && rowDate < startDate) return false;
-          if (endDate && rowDate > endDate) return false;
-        }
-      }
-
-      // Global Search
-      if (debouncedSearch.trim()) {
-        const term = debouncedSearch.toLowerCase();
-        const matches = displayColumns.some((col) => {
-          const val = getCellValue(row, col, fileColumns);
-          return val !== undefined && val !== null && String(val).toLowerCase().includes(term);
-        });
-        if (!matches) return false;
-      }
-
-      return true;
-    });
-  }, [processedData, productFilter, countryFilter, importerFilter, startDate, endDate, debouncedSearch, displayColumns, fileColumns]);
-
-  // 3. Sorting
-  const sortedRows = useMemo(() => {
-    if (!sortColumn) return filteredRows;
-    const targetCol = displayColumns.find((c) => c.key === sortColumn);
-    if (!targetCol) return filteredRows;
-
-    return [...filteredRows].sort((a, b) => {
-      const valA = getCellValue(a, targetCol, fileColumns);
-      const valB = getCellValue(b, targetCol, fileColumns);
-
-      if (typeof valA === 'number' && typeof valB === 'number') {
-        return sortDirection === 'asc' ? valA - valB : valB - valA;
-      }
-
-      const strA = String(valA ?? '').toLowerCase();
-      const strB = String(valB ?? '').toLowerCase();
-      if (strA < strB) return sortDirection === 'asc' ? -1 : 1;
-      if (strA > strB) return sortDirection === 'asc' ? 1 : -1;
-      return 0;
-    });
-  }, [filteredRows, sortColumn, sortDirection, displayColumns, fileColumns]);
-
-  // Effective Pagination & Display Variables (Hybrid Client/Server Side)
-  const effectiveTotalCount = isServerSide ? serverTotalCount : sortedRows.length;
+  // One authoritative view for all dataset sizes, never a second client-side aggregation.
+  const effectiveTotalCount = viewIsCurrent ? serverTotalCount : 0;
   const totalPages = Math.ceil(effectiveTotalCount / pageSize) || 1;
-  const paginatedRows = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return sortedRows.slice(start, start + pageSize);
-  }, [sortedRows, currentPage, pageSize]);
-
-  const displayRows = isServerSide ? serverRows : paginatedRows;
+  const displayRows = viewIsCurrent ? serverRows : [];
 
   const effectiveFilterOptions = useMemo(() => {
     if (isServerSide && (serverFilterOptions.countries.length > 0 || serverFilterOptions.importers.length > 0)) {
@@ -882,69 +715,39 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
   const [isExportingFiltered, setIsExportingFiltered] = useState(false);
   const handleExportFilteredCSV = async () => {
     if (isExportingFiltered || effectiveTotalCount === 0) return;
-    let exportRows = sortedRows;
-    if (isServerSide && file) {
-      setIsExportingFiltered(true);
-      try {
-        const result = await fetchAllFileRows(file.id, undefined, {
-          group_shipments: String(isGrouped), search: debouncedSearch,
-          product: productFilter, country: countryFilter, importer: importerFilter,
-          start_date: startDate, end_date: endDate,
-          ...(sortColumn ? { sort_by: sortColumn, sort_dir: sortDirection } : {}),
-        });
-        if (!result.ok || !result.data) {
-          window.alert(result.error || 'Could not load the complete filtered export. Try again.');
-          return;
-        }
-        exportRows = result.data.rows;
-      } finally {
-        setIsExportingFiltered(false);
-      }
-    }
-    if (exportRows.length === 0) return;
-
+    if (!file || !viewIsCurrent || !serverView?.revision) return;
+    const baseName = file.name.replace(/\.[^/.]+$/, '');
     if (onOpenExport) {
-      const baseName = file?.name?.replace(/\.[^/.]+$/, '') || 'shipment_data';
       onOpenExport({
-        dataset: 'files',
-        title: `${file?.name || 'File Data'} (Filtered)`,
-        records: exportRows,
-        columns: displayColumns.map((col) => ({ key: col.key, header: col.label })),
-        filenamePrefix: `EdgeView_${baseName}_Filtered`,
+        dataset: 'files', title: file.name + ' (Filtered)', records: [],
+        fileSource: { fileId: file.id, mode: 'view', expectedCount: serverTotalCount, revision: serverView.revision, filters: viewFilters },
+        filenamePrefix: 'EdgeView_' + baseName + '_Filtered',
       });
       return;
     }
-
-    const headers = displayColumns.map((col) => col.label);
-    const csvRows = [headers.join(',')];
-
-    exportRows.forEach((row) => {
-      const values = displayColumns.map((col) => {
-        let val = getCellValue(row, col, fileColumns);
-        if (col.key === 'date') {
-          val = formatExcelDate(val);
-        }
-        const strVal = val !== undefined && val !== null ? String(val) : '';
-        return `"${strVal.replace(/"/g, '""')}"`;
+    // Standalone fallback uses the very same source, not a client-side transform.
+    setIsExportingFiltered(true);
+    try {
+      const response = await fetch('/api/export', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dataset: 'files', format: 'csv', records: [],
+          title: file.name + ' (Filtered)',
+          fileSource: { fileId: file.id, mode: 'view', expectedCount: serverTotalCount, revision: serverView.revision, filters: viewFilters },
+          filenamePrefix: 'EdgeView_' + baseName + '_Filtered',
+        }),
       });
-      csvRows.push(values.join(','));
-    });
-
-    const csvContent = '\uFEFF' + csvRows.join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-
-    const baseName = file?.name?.replace(/\.[^/.]+$/, '') || 'pharma_shipments';
-    const groupSuffix = isGrouped ? '_grouped' : '';
-    const filterSuffix = activeFilterCount > 0 ? '_filtered' : '';
-
-    link.setAttribute('href', url);
-    link.setAttribute('download', `${baseName}${groupSuffix}${filterSuffix}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+      const { blob, filename } = await processAndValidateExportResponse(response, 'csv');
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url; link.download = filename;
+      document.body.appendChild(link); link.click(); link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Filtered export failed.');
+    } finally {
+      setIsExportingFiltered(false);
+    }
   };
 
   const [isSaving, setIsSaving] = useState(false);
@@ -1115,7 +918,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
           <button
             onClick={handleExportFilteredCSV}
             id="export-filtered-btn"
-            disabled={isExportingFiltered || isDataLoading || effectiveTotalCount === 0}
+            disabled={isExportingFiltered || isDataLoading || !viewIsCurrent || effectiveTotalCount === 0}
             className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-[#10b981] hover:bg-[#10b981]/80 disabled:opacity-50 text-white font-semibold text-xs shadow-xs transition-colors"
             title="Export currently filtered and grouped view to UTF-8 CSV"
           >
@@ -1128,27 +931,11 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
             onClick={async () => {
               if (file && onOpenExport) {
                 const baseName = file.name.replace(/\.[^/.]+$/, '');
-                let exportRecords = file.rows || [];
-                // In server-side pagination mode, file.rows is empty; fetch the
-                // complete dataset from the server so the export is not empty.
-                if (exportRecords.length === 0) {
-                  try {
-                    const result = await fetchAllFileRows(file.id);
-                    if (!result.ok || !result.data) {
-                      window.alert(result.error || 'Could not load the complete dataset for export. Try again.');
-                      return;
-                    }
-                    exportRecords = result.data.rows;
-                  } catch (err) {
-                    console.warn('Failed to load full dataset for export:', err);
-                    window.alert('Could not load the complete dataset for export. Try again.');
-                    return;
-                  }
-                }
                 onOpenExport({
                   dataset: 'files',
                   title: `${file.name} (Full Dataset)`,
-                  records: exportRecords,
+                  records: [],
+                  fileSource: { fileId: file.id, mode: 'raw', expectedCount: file.summary.total_rows },
                   filenamePrefix: `EdgeView_${baseName}_Full`,
                 });
               } else {
@@ -1498,7 +1285,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
           <div className="p-3 bg-[#262626] border-t border-[#333333] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center space-x-3 text-xs text-[#9ca3af] font-mono">
               <span>
-                Page {currentPage} of {totalPages} ({sortedRows.length.toLocaleString()} items)
+                Page {currentPage} of {totalPages} ({effectiveTotalCount.toLocaleString()} items)
               </span>
 
               {/* Rows Per Page Selector */}

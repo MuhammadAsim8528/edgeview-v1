@@ -14,7 +14,6 @@ import { ToastContainer } from './components/Toast';
 import { GlobalExportModal } from './components/GlobalExportModal';
 import { RefreshCw, Download, FileText, CheckCircle2 } from 'lucide-react';
 import { formatCurrency, formatFullCurrency } from './utils/formatters';
-import { fetchAllFileRows } from './utils/safeFetch';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ResearchWorkspace } from './components/ResearchWorkspace';
 
@@ -126,21 +125,11 @@ export default function App() {
                       <button
                         onClick={async () => {
                           if (!store.selectedFile) return;
-                          let exportRecords = store.selectedFile.rows || [];
-                          if (exportRecords.length === 0) {
-                            try {
-                              const { ok, data } = await fetchAllFileRows(store.selectedFile.id);
-                              if (ok && data) {
-                                exportRecords = data.rows;
-                              }
-                            } catch (err) {
-                              console.warn('Failed to load full dataset for quick export:', err);
-                            }
-                          }
                           store.openGlobalExport({
                             dataset: 'files',
                             title: store.selectedFile.name,
-                            records: exportRecords,
+                            records: [],
+                            fileSource: { fileId: store.selectedFile.id, mode: 'raw', expectedCount: store.selectedFile.summary.total_rows },
                             filenamePrefix: `EdgeView_${store.selectedFile.name.replace(/\.[^/.]+$/, '')}`,
                           });
                         }}

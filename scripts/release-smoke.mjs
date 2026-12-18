@@ -133,6 +133,23 @@ try {
   const statsImporters = await jsonGet(`/api/stats/countries/Niger/importers?${fileScope}`);
   assert.equal(statsImporters.length, 2);
   assert.deepEqual(await jsonGet('/api/countries?file_id=missing-synthetic-file'), [], 'missing file scope must not silently widen to all files');
+  // The route must reject contradictory explicit contact selectors before
+  // checking any live provider capability or updating local evidence.
+  const fixtureContacts = await jsonGet('/api/companies');
+  const nigerContact = fixtureContacts.find(row => row.company_name === 'Alpha' && row.country === 'Niger');
+  assert.ok(nigerContact?.id, 'synthetic importer has a selectable contact ID');
+  for (const request of [
+    { company_name: 'Alpha', country: 'Nigeria', id: nigerContact.id },
+    { company_name: 'Alpha Trading', country: 'Niger', id: nigerContact.id },
+    { company_name: 'Alpha', country: 'Niger', id: 'missing-fixture-contact' },
+  ]) {
+    const conflict = await fetch(`${base}/api/enrich/company`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request),
+    });
+    assert.equal(conflict.status, 409, 'contradictory contact selectors must fail closed');
+    assert.equal((await conflict.json()).code, 'CONTACT_IDENTITY_MISMATCH');
+  }
+  assert.deepEqual(await jsonGet('/api/companies'), fixtureContacts, 'contradictory requests must not mutate trusted contacts');
   const savedHistory = await fetch(`${base}/api/files/${uploadedId}/save-to-history`, { method: 'POST' });
   assert.equal(savedHistory.status, 200);
   const savedHistoryBody = await savedHistory.json();

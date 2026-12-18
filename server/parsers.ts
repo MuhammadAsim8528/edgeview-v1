@@ -60,13 +60,11 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
       ITEM: 'Item',
       IMPORTER: 'Importer',
       EXPORTER: 'Exporter',
-      TOT_FC: 'Total Value (USD)',
       AGENT_NAME: 'Agent',
       be_date: 'Date',
       item: 'Item',
       importer: 'Importer',
       exporter: 'Exporter',
-      tot_fc: 'Total Value (USD)',
       agent_name: 'Agent',
     };
 
@@ -75,8 +73,6 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
       Item: 'ITEM',
       Importer: 'IMPORTER',
       Exporter: 'EXPORTER',
-      'Total Value (USD)': 'TOT_FC',
-      'Total FC (USD)': 'TOT_FC',
       Agent: 'AGENT_NAME',
     };
 
@@ -98,6 +94,7 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
       headers = firstLineCells.length <= 10 ? SIX_NVL_COLUMNS : DEFAULT_NVL_COLUMNS;
     }
 
+    const sourceHeadings = new Set(headers);
     const rows: Record<string, any>[] = [];
     const budget = new TextParseBudget();
     const allColsSet = new Set<string>();
@@ -125,7 +122,7 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
         row[colName] = val;
         allColsSet.add(colName);
 
-        if (columnMapping[colName]) {
+        if (columnMapping[colName] && !sourceHeadings.has(columnMapping[colName])) {
           const mappedKey = columnMapping[colName];
           row[mappedKey] = val;
           allColsSet.add(mappedKey);
@@ -134,7 +131,7 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
 
       // Fill reverse keys if present
       for (const [newK, oldK] of Object.entries(reverseMapping)) {
-        if (row[newK] && (!row[oldK] || row[oldK] === '')) {
+        if (row[newK] && !sourceHeadings.has(oldK) && (!row[oldK] || row[oldK] === '')) {
           row[oldK] = row[newK];
           allColsSet.add(oldK);
         }
@@ -184,7 +181,7 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
         if (newRow[rc] === undefined) newRow[rc] = '';
       });
       for (const [oldK, newK] of Object.entries(columnMapping)) {
-        if (newRow[oldK] !== undefined && (newRow[newK] === undefined || newRow[newK] === '')) {
+        if (newRow[oldK] !== undefined && !sourceHeadings.has(newK) && (newRow[newK] === undefined || newRow[newK] === '')) {
           newRow[newK] = newRow[oldK];
         }
       }
@@ -270,7 +267,9 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
 
         if (f.type === 'N') {
           const num = Number(valStr);
-          row[f.name] = isNaN(num) ? valStr : num;
+          // Keep decimals and noncanonical lexemes as text so grouping can
+          // add exact values and cannot mistake a rounded ID for another.
+          row[f.name] = Number.isSafeInteger(num) && String(num) === valStr ? num : valStr;
         } else {
           row[f.name] = valStr;
         }
@@ -573,6 +572,9 @@ export async function parseFile(
       const mapped = rowsList.map((r) => {
         if (!r || typeof r !== 'object') return {};
         const norm: Record<string, any> = { ...r };
+        const addAlias = (key: string, value: any) => {
+          if (!Object.hasOwn(r, key)) norm[key] = value;
+        };
 
         const getVal = (...keys: string[]) => {
           for (const k of keys) {
@@ -591,42 +593,41 @@ export async function parseFile(
         const country = getVal('COUNTRY', 'country', 'ORIGIN', 'origin', 'country_name', 'Country');
         const exporter = getVal('EXPORTER', 'exporter', 'exporter_name', 'SUPPLIER_NAME', 'Supplier_Name', 'SELLER', 'SUPPLIER', 'Exporter');
         const item = getVal('ITEM', 'item', 'product_name', 'Drug_Class', 'CAT_NUMBER', 'goods_description', 'Item');
-        const totFc = getVal('TOT_FC', 'tot_fc', 'total_cost_usd', 'VAL_USD', 'Invoice_Value', 'Total Value (USD)', 'Total FC (USD)');
+        const explicitUsd = getVal('Total Value (USD)', 'Total FC (USD)', 'total_cost_usd', 'VAL_USD');
         const ntn = getVal('NTN', 'ntn', 'Ntn', 'NTN_NO');
         const hsCode = getVal('HS_CODE', 'hs_code', 'Hs_Code', 'HS Code');
 
         if (beDate) {
-          norm['BE_DATE'] = beDate;
-          norm['Date'] = standardizeDate(beDate);
+          addAlias('BE_DATE', beDate);
+          addAlias('Date', standardizeDate(beDate));
         }
         if (importer) {
-          norm['IMPORTER'] = importer;
-          norm['Importer'] = importer;
+          addAlias('IMPORTER', importer);
+          addAlias('Importer', importer);
         }
         if (country) {
-          norm['COUNTRY'] = country;
-          norm['Country'] = country;
+          addAlias('COUNTRY', country);
+          addAlias('Country', country);
         }
         if (exporter) {
-          norm['EXPORTER'] = exporter;
-          norm['Exporter'] = exporter;
+          addAlias('EXPORTER', exporter);
+          addAlias('Exporter', exporter);
         }
         if (item) {
-          norm['ITEM'] = item;
-          norm['Item'] = item;
+          addAlias('ITEM', item);
+          addAlias('Item', item);
         }
-        if (totFc !== '') {
-          norm['TOT_FC'] = totFc;
-          const num = Number(String(totFc).replace(/[^0-9.-]/g, ''));
-          norm['Total Value (USD)'] = isNaN(num) ? totFc : num;
-          norm['Total FC (USD)'] = isNaN(num) ? totFc : num;
+        if (explicitUsd !== '') {
+          // Only explicitly USD source headings may generate another USD alias.
+          addAlias('Total Value (USD)', explicitUsd);
+          addAlias('Total FC (USD)', explicitUsd);
         }
         if (ntn) {
-          norm['NTN'] = ntn;
+          addAlias('NTN', ntn);
         }
         if (hsCode) {
-          norm['HS_CODE'] = hsCode;
-          norm['HS Code'] = hsCode;
+          addAlias('HS_CODE', hsCode);
+          addAlias('HS Code', hsCode);
         }
 
         return norm;
