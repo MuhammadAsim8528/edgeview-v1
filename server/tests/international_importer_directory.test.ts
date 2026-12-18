@@ -11,6 +11,7 @@
 import * as assert from 'assert';
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import JSZip from 'jszip';
 import ExcelJS from 'exceljs';
 import { db } from '../db';
@@ -36,8 +37,7 @@ import {
 import { processExportRequest } from '../export_manager';
 import { countPdfPages, extractPdfText, pdfTextContains } from './pdf_inspect';
 
-const SCRATCH = 'C:/Users/asimh/AppData/Local/Temp/opencode/edgeview_tests';
-fs.mkdirSync(SCRATCH, { recursive: true });
+const SCRATCH = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-report-test-'));
 
 const fixture: any[] = [
   // Pakistan importer → must be excluded.
@@ -283,8 +283,8 @@ async function main() {
   assert.ok(nsSection, 'Not Specified section present');
   const omega = nsSection!.importers[0];
   assert.ok(omega.importer === 'Omega Chemicals', 'Omega present');
-  assert.ok(omega.tradedWith.includes('Supplier 04'), 'Omega traded with Supplier 04');
-  assert.ok(omega.topProducts.includes('citric acid'), 'Omega top product citric acid');
+  assert.equal(omega.tradedWith, '', 'Unknown country must not borrow name-only trade evidence');
+  assert.equal(omega.topProducts, '', 'Unqualified contact has no verified trade product association');
 
   // ---- Top 10 limit via options ----
   const dir10 = await getInternationalImporterDirectory(fixture, tradeIndex, { topProductsLimit: 10 });
@@ -413,5 +413,5 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
-  process.exit(1);
-});
+  process.exitCode = 1;
+}).finally(() => fs.rmSync(SCRATCH, { recursive: true, force: true }));

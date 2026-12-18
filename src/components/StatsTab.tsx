@@ -117,7 +117,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
   const [fileToDelete, setFileToDelete] = useState<HistoryFileItem | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState<string>('');
   const [isDeletingFile, setIsDeletingFile] = useState<boolean>(false);
-  const [deleteNotice, setDeleteNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [deleteNotice, setDeleteNotice] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
 
   // Raw Record Detail Modal
   const [selectedRawRecord, setSelectedRawRecord] = useState<Record<string, any> | null>(null);
@@ -145,7 +145,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
         method: 'DELETE',
       });
       if (ok && data && data.success) {
-        setDeleteNotice({ type: 'success', text: data.message || `File "${fileToDelete.file_name}" permanently deleted.` });
+        setDeleteNotice({ type: data.partial ? 'warning' : 'success', text: data.message || `File "${fileToDelete.file_name}" permanently deleted.` });
         setFileToDelete(null);
         setDeleteConfirmText('');
         await Promise.all([fetchHistoryFiles(), fetchGlobalData()]);
@@ -615,7 +615,9 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
             className={`p-3 rounded-lg text-xs font-medium flex items-center justify-between ${
               deleteNotice.type === 'success'
                 ? 'bg-emerald-500/10 border border-emerald-500/20 text-[#10b981]'
-                : 'bg-red-500/10 border border-red-500/20 text-red-400'
+                : deleteNotice.type === 'warning'
+                  ? 'bg-amber-500/10 border border-amber-500/20 text-amber-400'
+                  : 'bg-red-500/10 border border-red-500/20 text-red-400'
             }`}
           >
             <span>{deleteNotice.text}</span>

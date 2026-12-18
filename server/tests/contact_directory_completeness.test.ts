@@ -6,6 +6,7 @@
 import * as assert from 'assert';
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import JSZip from 'jszip';
 import { db } from '../db';
 import { computeSummary } from '../summary';
@@ -15,8 +16,7 @@ import { generatePdfReport } from '../pdf_report';
 import { generateDocxReport, type ReportCompanyContact } from '../docx_report';
 import { extractPdfText, pdfTextContains } from './pdf_inspect';
 
-const SCRATCH = 'C:/Users/asimh/AppData/Local/Temp/opencode/edgeview_tests';
-fs.mkdirSync(SCRATCH, { recursive: true });
+const SCRATCH = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-report-test-'));
 
 function fixture(): ReportCompanyContact[] {
   const mk = (
@@ -97,10 +97,13 @@ async function main() {
     assert.ok(pdfTextContains(pdfText, c.sources![0].url), `PDF missing source: ${c.sources![0].url}`);
     assert.ok(pdfTextContains(pdfText, c.address!), `PDF missing address: ${c.address}`);
   }
-  // Trade partners for every company
-  for (let i = 1; i <= contacts.length; i++) {
+  // Qualified trade partners for each country-scoped company. Unknown-country
+  // contact remains visible but its name-only relationship is withheld.
+  for (let i = 1; i < contacts.length; i++) {
     assert.ok(pdfTextContains(pdfText, `Partner ${i}`), `PDF missing trade partner Partner ${i}`);
   }
+
+  assert.ok(!pdfTextContains(pdfText, 'Partner 6'), 'unqualified name-only partner withheld');
 
   // ---- DOCX assertions: full content in the Word XML.
   const docx = await generateDocxReport(contacts, 'importer', index);
@@ -124,5 +127,5 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
-  process.exit(1);
-});
+  process.exitCode = 1;
+}).finally(() => fs.rmSync(SCRATCH, { recursive: true, force: true }));

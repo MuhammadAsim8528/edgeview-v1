@@ -1,3 +1,4 @@
+import { tradeRelationshipLabel } from './trade_relationship_resolver';
 ﻿import {
   Document,
   Packer,
@@ -216,7 +217,7 @@ function buildTradeCell(imp: NormalizedImporterReport): TableCell {
       const runs: TextRun[] = [
         new TextRun({ text: `â€¢ ${cleanMarkdown(r.partnerName)}`, font: 'Arial', size: 14, bold: true, color: '334155' }),
         new TextRun({ text: ` (${cleanMarkdown(r.country || 'Unknown')})`, font: 'Arial', size: 12, color: '64748B' }),
-        new TextRun({ text: ` [${r.shipmentCount || 0} shp]`, font: 'Arial', size: 12, italics: true, color: '0284C7' }),
+        new TextRun({ text: ` ${tradeRelationshipLabel(r)}`, font: 'Arial', size: 12, italics: true, color: '0284C7' }),
       ];
       paragraphs.push(...cellParagraphs(runs, { spacingAfter: rIdx === imp.tradeHistory.length - 1 ? 0 : 40 }));
       if (r.itemDescription && cleanMarkdown(r.itemDescription)) {

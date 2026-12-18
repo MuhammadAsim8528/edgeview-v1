@@ -4,7 +4,8 @@
 // per-company rescans.
 
 import * as assert from 'assert';
-import { db } from '../db';
+import { db, type FileRecord } from '../db';
+import { fileAmountMapping, reviewAmountMapping } from '../amount_mapping';
 import { computeSummary } from '../summary';
 import { TradeRelationshipResolver } from '../trade_relationship_resolver';
 import { buildContactReport, getReportTitle, getReportColumnLabels } from '../contact_report_model';
@@ -20,23 +21,26 @@ const contact: ReportCompanyContact = {
 };
 
 async function seedTrade() {
-  const columns = ['Importer', 'Exporter', 'Country', 'Item', 'Total Value (USD)'];
+  const columns = ['Importer', 'Exporter', 'Country', 'Exporter_Country', 'Item', 'Total Value (USD)'];
   const rows: Record<string, any>[] = [
-    { Importer: 'Mega Pharma Ltd', Exporter: 'SUPPLIER 01', Country: 'Pakistan', Item: 'paracetamol', 'Total Value (USD)': '1000' },
-    { Importer: 'Mega Pharma Ltd', Exporter: 'SUPPLIER 01', Country: 'Pakistan', Item: 'paracetamol', 'Total Value (USD)': '1500' },
-    { Importer: 'Mega Pharma Ltd', Exporter: 'SUPPLIER 02', Country: 'Pakistan', Item: 'amoxicillin', 'Total Value (USD)': '750' },
-    { Importer: 'Another Importer Co', Exporter: 'SUPPLIER 01', Country: 'Pakistan', Item: 'vitamins', 'Total Value (USD)': '200' },
+    { Importer: 'Mega Pharma Ltd', Exporter: 'SUPPLIER 01', Country: 'Pakistan', Exporter_Country: 'Pakistan', Item: 'paracetamol', 'Total Value (USD)': '1000' },
+    { Importer: 'Mega Pharma Ltd', Exporter: 'SUPPLIER 01', Country: 'Pakistan', Exporter_Country: 'Pakistan', Item: 'paracetamol', 'Total Value (USD)': '1500' },
+    { Importer: 'Mega Pharma Ltd', Exporter: 'SUPPLIER 02', Country: 'Pakistan', Exporter_Country: 'Pakistan', Item: 'amoxicillin', 'Total Value (USD)': '750' },
+    { Importer: 'Another Importer Co', Exporter: 'SUPPLIER 01', Country: 'Pakistan', Exporter_Country: 'Pakistan', Item: 'vitamins', 'Total Value (USD)': '200' },
   ];
-  db.files.set('trade-index-trade', {
+  const file: FileRecord = {
     id: 'f-trade-index',
     name: 'trade_index.csv',
     file_type: 'CSV',
     size: 0,
     upload_time: new Date().toISOString(),
-    columns,
+    columns, source_columns: columns,
     rows,
     summary: computeSummary(columns, rows),
-  });
+  };
+  const mapping = fileAmountMapping(file);
+  file.amount_mapping = reviewAmountMapping(file, {expected_source_revision:mapping.source_revision, expected_mapping_revision:mapping.mapping_revision, mapping:{column:'Total Value (USD)',currency:'USD',semantics:'line',reviewed:true}});
+  db.files.set(file.id,file);
 }
 
 async function main() {
@@ -48,7 +52,7 @@ async function main() {
   assert.ok(index.suppliedTo instanceof Map, 'suppliedTo must be a Map');
 
   // O(1) resolution for the importer role.
-  const rels = TradeRelationshipResolver.resolveFromIndex('Mega Pharma Ltd', index, 'importer');
+  const rels = TradeRelationshipResolver.resolveFromIndex('Mega Pharma Ltd', index, 'importer', 'Pakistan');
   assert.ok(rels.importedFrom.length === 2, `expected 2 partners, got ${rels.importedFrom.length}`);
 
   const supplier1 = rels.importedFrom.find((r) => r.partnerName === 'SUPPLIER 01');
@@ -56,6 +60,7 @@ async function main() {
   assert.ok(supplier1, 'missing SUPPLIER 01');
   assert.ok(supplier2, 'missing SUPPLIER 02');
   assert.ok(supplier1!.shipmentCount === 2, `SUPPLIER 01 shipmentCount expected 2, got ${supplier1!.shipmentCount}`);
+  assert.equal(supplier1!.totalValDecimal, '2500');
   assert.ok(supplier1!.totalVal === 2500, `SUPPLIER 01 totalVal expected 2500, got ${supplier1!.totalVal}`);
   assert.ok(supplier1!.country === 'Pakistan', 'SUPPLIER 01 country');
   assert.ok(supplier2!.shipmentCount === 1, 'SUPPLIER 02 shipmentCount');
@@ -66,7 +71,7 @@ async function main() {
   assert.ok(none.importedFrom.length === 0, 'unknown company should resolve empty');
 
   // Exporter role resolves suppliedTo.
-  const expRels = TradeRelationshipResolver.resolveFromIndex('SUPPLIER 01', index, 'exporter');
+  const expRels = TradeRelationshipResolver.resolveFromIndex('SUPPLIER 01', index, 'exporter', 'Pakistan');
   assert.ok(expRels.suppliedTo.length === 2, `expected 2 buyers for SUPPLIER 01, got ${expRels.suppliedTo.length}`);
 
   // Report consumption: index passed in, history sorted by count desc.

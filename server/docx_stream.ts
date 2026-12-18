@@ -1,3 +1,4 @@
+import { tradeRelationshipLabel } from './trade_relationship_resolver';
 // Streaming OpenXML DOCX generator.
 //
 // The `docx` library constructs a massive in-memory object graph (hundreds of
@@ -140,7 +141,7 @@ function buildTradeCellHtml(imp: any): string {
       let runs =
         run(`\u2022 ${cleanMarkdown(r.partnerName)}`, { size: HPS.body, bold: true, color: '334155' }) +
         run(` (${cleanMarkdown(r.country || 'Unknown')})`, { size: HPS.tiny, color: '64748B' }) +
-        run(` [${r.shipmentCount || 0} shp]`, { size: HPS.tiny, italics: true, color: '0284C7' });
+        run(` ${tradeRelationshipLabel(r)}`, { size: HPS.tiny, italics: true, color: '0284C7' });
       const after = rIdx === imp.tradeHistory.length - 1 ? 0 : 40;
       paras.push(paragraph(runs, { after }));
       if (r.itemDescription && cleanMarkdown(r.itemDescription)) {

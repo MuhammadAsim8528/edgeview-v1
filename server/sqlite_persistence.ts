@@ -131,7 +131,7 @@ function readRecordsFromDisk(): UploadedFileRecord[] {
 
     const normalized = items.map((r: any, idx: number) => {
       const fName = r.file_name || r.filename || r.name || 'uploaded_file';
-      const fId = r.id || r.file_id || r.fileId || `file-persisted-${idx + 1}`;
+      const fId = String(r.id || r.file_id || r.fileId || `file-persisted-${idx + 1}`);
       const recordSource = resolveDatasetSource({ id: fId, file_name: fName, source: r.source, provenance_version: r.provenance_version });
 
       const cols = r.file_data?.columns || r.columns || [];
@@ -162,6 +162,7 @@ function readRecordsFromDisk(): UploadedFileRecord[] {
         },
       };
     });
+    if (new Set(normalized.map(record => record.id)).size !== normalized.length) throw new Error('Ambiguous duplicate dataset identifiers.');
     datasetDatabaseStatus = 'ok';
     return normalized;
   } catch (err) {
@@ -246,10 +247,28 @@ export function computeFileHash(buffer: Buffer): string {
   return crypto.createHash('md5').update(buffer).digest('hex');
 }
 
+export class DatasetIdentityConflictError extends Error {
+  readonly code = 'DATASET_IDENTITY_CONFLICT';
+  constructor() { super('Dataset identity changed or already exists. Refresh before saving. Existing datasets were retained.'); }
+}
+
 export async function saveFileToDb(fileRecord: FileRecord, fileHash: string, explicitSource?: 'real' | 'test'): Promise<UploadedFileRecord> {
   const records = readRecordsFromDisk();
   const rows = fileRecord.rows || [];
   const rowCount = rows.length;
+  if (!fileRecord.id || typeof fileRecord.id !== 'string') throw new DatasetIdentityConflictError();
+  const existing = records.find(record => record.id === fileRecord.id);
+  if (existing) {
+    // Save-to-history is idempotent for an already stored dataset. In
+    // particular, do not replace the original upload hash with a hash of
+    // normalized rows or overwrite a newer reviewed metadata record.
+    const stored = { id: existing.id, file_type: existing.file_type, columns: existing.file_data.columns || [],
+      source_columns: existing.file_data.source_columns, rows: existing.file_data.rows || [] };
+    if (amountSourceRevision(fileRecord) !== amountSourceRevision(stored)) throw new DatasetIdentityConflictError();
+    return existing;
+  }
+  // A concurrent duplicate upload must not displace an unrelated durable ID.
+  if (fileHash && records.some(record => record.file_hash === fileHash)) throw new DatasetIdentityConflictError();
 
   // Source classification logic
   let source: 'real' | 'test' = explicitSource || 'real';
@@ -281,18 +300,13 @@ export async function saveFileToDb(fileRecord: FileRecord, fileHash: string, exp
     },
   };
 
-  const existingIdx = records.findIndex((r) => r.id === fileRecord.id || (r.file_hash && r.file_hash === fileHash));
-  if (existingIdx >= 0) {
-    records[existingIdx] = newRecord;
-  } else {
-    records.unshift(newRecord);
-  }
+  records.unshift(newRecord);
 
   writeRecordsToDisk(records);
   return newRecord;
 }
 
-export async function loadAllFilesFromDb(): Promise<FileRecord[]> {
+export async function loadAllFilesFromDb(): Promise<Array<FileRecord & { source: 'real' | 'test' }>> {
   const records = readRecordsFromDisk();
   records.sort((a, b) => new Date(b.uploaded_at).getTime() - new Date(a.uploaded_at).getTime());
 
@@ -311,6 +325,7 @@ export async function loadAllFilesFromDb(): Promise<FileRecord[]> {
       file_type: (row.file_type as FileRecord['file_type']) || 'Unknown',
       size: row.size || 0,
       upload_time: row.uploaded_at || new Date().toISOString(),
+      source: row.source,
       columns,
       source_columns: row.file_data?.source_columns,
       amount_mapping: row.file_data?.amount_mapping,

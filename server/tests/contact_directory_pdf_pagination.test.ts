@@ -6,6 +6,7 @@
 import * as assert from 'assert';
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import { db } from '../db';
 import { computeSummary } from '../summary';
 import { TradeRelationshipResolver } from '../trade_relationship_resolver';
@@ -13,8 +14,7 @@ import { generatePdfReport } from '../pdf_report';
 import { countPdfPages, extractPdfText, pdfTextContains } from './pdf_inspect';
 import type { ReportCompanyContact } from '../docx_report';
 
-const SCRATCH = 'C:/Users/asimh/AppData/Local/Temp/opencode/edgeview_tests';
-fs.mkdirSync(SCRATCH, { recursive: true });
+const SCRATCH = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-report-test-'));
 
 // Build a large importer that comfortably overflows a single page.
 function bigImporter(): ReportCompanyContact {
@@ -99,5 +99,5 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
-  process.exit(1);
-});
+  process.exitCode = 1;
+}).finally(() => fs.rmSync(SCRATCH, { recursive: true, force: true }));

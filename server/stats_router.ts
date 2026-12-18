@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { deleteHistoryDatasetIndex } from './history_index';
 import { db } from './db';
 import { fileStatsAnalysis } from './stats_projection';
 import { scopedTradeRows, scopedOverview, countryTotal, reviewedTotal, buckets, distinct, reviewHistoryAmount, SCOPED_TRADE_COLUMNS } from './scoped_trade_projection';
@@ -166,16 +167,12 @@ statsRouter.delete('/history-files/:id', async (req: Request, res: Response) => 
     const fileInMem = db.files.get(fileId);
     const fileName = fileInMem ? fileInMem.name : 'Uploaded file';
     let historyCleanupError: string | null = null;
+    let legacyUnassignedRetained = 0;
 
-    // Purge the file's shipment rows and flush the derived index before making
-    // a full-cleanup claim. The primary JSON deletion above is already durable.
+    // Exact ID only, even if the file is no longer in memory. The primary
+    // JSON deletion above is already durable.
     try {
-      const { getDb } = await import('./sqlite');
-      const sqliteDb = await getDb();
-      if (fileName && fileName !== 'Uploaded file') {
-        await sqliteDb.run('DELETE FROM history_data WHERE file_name = ?', [fileName]);
-        await sqliteDb.flush();
-      }
+      legacyUnassignedRetained = await deleteHistoryDatasetIndex(fileId, fileInMem?.name);
     } catch (sqlErr: any) {
       historyCleanupError = String(sqlErr?.message || sqlErr);
       console.warn('Failed to durably purge history_data rows during delete:', sqlErr);
@@ -198,9 +195,16 @@ statsRouter.delete('/history-files/:id', async (req: Request, res: Response) => 
         warning: historyCleanupError,
       });
     }
+    if (legacyUnassignedRetained > 0) {
+      return res.status(207).json({
+        success: true, partial: true, deleted_id: fileId, persisted: deletedFromDisk,
+        code: 'LEGACY_HISTORY_UNASSIGNED', legacy_unassigned_retained: legacyUnassignedRetained,
+        message: 'File and its identified history were deleted. Legacy filename-only records were retained because their ownership cannot be established.',
+      });
+    }
     return res.json({
       success: true,
-      message: `File "${fileName}" and all associated history records were permanently deleted.`,
+      message: `File "${fileName}" and its ID-scoped history records were permanently deleted.`,
       deleted_id: fileId,
       persisted: deletedFromDisk,
     });

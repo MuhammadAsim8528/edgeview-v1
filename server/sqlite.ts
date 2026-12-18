@@ -3,12 +3,15 @@ import fs from 'fs';
 import path from 'path';
 import { getSqlitePath, isTestProcess } from './db_paths';
 
+export interface AtomicSqlStatement { sql: string; params?: any[]; }
+
 export interface DatabaseWrapper {
   exec(sql: string): Promise<void>;
   get(sql: string, params?: any[]): Promise<any>;
   all(sql: string, params?: any[]): Promise<any[]>;
   run(sql: string, params?: any[]): Promise<{ lastID?: number; changes?: number }>;
   flush(): Promise<void>;
+  runAtomicBatch(statements: Iterable<AtomicSqlStatement>): Promise<void>;
   prepare(sql: string): Promise<{
     run: (...params: any[]) => Promise<void>;
     finalize: () => Promise<void>;
@@ -27,7 +30,7 @@ export async function flushInitializedDatabase(): Promise<void> {
   if (initPromise) await initPromise;
   if (dbInstance) await dbInstance.flush();
 }
-const CURRENT_SCHEMA_VERSION = 1;
+const CURRENT_SCHEMA_VERSION = 2;
 
 /** Re-open the isolated on-disk database for persistence regression tests. */
 export function resetDbInstanceForTests(): void {
@@ -168,6 +171,28 @@ export async function getDb(): Promise<DatabaseWrapper> {
         flushPendingSave();
       },
 
+      async runAtomicBatch(statements: Iterable<AtomicSqlStatement>) {
+        // Synchronous SQL transaction: no await or timer can persist a partial
+        // dataset replacement. A single durable barrier follows COMMIT.
+        if (pendingPersistenceError) flushPendingSave();
+        const prepared = new Map<string, ReturnType<SqlJsDatabase['prepare']>>();
+        db.run('BEGIN IMMEDIATE');
+        try {
+          for (const statement of statements) {
+            let stmt = prepared.get(statement.sql);
+            if (!stmt) { stmt = db.prepare(statement.sql); prepared.set(statement.sql, stmt); }
+            stmt.run(statement.params || []);
+          }
+          db.run('COMMIT');
+        } catch (error) {
+          try { db.run('ROLLBACK'); } catch { /* preserve the original error */ }
+          throw error;
+        } finally {
+          for (const stmt of prepared.values()) stmt.free();
+        }
+        flushPendingSave();
+      },
+
       async prepare(sql: string) {
         const stmt = db.prepare(sql);
         return {
@@ -223,8 +248,17 @@ export async function getDb(): Promise<DatabaseWrapper> {
           unit TEXT,
           agent_name TEXT,
           file_name TEXT,
+          dataset_id TEXT,
+          source_row_index INTEGER,
           source TEXT DEFAULT 'real',
           uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS history_dataset_index (
+          dataset_id TEXT PRIMARY KEY,
+          source_revision TEXT NOT NULL,
+          row_count INTEGER NOT NULL,
+          source TEXT NOT NULL
       );
 
       CREATE TABLE IF NOT EXISTS contact_cache (
@@ -407,6 +441,16 @@ export async function getDb(): Promise<DatabaseWrapper> {
     `);
 
     const hasColumn = (table: string, column: string) => db.exec(`PRAGMA table_info(${table});`)[0]?.values.some(row => row[1] === column);
+    // Existing filename-only rows have no reliable dataset ownership. Preserve
+    // them as NULL-scoped legacy evidence; never assign an ID by filename.
+    if (!hasColumn('history_data', 'dataset_id')) {
+      await wrapper.exec('ALTER TABLE history_data ADD COLUMN dataset_id TEXT;');
+    }
+    if (!hasColumn('history_data', 'source_row_index')) {
+      await wrapper.exec('ALTER TABLE history_data ADD COLUMN source_row_index INTEGER;');
+    }
+    await wrapper.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_history_dataset_source_row
+      ON history_data(dataset_id, source_row_index) WHERE dataset_id IS NOT NULL AND source_row_index IS NOT NULL;`);
     if (!hasColumn('contact_cache', 'details_json')) {
       await wrapper.exec(`ALTER TABLE contact_cache ADD COLUMN details_json TEXT;`);
     }

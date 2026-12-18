@@ -20,7 +20,7 @@ import {
 import { cleanMarkdown, type ReportCompanyContact } from './docx_report';
 import { generateDocxReportStream, generateGenericDocxReportStream, generateInternationalImporterDirectoryDocx } from './docx_stream';
 import { generatePdfReport, generateInternationalImporterDirectoryPdf } from './pdf_report';
-import { TradeRelationshipResolver } from './trade_relationship_resolver';
+import { TradeRelationshipResolver, tradeRelationshipLabel } from './trade_relationship_resolver';
 import { buildContactReport, getReportColumnLabels, type ContactReport } from './contact_report_model';
 import {
   getInternationalImporterDirectory,
@@ -713,7 +713,7 @@ export function flattenContactReportRows(
         imp.tradeHistory.length === 0
           ? ['Not found']
           : imp.tradeHistory.map((r) => {
-              const line = `• ${cleanMarkdown(r.partnerName)} (${cleanMarkdown(r.country || 'Unknown')}) [${r.shipmentCount || 0} shp]`;
+              const line = `• ${cleanMarkdown(r.partnerName)} (${cleanMarkdown(r.country || 'Unknown')}) ${tradeRelationshipLabel(r)}`;
               return r.itemDescription ? `${line}\n   ${cleanMarkdown(r.itemDescription)}` : line;
             });
 

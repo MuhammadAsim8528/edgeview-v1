@@ -6,6 +6,7 @@
 import * as assert from 'assert';
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import JSZip from 'jszip';
 import ExcelJS from 'exceljs';
 import { db } from '../db';
@@ -15,8 +16,7 @@ import { computeSummary } from '../summary';
 import { processExportRequest } from '../export_manager';
 import { extractPdfText, pdfTextContains } from './pdf_inspect';
 
-const SCRATCH = 'C:/Users/asimh/AppData/Local/Temp/opencode/edgeview_mem_tests';
-fs.mkdirSync(SCRATCH, { recursive: true });
+const SCRATCH = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-report-test-'));
 
 const TOTAL_RAW_ROWS = 17432;
 const FILE_ID = 'mem-regress-17k.csv';
@@ -320,5 +320,5 @@ async function main() {
 main().catch(async (err) => {
   console.error('❌ Export memory regression failed:', err);
   await cleanupSeed();
-  process.exit(1);
-});
+  process.exitCode = 1;
+}).finally(() => fs.rmSync(SCRATCH, { recursive: true, force: true }));

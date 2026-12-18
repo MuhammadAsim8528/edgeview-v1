@@ -8,6 +8,7 @@ import { resolveOfficialDomain, type DomainResolution, sameDomainOrSubdomain } f
 import { externalizeV1RunForStorage, hydrateV1RunFromStorage } from './v1_blob_store';
 import { readProviderResponse, validateProviderEnvelope, providerSchemaError } from './provider_response';
 import { crawlOfficialPages } from './official_site_crawl';
+import { canonicalCompanyIdentityKey, canonicalCountryIdentityKey } from './company_identity';
 
 export type V1Status = 'pending' | 'success' | 'failed' | 'skipped';
 
@@ -111,7 +112,9 @@ type V1RunIdentityHeader = {
   id: string; company_name: string; country: string; status: V1Run['status'];
   started_at: string; completed_at?: string; query_count: number;
 };
+type IndexedRunIdentityHeader = V1RunIdentityHeader & { source_size: number; source_mtime_ms: number };
 let identityHeaderCache: V1RunIdentityHeader[] | null = null;
+let identityIndexDirty = false;
 const hardUnavailableProviders = new Map<string, string>();
 const providerCooldowns = new Map<string, { until: number; reason: string }>();
 type ProviderMetricAggregate = {
@@ -226,7 +229,10 @@ export function persistV1Run(run: V1Run) {
     throw error;
   }
   const temp = path.join(dataDir, `.${run.id}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
-  const persistedRun = externalizeV1RunForStorage(run as any, dataDir);
+  // Keep the small identity header ahead of potentially large provider payloads
+  // so that an interrupted index update can be rebuilt with bounded reads.
+  const { id: runId, company_name, country, status, started_at, completed_at, queries, ...payloadFields } = run;
+  const persistedRun = externalizeV1RunForStorage({ id: runId, company_name, country, status, started_at, completed_at, queries, ...payloadFields }, dataDir);
   const payload = JSON.stringify(persistedRun, null, 2);
   let handle: number | undefined;
   try {
@@ -243,14 +249,26 @@ export function persistV1Run(run: V1Run) {
     // move an existing immutable final file aside to replace it.
     fs.renameSync(temp, target);
 
-    // Derived metrics/caches/indexes are updated only after the final run file
-    // has been successfully promoted.
-    recordProviderMetrics(run);
-    if (summaryCache) summaryCache.unshift(summarize(run));
+    // The final run file is authoritative. Both warm and cold processes must
+    // publish the new header; failures here are recoverable derived-state
+    // failures, not an unsuccessful immutable evidence commit.
+    const header = identityHeaderForRun(run);
     if (identityHeaderCache) {
-      const header = { id: run.id, company_name: run.company_name, country: run.country, status: run.status, started_at: run.started_at, completed_at: run.completed_at, query_count: run.queries.length };
-      identityHeaderCache.unshift(header);
-      fs.appendFileSync(identityIndexPath, `${JSON.stringify(header)}\n`, 'utf8');
+      identityHeaderCache = [header, ...identityHeaderCache.filter(item => item.id !== header.id)].sort(compareIdentityHeaders);
+    }
+    if (summaryCache) {
+      summaryCache = [summarize(run), ...summaryCache.filter(item => item.id !== run.id)].sort(compareIdentityHeaders);
+    }
+    try {
+      appendIdentityHeader(indexedHeader(header, fs.statSync(target)));
+    } catch {
+      identityIndexDirty = true;
+      console.warn('V1 identity index update failed; immutable evidence retained and index will be reconciled.');
+    }
+    try {
+      recordProviderMetrics(run);
+    } catch {
+      console.warn('V1 derived provider metrics update failed; immutable evidence retained.');
     }
   } finally {
     if (handle !== undefined) {
@@ -262,57 +280,167 @@ export function persistV1Run(run: V1Run) {
   }
 }
 
-function jsonStringFromHeader(header: string, field: string): string {
-  const match = header.match(new RegExp(`"${field}"\\s*:\\s*("(?:\\\\.|[^"\\\\])*")`));
-  if (!match) return '';
-  try { return JSON.parse(match[1]); } catch { return ''; }
+function identityHeaderForRun(run: V1Run): V1RunIdentityHeader {
+  return { id: run.id, company_name: run.company_name, country: run.country,
+    status: run.status, started_at: run.started_at, completed_at: run.completed_at, query_count: run.queries.length };
+}
+
+function compareIdentityHeaders(a: V1RunIdentityHeader, b: V1RunIdentityHeader): number {
+  return b.started_at.localeCompare(a.started_at) || a.id.localeCompare(b.id);
+}
+
+function validIdentityHeader(value: any): value is V1RunIdentityHeader {
+  return Boolean(value && typeof value.id === 'string' && /^run-[a-z0-9-]+$/i.test(value.id)
+    && typeof value.company_name === 'string' && value.company_name.trim()
+    && typeof value.country === 'string' && value.country.trim()
+    && ['RUNNING', 'COMPLETED', 'PARTIAL', 'FAILED'].includes(value.status)
+    && typeof value.started_at === 'string' && value.started_at.trim()
+    && (value.completed_at === undefined || typeof value.completed_at === 'string')
+    && Number.isSafeInteger(value.query_count) && value.query_count >= 0);
+}
+
+function cleanIndexedHeader(item: V1RunIdentityHeader): V1RunIdentityHeader {
+  const { id, company_name, country, status, started_at, completed_at, query_count } = item;
+  return { id, company_name, country, status, started_at, ...(completed_at ? { completed_at } : {}), query_count };
+}
+
+function indexedHeader(item: V1RunIdentityHeader, stats: fs.Stats): IndexedRunIdentityHeader {
+  return { ...cleanIndexedHeader(item), source_size: stats.size, source_mtime_ms: stats.mtimeMs };
+}
+
+function appendIdentityHeader(item: IndexedRunIdentityHeader): void {
+  // An earlier process may have died halfway through appending a JSON line.
+  // Separate the new entry so it can remain parseable even in that case.
+  let separator = '';
+  if (fs.existsSync(identityIndexPath)) {
+    const handle = fs.openSync(identityIndexPath, 'r');
+    try {
+      const size = fs.fstatSync(handle).size;
+      const tail = Buffer.alloc(1);
+      if (size && fs.readSync(handle, tail, 0, 1, size - 1) && tail[0] !== 10) separator = '\n';
+    } finally { fs.closeSync(handle); }
+  }
+  fs.appendFileSync(identityIndexPath, separator + JSON.stringify(item) + '\n', { encoding: 'utf8', flush: true });
+}
+
+const MAX_IDENTITY_HEADER_BYTES = 16 * 1024;
+
+function extractRunHeader(file: string, id: string, stats: fs.Stats): V1RunIdentityHeader | null {
+  if (!stats.size) return null;
+  const handle = fs.openSync(file, 'r');
+  try {
+    const buffer = Buffer.alloc(Math.min(stats.size, MAX_IDENTITY_HEADER_BYTES));
+    const bytes = fs.readSync(handle, buffer, 0, buffer.length, 0);
+    const prefix = buffer.subarray(0, bytes).toString('utf8');
+    let fields: any;
+    if (bytes === stats.size) {
+      fields = JSON.parse(prefix);
+    } else {
+      // Read only top-level field boundaries, never match provider payload
+      // keys or quoted JSON fragments as the authoritative run header.
+      const ends: number[] = [];
+      let depth = 0, string = false, escaped = false;
+      for (let i = 0; i < prefix.length; i++) {
+        const ch = prefix[i];
+        if (string) {
+          if (escaped) escaped = false;
+          else if (ch === '\\') escaped = true;
+          else if (ch === '"') string = false;
+          continue;
+        }
+        if (ch === '"') string = true;
+        else if (ch === '{' || ch === '[') depth++;
+        else if (ch === '}' || ch === ']') depth--;
+        else if (ch === ',' && depth === 1) ends.push(i);
+      }
+      for (const end of ends.reverse()) {
+        try {
+          fields = JSON.parse(prefix.slice(0, end) + '}');
+          if (fields?.id === id && Array.isArray(fields.queries)) break;
+        } catch { /* try an earlier complete top-level field boundary */ }
+      }
+    }
+    if (fields?.id !== id || !Array.isArray(fields.queries)) return null;
+    const item = { id: fields.id, company_name: fields.company_name, country: fields.country, status: fields.status,
+      started_at: fields.started_at, completed_at: fields.completed_at, query_count: fields.queries.length };
+    return validIdentityHeader(item) ? cleanIndexedHeader(item) : null;
+  } finally { fs.closeSync(handle); }
+}
+
+function replaceIdentityIndex(rows: IndexedRunIdentityHeader[]): void {
+  const temp = path.join(dataDir, `.identity-index.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(temp, 'wx');
+    for (const row of rows) fs.writeFileSync(fd, JSON.stringify(row) + '\n', 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = undefined;
+    fs.renameSync(temp, identityIndexPath);
+  } finally {
+    if (fd !== undefined) { try { fs.closeSync(fd); } catch { /* best effort */ } }
+    if (fs.existsSync(temp)) { try { fs.unlinkSync(temp); } catch { /* ignored derived temp */ } }
+  }
 }
 
 /**
- * Lightweight identity index for historical projection. Only the first 16 KB
- * of each immutable run is read; multi-megabyte provider payloads are not
- * parsed during application startup.
+ * Lightweight derived index: reconcile against authoritative immutable run
+ * filenames at cold startup and after any interrupted derived update. Only a
+ * missing/changed/unverified entry requires reading up to 16 KB of its run.
  */
-export function listV1RunIdentityHeaders() {
-  if (identityHeaderCache) return identityHeaderCache;
-  identityHeaderCache = [];
-  if (!fs.existsSync(dataDir)) return identityHeaderCache;
+export function listV1RunIdentityHeaders(): V1RunIdentityHeader[] {
+  if (identityHeaderCache && !identityIndexDirty) return identityHeaderCache.map(item => ({ ...item }));
+  if (!fs.existsSync(dataDir)) {
+    identityHeaderCache = [];
+    identityIndexDirty = false;
+    return [];
+  }
+  const prior = new Map<string, V1RunIdentityHeader & { source_size?: number; source_mtime_ms?: number }>();
+  const duplicateIds = new Set<string>();
+  let needsRewrite = identityIndexDirty || !fs.existsSync(identityIndexPath);
   if (fs.existsSync(identityIndexPath)) {
-    const byId = new Map<string, V1RunIdentityHeader>();
-    for (const line of fs.readFileSync(identityIndexPath, 'utf8').split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      try { const item = JSON.parse(line) as V1RunIdentityHeader; if (item.id) byId.set(item.id, item); } catch { /* ignore damaged cache line */ }
-    }
-    identityHeaderCache = [...byId.values()].sort((a, b) => b.started_at.localeCompare(a.started_at));
-    return identityHeaderCache;
-  }
-  for (const name of fs.readdirSync(dataDir).filter(file => /^run-[a-z0-9-]+\.json$/i.test(file))) {
-    let handle: number | undefined;
     try {
-      handle = fs.openSync(path.join(dataDir, name), 'r');
-      const buffer = Buffer.alloc(16 * 1024);
-      const bytes = fs.readSync(handle, buffer, 0, buffer.length, 0);
-      const header = buffer.subarray(0, bytes).toString('utf8');
-      const idValue = jsonStringFromHeader(header, 'id');
-      const company = jsonStringFromHeader(header, 'company_name');
-      const countryValue = jsonStringFromHeader(header, 'country');
-      const statusValue = jsonStringFromHeader(header, 'status') as V1Run['status'];
-      const startedAt = jsonStringFromHeader(header, 'started_at');
-      const completedAt = jsonStringFromHeader(header, 'completed_at');
-      const queriesMatch = header.match(/"queries"\s*:\s*(\[[\s\S]*?\])\s*,\s*"results"/);
-      let queryCount = 0;
-      try { queryCount = queriesMatch ? JSON.parse(queriesMatch[1]).length : 0; } catch { /* header remains usable */ }
-      if (idValue && company && countryValue) identityHeaderCache.push({
-        id: idValue, company_name: company, country: countryValue,
-        status: ['RUNNING', 'COMPLETED', 'PARTIAL', 'FAILED'].includes(statusValue) ? statusValue : 'PARTIAL',
-        started_at: startedAt, ...(completedAt ? { completed_at: completedAt } : {}), query_count: queryCount,
-      });
-    } catch { /* one damaged header cannot hide other runs */ }
-    finally { if (handle !== undefined) fs.closeSync(handle); }
+      for (const line of fs.readFileSync(identityIndexPath, 'utf8').split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        try {
+          const row = JSON.parse(line);
+          if (!validIdentityHeader(row)) { needsRewrite = true; continue; }
+          if (prior.has(row.id)) { needsRewrite = true; duplicateIds.add(row.id); }
+          prior.set(row.id, row);
+        } catch { needsRewrite = true; }
+      }
+    } catch { needsRewrite = true; }
   }
-  identityHeaderCache.sort((a, b) => b.started_at.localeCompare(a.started_at));
-  try { fs.writeFileSync(identityIndexPath, identityHeaderCache.map(item => JSON.stringify(item)).join('\n') + '\n', 'utf8'); } catch { /* derived cache can be rebuilt */ }
-  return identityHeaderCache;
+  const reconciled: IndexedRunIdentityHeader[] = [];
+  for (const entry of fs.readdirSync(dataDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !/^run-[a-z0-9-]+\.json$/i.test(entry.name)) continue;
+    const file = path.join(dataDir, entry.name), id = entry.name.slice(0, -5);
+    const cached = prior.get(id);
+    prior.delete(id);
+    try {
+      const stats = fs.statSync(file);
+      if (cached && !duplicateIds.has(id) && cached.source_size === stats.size && cached.source_mtime_ms === stats.mtimeMs && stats.size > 0) {
+        reconciled.push(indexedHeader(cached, stats));
+        continue;
+      }
+      needsRewrite = true;
+      const header = extractRunHeader(file, id, stats);
+      if (header) reconciled.push(indexedHeader(header, stats));
+    } catch { needsRewrite = true; /* damaged/unreadable header cannot hide other runs */ }
+  }
+  if (prior.size) needsRewrite = true;
+  reconciled.sort(compareIdentityHeaders);
+  identityHeaderCache = reconciled.map(cleanIndexedHeader);
+  if (needsRewrite) {
+    try {
+      replaceIdentityIndex(reconciled);
+      identityIndexDirty = false;
+    } catch {
+      identityIndexDirty = true;
+      console.warn('V1 identity index rebuild failed; using reconciled immutable headers.');
+    }
+  }
+  return identityHeaderCache.map(item => ({ ...item }));
 }
 async function boundedFetch(url: string, init: RequestInit, timeoutMs = PROVIDER_TIMEOUT_MS) {
   const controller = new AbortController();
@@ -706,7 +834,7 @@ async function execute(companyName: string, country: string, profile: 'interacti
 
 export async function runV1Enrichment(companyName: string, country: string, options: V1RunOptions = {}): Promise<V1Run> {
   const company = cleanText(companyName); const nation = cleanText(country);
-  if (!company || !nation) throw new Error('Exact company name and country are required');
+  if (!canonicalCompanyIdentityKey(company) || !canonicalCountryIdentityKey(nation)) throw new Error('Exact company name and country are required');
   const profile = options.profile || 'interactive';
   const key = `${profile}::${company.toLowerCase()}::${nation.toLowerCase()}`;
   const existing = activeRuns.get(key); if (existing) return existing;
@@ -736,14 +864,17 @@ export function listV1Runs(): V1Run[] {
 }
 
 export function listV1RunSummaries(limit = 200): V1RunSummary[] {
-  if (!summaryCache) {
+  if (!summaryCache || identityIndexDirty) {
+    const known = new Map(summaryCache?.map(summary => [summary.id, summary]));
     // The list view needs identity/status, not multi-megabyte raw payloads.
     // Exact result/failure counts are loaded from the selected run on demand.
     summaryCache = listV1RunIdentityHeaders().map(header => ({
-      ...header, result_count: 0, raw_record_count: 0, failure_count: 0,
+      ...header, result_count: known.get(header.id)?.result_count ?? 0,
+      raw_record_count: known.get(header.id)?.raw_record_count ?? 0,
+      failure_count: known.get(header.id)?.failure_count ?? 0,
     }));
   }
-  return summaryCache.slice(0, Math.max(1, Math.min(100_000, limit)));
+  return summaryCache.slice(0, Math.max(1, Math.min(100_000, limit))).map(item => ({ ...item }));
 }
 
 export function getV1EngineDiagnostics() {

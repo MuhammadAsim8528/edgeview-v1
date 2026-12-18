@@ -28,6 +28,13 @@ try {
   const strong = projectDeterministicContactFields(base);
   assert.equal(strong.website, 'https://trustanchor.co.ke');
   assert.ok(strong.addresses.length && strong.contact_persons.length && strong.social_links.length);
+  const previousProcessRun: V1Run = { ...base, id: 'run-previous-process', status: 'FAILED', results: [] };
+  fs.writeFileSync(path.join(root, previousProcessRun.id + '.json'), JSON.stringify(previousProcessRun));
+  fs.writeFileSync(path.join(root, 'identity-index.jsonl'), JSON.stringify({
+    id: previousProcessRun.id, company_name: previousProcessRun.company_name, country: previousProcessRun.country,
+    status: previousProcessRun.status, started_at: previousProcessRun.started_at, query_count: 0,
+  }) + '\n');
+  // Strong evidence is written before the process has warmed its header cache.
   persistV1Run(base);
   for (let i = 0; i < 25; i += 1) persistV1Run({ ...base, id: `run-weak-history-${i}`, started_at: `2026-01-${String(i + 1).padStart(2,'0')}T00:00:00.000Z`, status: 'FAILED', results: [] });
   persistV1Run({ ...base, id: 'run-other-country', country: 'Uganda', results: [] });

@@ -218,7 +218,7 @@ export function useAppStore() {
     try {
       setLoading(true);
       const targetFile = files.find((f) => f.id === fileId);
-      const { ok, error: delErr } = await safeFetchJson(`/api/files/${fileId}`, { method: 'DELETE' });
+      const { ok, data: deletion, error: delErr } = await safeFetchJson<any>(`/api/files/${encodeURIComponent(fileId)}`, { method: 'DELETE' });
       if (!ok) throw new Error(delErr || 'Failed to delete file');
 
       await fetchFiles();
@@ -233,7 +233,7 @@ export function useAppStore() {
           setSelectedFile(null);
         }
       }
-      showToast(`Deleted ${targetFile?.name || 'file'}`, 'info');
+      showToast(deletion?.partial ? (deletion.message || 'File deleted; some derived history remains unresolved.') : `Deleted ${targetFile?.name || 'file'}`, 'info');
     } catch (err: any) {
       setError(err?.message || 'Failed to delete file');
       showToast(err?.message || 'Failed to delete file', 'error');

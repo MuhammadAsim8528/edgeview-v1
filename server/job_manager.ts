@@ -3,7 +3,7 @@ import { getV1Run, listV1RunIdentityHeaders, runV1Enrichment, type V1Run } from 
 import { resolveOfficialDomain, sameDomainOrSubdomain } from './v1_identity';
 import { hasInstitutionalRole } from './corporate_validation';
 import { isCountryCompatiblePhone } from './phone_country';
-import { canonicalEntityIdentityKey } from './company_identity';
+import { canonicalCompanyIdentityKey, canonicalCountryIdentityKey, canonicalEntityIdentityKey } from './company_identity';
 import { normalizeV1ContactOverlay } from '../shared/v1_contact_contract';
 import { OrderedFailureStreak } from './ordered_failure_tracker';
 
@@ -495,13 +495,33 @@ export interface ResearchJob {
   updated_at?: string;
 }
 
-// In-memory registry of currently active background jobs to allow graceful stopping
-const activeJobs = new Set<string>();
+// Cancellation is a request to drain, not release ownership. A job ID stays
+// reserved from setup through the final durable checkpoint (also on failures).
+interface JobExecution {
+  stopReason?: 'manual' | 'shutdown' | 'transport' | 'failure';
+  task?: Promise<void>;
+}
+const activeJobs = new Map<string, JobExecution>();
 const runningTasks = new Set<Promise<void>>();
 let shuttingDown = false;
+
+function trackExecution(jobId: string, execution: JobExecution, operation: () => Promise<void>): Promise<void> {
+  activeJobs.set(jobId, execution);
+  const task = (async () => {
+    try { await operation(); }
+    finally {
+      if (activeJobs.get(jobId) === execution) activeJobs.delete(jobId);
+    }
+  })();
+  execution.task = task;
+  runningTasks.add(task);
+  void task.then(() => runningTasks.delete(task), () => runningTasks.delete(task));
+  return task;
+}
+
 export async function stopJobsForShutdown(): Promise<void> {
   shuttingDown = true;
-  activeJobs.clear(); // workers finish their current company, not the next one
+  for (const execution of activeJobs.values()) execution.stopReason ??= 'shutdown';
   const results = await Promise.allSettled([...runningTasks]);
   if (results.some(result => result.status === 'rejected')) throw new Error('Background job did not drain cleanly');
 }
@@ -527,13 +547,21 @@ export async function createJob(companyIds: string[], mode: 'importer' | 'export
   const { db: pharmaDb } = await import('./db');
   const companyStates: Record<string, CompanyResearchState> = {};
   
-  for (const id of companyIds) {
-    const contact = pharmaDb.getContactById(id);
+  const uniqueCompanyIds: string[] = [];
+  const seen = new Set<string>();
+  for (const requestedId of companyIds) {
+    if (typeof requestedId !== 'string' || !requestedId.trim() || requestedId.trim() === '__proto__') throw new Error('Invalid company ID');
+    const contact = pharmaDb.getContactById(requestedId);
+    const id = contact?.id || requestedId.trim();
+    const identity = id.toLowerCase();
+    if (seen.has(identity)) continue;
+    seen.add(identity);
+    uniqueCompanyIds.push(id);
     const companyName = contact ? contact.company_name : `ID ${id}`;
-    const isId = isInternalId(companyName);
-    const statusVal = isId ? 'failed' : 'pending';
-    const stageVal = isId ? 'UNRESOLVED_COMPANY' : 'Planner';
-    const errorVal = isId ? 'INVALID_INPUT / UNRESOLVED_COMPANY' : undefined;
+    const unresolved = !contact || !canonicalCompanyIdentityKey(companyName) || isInternalId(companyName);
+    const statusVal = unresolved ? 'failed' : 'pending';
+    const stageVal = unresolved ? 'UNRESOLVED_COMPANY' : 'Planner';
+    const errorVal = unresolved ? 'INVALID_INPUT / UNRESOLVED_COMPANY' : undefined;
 
     companyStates[id] = {
       id,
@@ -541,6 +569,7 @@ export async function createJob(companyIds: string[], mode: 'importer' | 'export
       status: statusVal,
       stage: stageVal,
       error: errorVal,
+      outcome: unresolved ? 'FAILED' : undefined,
       resourceUsage: emptyProviderUsage(),
     };
   }
@@ -549,11 +578,11 @@ export async function createJob(companyIds: string[], mode: 'importer' | 'export
     id: jobId,
     status: 'PENDING',
     importer_exporter_mode: mode,
-    total_companies: companyIds.length,
-    completed_companies: 0,
+    total_companies: uniqueCompanyIds.length,
+    completed_companies: Object.values(companyStates).filter(state => state.status === 'failed').length,
     current_company: '',
     current_stage: '',
-    company_ids: companyIds,
+    company_ids: uniqueCompanyIds,
     company_states: companyStates,
     resource_usage: emptyProviderUsage(),
     is_pilot: false,
@@ -656,8 +685,23 @@ export async function updateJob(jobId: string, updates: Partial<ResearchJob>, du
 }
 
 export async function stopJob(jobId: string): Promise<void> {
-  activeJobs.delete(jobId);
-  await updateJob(jobId, { status: 'STOPPED' }, true);
+  const running = activeJobs.get(jobId);
+  if (running) {
+    running.stopReason ??= 'manual';
+    // Existing pause UI fetches the terminal checkpoint after this resolves.
+    // Keep polling available (and restart blocked) while workers finish.
+    await running.task;
+    return;
+  }
+  if (shuttingDown) return;
+  // Also reserve idle cancellation while its durable write is in flight, so
+  // a concurrent start cannot be overwritten by an older stop request.
+  await trackExecution(jobId, { stopReason: 'manual' }, async () => {
+    const job = await getJob(jobId);
+    if (job && !['COMPLETED', 'FAILED', 'STOPPED', 'RESOURCE_LIMITED'].includes(job.status)) {
+      await updateJob(jobId, { status: 'STOPPED' }, true);
+    }
+  });
 }
 
 export function isJobActive(jobId: string): boolean {
@@ -665,22 +709,26 @@ export function isJobActive(jobId: string): boolean {
 }
 
 export async function runJobLoop(jobId: string, forceFetch = false): Promise<boolean> {
-  if (shuttingDown) return false;
-  if (activeJobs.has(jobId)) return false;
-  activeJobs.add(jobId);
-  const job = await getJob(jobId);
-  if (shuttingDown) { activeJobs.delete(jobId); return false; }
-  if (!job) {
-    activeJobs.delete(jobId);
-    return false;
-  }
-
-  await updateJob(jobId, { status: 'PENDING' }, true);
-  if (shuttingDown) { activeJobs.delete(jobId); return false; }
-
-  // Five bounded workers improve throughput while persisted checkpoints keep
-  // the job resumable after a server or browser restart.
-  const task = (async () => {
+  if (shuttingDown || activeJobs.has(jobId)) return false;
+  const execution: JobExecution = {};
+  let accept!: (started: boolean) => void;
+  let reject!: (error: unknown) => void;
+  const started = new Promise<boolean>((resolve, fail) => { accept = resolve; reject = fail; });
+  let accepted = false;
+  // Track setup as part of ownership, so stop/shutdown can drain it too.
+  const task = trackExecution(jobId, execution, async () => {
+    const job = await getJob(jobId);
+    if (!job) { accept(false); return; }
+    if (!execution.stopReason) await updateJob(jobId, { status: 'PENDING' }, true);
+    if (execution.stopReason) {
+      await updateJob(jobId, { status: 'STOPPED' }, true);
+      accept(false);
+      return;
+    }
+    accepted = true;
+    accept(true);
+    // Five bounded workers improve throughput while persisted checkpoints keep
+    // the job resumable after a server or browser restart.
     try {
       const { db: pharmaDb } = await import('./db');
       if (forceFetch) {
@@ -700,14 +748,14 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
       // pending/interrupted work is eligible when a stopped job resumes;
       // otherwise failures are counted twice and the progress total can exceed
       // the number of requested companies.
-      const pendingIds = job.company_ids.filter(companyId => {
+      job.completed_companies = Object.values(job.company_states).filter(state => state.status === 'completed' || state.status === 'failed').length;
+      const pendingIds = [...new Set(job.company_ids)].filter(companyId => {
         const status = job.company_states[companyId]?.status;
         return status === 'pending' || status === 'processing';
       });
       const permittedIds = pendingIds;
       let cursor = 0;
       const transportFailures = new OrderedFailureStreak(9);
-      let pausedForTransport = false;
       let persistChain: Promise<void> = Promise.resolve();
       const checkpoint = (stage: string) => {
         persistChain = persistChain.then(() => updateJob(jobId, {
@@ -722,19 +770,18 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
       };
 
       const worker = async () => {
-        while (activeJobs.has(jobId)) {
+        while (!execution.stopReason) {
           const position = cursor++;
           if (position >= permittedIds.length) return;
           const companyId = permittedIds[position];
           const companyState = job.company_states[companyId];
           const contact = pharmaDb.getContactById(companyId) as any;
           const companyName = String(contact?.company_name || companyState?.name || '').trim();
-          const country = String(contact?.country || contact?.normalized_country || '').trim();
+          const country = canonicalCountryIdentityKey(contact?.country) ? String(contact.country).trim() : String(contact?.normalized_country || '').trim();
           if (!companyState) {
             const decision = transportFailures.record(position, false);
             if (decision.newlyPaused) {
-              pausedForTransport = true;
-              activeJobs.delete(jobId);
+              execution.stopReason ??= 'transport';
             }
             continue;
           }
@@ -745,8 +792,8 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
           const startedAt = Date.now();
           let transportOutcome = false;
           try {
-            if (!companyName || isInternalId(companyName)) throw new Error('INVALID_INPUT / UNRESOLVED_COMPANY');
-            if (!country) throw new Error('Exact country is required for identity-anchored V1 enrichment');
+            if (!contact || !canonicalCompanyIdentityKey(companyName) || isInternalId(companyName)) throw new Error('INVALID_INPUT / UNRESOLVED_COMPANY');
+            if (!canonicalCountryIdentityKey(country)) throw new Error('Exact country is required for identity-anchored V1 enrichment');
             let run: V1Run | undefined;
             for (let attempt = 1; attempt <= 3; attempt++) {
               run = await runV1Enrichment(companyName, country, { profile: 'bulk' });
@@ -825,8 +872,7 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
           } finally {
             const decision = transportFailures.record(position, transportOutcome);
             if (decision.newlyPaused) {
-              pausedForTransport = true;
-              activeJobs.delete(jobId);
+              execution.stopReason ??= 'transport';
               companyState.stage = `${companyState.stage}; safety pause after ${decision.streak} ordered transport failures`;
             }
             companyState.durationMs = Date.now() - startedAt;
@@ -837,32 +883,41 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
       };
 
       await checkpoint('Starting bounded V1 worker pool');
-      await Promise.all(Array.from({ length: Math.min(5, permittedIds.length || 1) }, () => worker()));
+      // A failed worker (for example a persistence failure) must stop intake,
+      // but never release ownership while sibling provider calls still drain.
+      const results = await Promise.allSettled(Array.from({ length: Math.min(5, permittedIds.length || 1) }, () => worker().catch(error => {
+        execution.stopReason ??= 'failure';
+        throw error;
+      })));
+      const failedWorker = results.find(result => result.status === 'rejected');
+      if (failedWorker?.status === 'rejected') throw failedWorker.reason;
       await persistChain;
-      if (!activeJobs.has(jobId)) {
+      if (execution.stopReason) {
+        const pausedForTransport = execution.stopReason === 'transport';
         await updateJob(jobId, {
           status: pausedForTransport ? 'RESOURCE_LIMITED' : 'STOPPED',
-          current_stage: pausedForTransport ? 'Paused after repeated network failures; remaining companies stay queued' : job.current_stage,
+          current_stage: pausedForTransport ? 'Paused after repeated network failures; remaining companies stay queued' : 'Stopped after active companies finished; remaining companies stay queued',
           error_message: pausedForTransport ? 'Repeated provider transport failures triggered an automatic safety pause.' : job.error_message,
           company_states: job.company_states,
           completed_companies: job.completed_companies,
           resource_usage: job.resource_usage,
         }, true);
       } else {
-        await updateJob(jobId, { status: 'COMPLETED', current_company: '', current_stage: 'All requested companies processed', company_states: job.company_states, completed_companies: job.completed_companies, resource_usage: job.resource_usage }, true);
+        const failed = Object.values(job.company_states).filter(state => state.status === 'failed').length;
+        await updateJob(jobId, { status: 'COMPLETED', current_company: '', current_stage: failed ? `All requested companies processed (${failed} failed)` : 'All requested companies processed', company_states: job.company_states, completed_companies: job.completed_companies, resource_usage: job.resource_usage }, true);
       }
     } catch (err: any) {
       console.error(`Fatal crash in V1 job loop for ${jobId}:`, err);
       await updateJob(jobId, { status: 'FAILED', error_message: String(err?.message || err), company_states: job.company_states, completed_companies: job.completed_companies, resource_usage: job.resource_usage }, true);
-    } finally {
-      activeJobs.delete(jobId);
     }
-  })();
-  runningTasks.add(task);
-  // Preserve the existing fatal unhandled-rejection behavior if even the
-  // failure checkpoint cannot be persisted; tracking must not swallow it.
-  void task.finally(() => runningTasks.delete(task));
-  return true;
+  });
+  // Initial DB/read/flush errors must reject the start request and release the
+  // reservation; a fatal post-acceptance persistence failure remains visible.
+  void task.catch(error => {
+    if (!accepted) reject(error);
+    else throw error;
+  });
+  return started;
 }
 
 export function getStatsAndProjection(job: ResearchJob, remainingCompanies: number) {

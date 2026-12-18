@@ -27,10 +27,11 @@
 //     record continues to store full provenance (URL/type/confidence/evidence).
 //   - No data is fabricated.
 
-import { TradeRelationshipResolver } from './trade_relationship_resolver';
+import { TradeRelationshipResolver, reportCountry } from './trade_relationship_resolver';
 import { mergeContacts, normalizePeople, normalizeContactInfo, type TradeIndex } from './contact_report_model';
 import type { ReportCompanyContact } from './docx_report';
-import { normalizeCountryName, isPakistanCountry } from '../src/utils/countryNormalizer';
+import { normalizeCountryName } from '../src/utils/countryNormalizer';
+import { canonicalCompanyIdentityKey, canonicalCountryIdentityKey } from './company_identity';
 
 export const INTERNATIONAL_IMPORTER_DIRECTORY_TITLE = 'EDGEVIEW — INTERNATIONAL IMPORTER DIRECTORY';
 
@@ -226,18 +227,19 @@ export function computeTopProducts(
  * companies, never dumps the full shipment history.
  */
 export function computeTradedWith(
-  relationships: Array<{ partnerName: string; shipmentCount: number }>
+  relationships: Array<{ partnerName: string; shipmentCount: number; country?: string; identityStatus?: string; sourceFileIds?: string[]; overlapPossible?: boolean }>
 ): { tradedWith: string; tradedWithCount: number } {
-  const byName = new Map<string, { name: string; count: number }>();
+  const byName = new Map<string, { name: string; country: string; count: number; unverified: boolean; overlap: boolean }>();
   for (const r of relationships || []) {
     const raw = cleanCompanyNameForDisplay(clean(r.partnerName));
     if (!raw || isPlaceholder(raw)) continue;
-    const key = raw.toLowerCase();
+    const country = canonicalCountryIdentityKey(r.country) ? normalizeCountryName(r.country!) : '';
+    const key = JSON.stringify([canonicalCompanyIdentityKey(raw), canonicalCountryIdentityKey(country), country ? [] : r.sourceFileIds || []]);
     const cur = byName.get(key);
     if (cur) {
       cur.count += r.shipmentCount || 0;
     } else {
-      byName.set(key, { name: raw, count: r.shipmentCount || 0 });
+      byName.set(key, { name: raw, country, count: r.shipmentCount || 0, unverified: r.identityStatus === 'partner-country-unverified', overlap: Boolean(r.overlapPossible) });
     }
   }
   const partners = Array.from(byName.values());
@@ -246,7 +248,7 @@ export function computeTradedWith(
     return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
   });
   const shown = partners.slice(0, MAX_TRADED_WITH);
-  const lines = shown.map((p) => `• ${titleCaseName(p.name)}`);
+  const lines = shown.map((p) => `• ${titleCaseName(p.name)}${p.country ? ' (' + p.country + ')' : p.unverified ? ' (country unverified)' : ''}${p.overlap ? ' [overlap unchecked]' : ''}`);
   if (partners.length > MAX_TRADED_WITH) {
     lines.push(`+${partners.length - MAX_TRADED_WITH} more`);
   }
@@ -325,8 +327,8 @@ export async function getInternationalImporterDirectory(
 
   for (const c of importers) {
     const rawCountry = (c.country || '').trim();
-    const country = normalizeCountryName(rawCountry) || 'Not Specified';
-    if (isPakistanCountry(rawCountry)) {
+    const country = reportCountry(rawCountry) || 'Not Specified';
+    if (country === 'Pakistan') {
       excludedCount++;
       continue;
     }

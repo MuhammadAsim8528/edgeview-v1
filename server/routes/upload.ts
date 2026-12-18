@@ -1,8 +1,11 @@
 import express from 'express';
+import { randomUUID } from 'node:crypto';
 import multer from 'multer';
 import { db } from '../db';
 import { parseFile, ParsedResult } from '../parsers';
 import { computeSummary } from '../summary';
+import { indexHistoryDataset, deleteHistoryDatasetIndex } from '../history_index';
+import type { DatabaseWrapper } from '../sqlite';
 import {
   saveFileToDb,
   computeFileHash,
@@ -170,7 +173,7 @@ async function handleUpload(req: express.Request, res: express.Response) {
     }
 
     const fileRecord = {
-      id: `file-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      id: `file-${randomUUID()}`,
       name: originalName,
       file_type: parsed.file_type,
       size: req.file.size,
@@ -187,41 +190,16 @@ async function handleUpload(req: express.Request, res: express.Response) {
     // published or a 201 response is returned. Otherwise a disk-full/permission
     // failure could look successful until the next restart.
     let jsonPersisted = false;
-    let sqlDb: any = null;
+    let sqlDb: DatabaseWrapper | null = null;
     try {
-      await saveFileToDb(fileRecord, fileHash, 'real');
+      const saved = await saveFileToDb(fileRecord, fileHash, 'real');
       jsonPersisted = true;
 
-      // Insert rows into history_data table. Clear the same filename first so a
-      // retry after an interrupted/failed upload is idempotent rather than
-      // duplicating trade rows.
+      // Derived index replacement is scoped to this immutable dataset ID,
+      // never its display filename. Cross one atomic durability barrier.
       const { getDb } = await import('../sqlite');
       sqlDb = await getDb();
-      await sqlDb.run('DELETE FROM history_data WHERE file_name = ?', [originalName]);
-      if (parsed.rows && parsed.rows.length > 0) {
-        const stmt = await sqlDb.prepare(`
-          INSERT INTO history_data (
-            be_link, be_date, hs_code, item, importer, exporter, country, tot_fc, qty, unit, agent_name, file_name
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `);
-        for (const r of parsed.rows) {
-          await stmt.run(
-            r.be_link || r['BE Link'] || '',
-            r.be_date || r['BE Date'] || '',
-            r.hs_code || r['HS Code'] || '',
-            r.item || r.Item || r.ITEM || '',
-            r.importer || r.Importer || r.IMPORTER || r.BUYER || '',
-            r.exporter || r.Exporter || r.EXPORTER || r.SUPPLIER || '',
-            r.country || r.Country || r.COUNTRY || r.ORIGIN || '',
-            typeof r['Total Value (USD)'] === 'number' ? r['Total Value (USD)'] : (typeof r['Total FC (USD)'] === 'number' ? r['Total FC (USD)'] : (typeof r.TOT_FC === 'number' ? r.TOT_FC : 0)),
-            typeof r.Qty === 'number' ? r.Qty : 0,
-            r.unit || r.Unit || r.UNIT || '',
-            r.agent_name || r['Agent Name'] || '',
-            originalName
-          );
-        }
-        await stmt.finalize();
-      }
+      await indexHistoryDataset(fileRecord, saved.source, sqlDb);
 
     } catch (dbErr: any) {
       console.error('Durable save error during upload:', dbErr);
@@ -233,11 +211,13 @@ async function handleUpload(req: express.Request, res: express.Response) {
       }
       if (sqlDb) {
         try {
-          await sqlDb.run('DELETE FROM history_data WHERE file_name = ?', [originalName]);
-          await sqlDb.flush();
+          await deleteHistoryDatasetIndex(fileRecord.id, undefined, sqlDb);
         } catch (cleanupErr) {
           console.error('Failed to clean partial history_data upload state:', cleanupErr);
         }
+      }
+      if (dbErr?.code === 'DATASET_IDENTITY_CONFLICT') {
+        return res.status(409).json({ success: false, code: dbErr.code, error: dbErr.message, recoverable: true });
       }
       if (dbErr?.code === 'DATASET_DATABASE_UNAVAILABLE') {
         return res.status(503).json({ success: false, code: dbErr.code, error: dbErr.message, recoverable: true });

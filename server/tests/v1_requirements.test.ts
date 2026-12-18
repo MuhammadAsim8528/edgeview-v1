@@ -29,6 +29,19 @@ global.fetch = (async (input: string | URL | Request) => {
 }) as typeof fetch;
 
 const { runV1Enrichment, getV1Run } = await import('../v1_engine');
+for (const [company, country] of [
+  ['Acme Pharma', ''],
+  ['Acme Pharma', 'Unknown'],
+  ['Acme Pharma', 'N/A'],
+  ['Acme Pharma', 'Not Specified'],
+  ['???', 'Kenya'],
+]) {
+  await assert.rejects(runV1Enrichment(company, country), /Exact company name and country are required/);
+}
+assert.equal(aiCalls.length, 0, 'invalid identities must not reach any AI provider');
+assert.equal(searchCalls, 0, 'invalid identities must not reach search providers');
+assert.equal(fs.existsSync(process.env.EDGEVIEW_V1_DATA_DIR!), false, 'invalid identities must not create a run');
+
 const run = await runV1Enrichment('Acme Pharma', 'Kenya');
 
 assert.ok(run.queries.length >= 2 && run.queries.length <= 4, 'query generation is compact and bounded');

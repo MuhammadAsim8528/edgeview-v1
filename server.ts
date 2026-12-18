@@ -49,6 +49,7 @@ import { createResourceSampler } from './server/resource_snapshot';
 import { readBuildIdentity } from './shared/build_identity.mjs';
 import { createShutdownController } from './server/shutdown';
 import { flushInitializedDatabase, getOperationalDatabaseStatus } from './server/sqlite';
+import { indexHistoryDataset, deleteHistoryDatasetIndex, reconcileHistoryIndex } from './server/history_index';
 import { requiresOperationalDatabase } from './server/storage_mutation_guard';
 
 const app = express();
@@ -353,13 +354,20 @@ app.post(['/api/files/:id/save-to-history', '/api/stats/save-to-history'], async
     if (!fileId) {
       return res.status(400).json({ success: false, error: 'File ID is required' });
     }
-    const file = db.getFileById(fileId);
+    const file = db.files.get(String(fileId));
     if (!file) {
       return res.status(404).json({ success: false, error: 'File not found in active session' });
     }
 
     const fileHash = computeFileHash(Buffer.from(JSON.stringify(file.rows || [])));
     const saved = await saveFileToDb(file, fileHash, 'real');
+    try {
+      await indexHistoryDataset(file, saved.source);
+    } catch (indexError) {
+      console.warn('Authoritative history saved; derived index requires reconciliation:', indexError);
+      return res.status(207).json({ success: true, partial: true,
+        message: 'Dataset saved durably; derived history index needs repair on restart.', data: saved });
+    }
 
     return res.json({
       success: true,
@@ -367,6 +375,7 @@ app.post(['/api/files/:id/save-to-history', '/api/stats/save-to-history'], async
       data: saved,
     });
   } catch (err: any) {
+    if (err?.code === 'DATASET_IDENTITY_CONFLICT') return res.status(409).json({ success: false, code: err.code, error: err.message });
     return res.status(500).json({ success: false, error: err?.message || 'Failed to save file to history' });
   }
 });
@@ -452,11 +461,9 @@ app.delete('/api/files/:id', async (req, res) => {
     // 2. Purge the derived shipment index and cross an explicit durability
     // barrier before claiming all associated history was removed.
     let historyCleanupError: string | null = null;
+    let legacyUnassignedRetained = 0;
     try {
-      const { getDb } = await import('./server/sqlite');
-      const sqliteDb = await getDb();
-      await sqliteDb.run('DELETE FROM history_data WHERE file_name = ?', [file.name]);
-      await sqliteDb.flush();
+      legacyUnassignedRetained = await deleteHistoryDatasetIndex(id, file.name);
     } catch (sqlErr: any) {
       historyCleanupError = String(sqlErr?.message || sqlErr);
       console.warn('Delete history_data durability warning:', sqlErr);
@@ -485,9 +492,16 @@ app.delete('/api/files/:id', async (req, res) => {
         warning: historyCleanupError,
       });
     }
+    if (legacyUnassignedRetained > 0) {
+      return res.status(207).json({
+        success: true, partial: true, deleted_id: id, persisted: diskDeleted,
+        code: 'LEGACY_HISTORY_UNASSIGNED', legacy_unassigned_retained: legacyUnassignedRetained,
+        message: 'File and its identified history were deleted. Legacy filename-only records were retained because their ownership cannot be established.',
+      });
+    }
     return res.json({
       success: true,
-      message: 'File and associated history records deleted durably',
+      message: 'File and associated ID-scoped history records deleted durably',
       deleted_id: id,
       persisted: diskDeleted,
     });
@@ -2252,7 +2266,7 @@ async function startServer() {
     }
 
     if (loadedFiles && loadedFiles.length > 0) {
-      console.log(`Loaded ${loadedFiles.length} persisted files from SQLite database.`);
+      console.log(`Loaded ${loadedFiles.length} persisted files from the authoritative dataset store.`);
     } else if (firstBoot) {
       console.log(process.env.EDGEVIEW_ENABLE_SAMPLE_DATA === '1'
         ? 'First boot: explicitly enabled demonstration data remains in memory only.'
@@ -2276,6 +2290,15 @@ async function startServer() {
 
     db.syncCompaniesFromFiles();
     db.pruneOrphanedContacts();
+
+    // The primary JSON read succeeded completely. Rebuild only missing/stale
+    // ID-scoped indexes and remove scoped orphans after interrupted cleanup;
+    // historical filename-only rows remain untouched.
+    try {
+      await reconcileHistoryIndex(loadedFiles, undefined, !firstBoot);
+    } catch (historyIndexErr) {
+      console.error('Derived history reconciliation failed; authoritative datasets retained:', historyIndexErr);
+    }
 
     // Reset any interrupted jobs to PAUSED on server restart
     try {

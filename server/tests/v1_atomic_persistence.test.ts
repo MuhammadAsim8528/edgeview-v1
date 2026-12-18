@@ -7,12 +7,6 @@ const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-v1-persist-'));
 process.env.EDGEVIEW_V1_DATA_DIR = tempRoot;
 
 try {
-  const { listV1RunIdentityHeaders, persistV1Run } = await import('../v1_engine');
-
-  // Initialize the derived identity cache so persistence must append its index
-  // only after the final run file has been promoted.
-  assert.deepEqual(listV1RunIdentityHeaders(), []);
-
   const run = {
     id: 'run-atomic-persistence-test',
     company_name: 'Atomic Test Company',
@@ -32,7 +26,27 @@ try {
     limits: { max_queries: 4, max_results_per_query: 8, max_scrapes: 8, timeout_ms: 120000 },
   };
 
+  const oldRun = { ...run, id: 'run-before-restart', started_at: '2026-10-18T08:00:00.000Z' };
+  const missingRun = { ...oldRun, id: 'run-missing-index-header',
+    raw_records: [{ synthetic: 'x'.repeat(80 * 1024) }] };
+  fs.writeFileSync(path.join(tempRoot, oldRun.id + '.json'), JSON.stringify(oldRun, null, 2));
+  fs.writeFileSync(path.join(tempRoot, missingRun.id + '.json'), JSON.stringify(missingRun, null, 2));
+  const identityIndex = path.join(tempRoot, 'identity-index.jsonl');
+  const oldHeader = { id: oldRun.id, company_name: oldRun.company_name, country: oldRun.country,
+    status: oldRun.status, started_at: oldRun.started_at, query_count: 1 };
+  fs.writeFileSync(identityIndex, JSON.stringify(oldHeader) + '\n'
+    + JSON.stringify({ ...oldHeader, id: 'run-orphan' }) + '\n'
+    + JSON.stringify({ ...oldHeader, company_name: 'Stale cached company' }) + '\n'
+    + '{"malformed":');
+  const { getV1Run, listV1RunIdentityHeaders, listV1RunSummaries, persistV1Run } = await import('../v1_engine');
+  // Reproduce initially cold cache + a pre-existing index from another process.
   persistV1Run(run);
+  assert.deepEqual(listV1RunIdentityHeaders().map(item => item.id).sort(), [run.id, oldRun.id, missingRun.id].sort());
+  assert.equal(listV1RunIdentityHeaders().find(item => item.id === oldRun.id)?.company_name, oldRun.company_name);
+  assert.ok(listV1RunSummaries().some(item => item.id === run.id));
+  assert.equal(getV1Run(run.id)?.company_name, run.company_name);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tempRoot, oldRun.id + '.json'), 'utf8')), oldRun);
+  assert.equal(fs.readFileSync(identityIndex, 'utf8').includes('run-orphan'), false);
 
   const finalPath = path.join(tempRoot, `${run.id}.json`);
   assert.equal(fs.existsSync(finalPath), true, 'final run file must exist after persistence succeeds');
@@ -42,7 +56,6 @@ try {
   const leftovers = fs.readdirSync(tempRoot).filter(name => name.endsWith('.tmp'));
   assert.deepEqual(leftovers, [], 'no temporary persistence files may survive a successful promotion');
 
-  const identityIndex = path.join(tempRoot, 'identity-index.jsonl');
   assert.equal(fs.existsSync(identityIndex), true, 'identity index should be updated after final run promotion');
   const indexLines = fs.readFileSync(identityIndex, 'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
   assert.equal(indexLines.some(item => item.id === run.id), true, 'identity index must contain the persisted run');
@@ -73,7 +86,41 @@ try {
   assert.equal(fs.readFileSync(identityIndex, 'utf8').includes('run-interrupted-promotion'), false);
   assert.deepEqual(fs.readdirSync(tempRoot).filter(name => name.endsWith('.tmp')), []);
 
-  console.log('PASS V1 atomic immutable run persistence');
+  const interruptedDerivedRun = { ...run, id: 'run-derived-index-interrupted', started_at: '2026-10-17T08:00:00.000Z' };
+  const originalAppend = fs.appendFileSync;
+  try {
+    fs.appendFileSync = ((file: fs.PathOrFileDescriptor, data: any, options?: any) => {
+      if (String(file) === identityIndex) {
+        originalAppend(file, '{"interrupted":', 'utf8');
+        throw new Error('Controlled derived index interruption');
+      }
+      return originalAppend(file, data, options);
+    }) as typeof fs.appendFileSync;
+    // The immutable promotion already succeeded; a derived write cannot make
+    // the caller believe its only copy of the run was lost.
+    persistV1Run(interruptedDerivedRun);
+  } finally { fs.appendFileSync = originalAppend; }
+  assert.ok(getV1Run(interruptedDerivedRun.id));
+  const interruptedIndexBytes = fs.readFileSync(identityIndex);
+  try {
+    fs.renameSync = ((source: fs.PathLike, destination: fs.PathLike) => {
+      if (String(destination) === identityIndex) throw new Error('Controlled index rebuild promotion interruption');
+      return originalRename(source, destination);
+    }) as typeof fs.renameSync;
+    assert.ok(listV1RunIdentityHeaders().some(item => item.id === interruptedDerivedRun.id));
+    assert.deepEqual(fs.readFileSync(identityIndex), interruptedIndexBytes, 'failed atomic index rebuild preserves prior derived bytes');
+  } finally { fs.renameSync = originalRename; }
+  const repaired = listV1RunSummaries();
+  assert.ok(repaired.some(item => item.id === interruptedDerivedRun.id));
+  assert.equal(repaired.at(-1)?.id, interruptedDerivedRun.id, 'summaries stay sorted by run start time even when an older run is persisted later');
+  const recoveredLines = fs.readFileSync(identityIndex, 'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
+  assert.equal(recoveredLines.filter(item => item.id === interruptedDerivedRun.id).length, 1);
+  assert.equal(recoveredLines.length, 4);
+  assert.deepEqual(fs.readdirSync(tempRoot).filter(name => name.endsWith('.tmp')), []);
+  const returnedHeader = listV1RunIdentityHeaders()[0];
+  returnedHeader.company_name = 'Mutated caller copy';
+  assert.notEqual(listV1RunIdentityHeaders()[0].company_name, 'Mutated caller copy');
+  console.log('PASS V1 atomic immutable run persistence and derived index recovery');
 } finally {
   delete process.env.EDGEVIEW_V1_DATA_DIR;
   fs.rmSync(tempRoot, { recursive: true, force: true });

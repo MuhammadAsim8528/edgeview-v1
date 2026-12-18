@@ -1,3 +1,4 @@
+import { tradeRelationshipLabel } from './trade_relationship_resolver';
 import PDFDocument from 'pdfkit';
 import { cleanMarkdown, type ReportCompanyContact } from './docx_report';
 import { buildContactReport, getReportColumnLabels, getReportTitle, type NormalizedImporterReport, type TradeIndex, type ContactReport } from './contact_report_model';
@@ -201,8 +202,7 @@ export async function generatePdfReport(
           imp.tradeHistory.forEach((r) => {
             const partner = stripMd(r.partnerName);
             const country = stripMd(r.country || 'Unknown');
-            const count = r.shipmentCount || 0;
-            col2.push(...toLines(`• ${partner} (${country}) [${count} shp]`, COLS.tradeHistory.w, 'Helvetica', 7.5, '#334155'));
+            col2.push(...toLines(`• ${partner} (${country}) ${tradeRelationshipLabel(r)}`, COLS.tradeHistory.w, 'Helvetica', 7.5, '#334155'));
             if (r.itemDescription && stripMd(r.itemDescription)) {
               col2.push(...toLines(`   ${stripMd(r.itemDescription)}`, COLS.tradeHistory.w, 'Helvetica-Oblique', 6.5, '#64748B'));
             }

@@ -1,7 +1,7 @@
-import { TradeRelationshipResolver, type ResolvedTradeRelationship } from './trade_relationship_resolver';
+import { TradeRelationshipResolver, reportCountry, type ResolvedTradeRelationship } from './trade_relationship_resolver';
 import type { ReportCompanyContact } from './docx_report';
 import { canonicalEntityIdentityKey } from './company_identity';
-import { normalizeCountryName } from '../src/utils/countryNormalizer';
+import { sumExactDecimals } from './stats_projection';
 
 export type TradeIndex = {
   importedFrom: Map<string, Map<string, ResolvedTradeRelationship>>;
@@ -40,7 +40,8 @@ export interface NormalizedImporterReport {
   leadership: ReportPerson[];
   contactInfo: NormalizedContactInfo;
   totalShipments: number;
-  totalValue: number;
+  totalValue: number | null;
+  totalValueDecimal: string | null;
 }
 
 export interface ContactReport {
@@ -254,13 +255,12 @@ export function normalizeContactInfo(contact: ReportCompanyContact): NormalizedC
  */
 export function mergeContacts(contacts: ReportCompanyContact[]): ReportCompanyContact[] {
   const merged = new Map<string, ReportCompanyContact>();
-  for (const c of contacts) {
+  for (const [i, c] of contacts.entries()) {
     if (!c || !c.company_name) continue;
-    const normalizedCountry = normalizeCountryName(c.country || '');
-    const key = canonicalEntityIdentityKey(
-      TradeRelationshipResolver.cleanCompanyName(c.company_name) || c.company_name,
-      normalizedCountry
-    );
+    const normalizedCountry = reportCountry(c.country);
+    const key = normalizedCountry
+      ? canonicalEntityIdentityKey(c.company_name, normalizedCountry)
+      : JSON.stringify(['unqualified', c.id || i, c.company_name]);
     if (!key) continue;
     const existing = merged.get(key);
     if (!existing) {
@@ -268,6 +268,10 @@ export function mergeContacts(contacts: ReportCompanyContact[]): ReportCompanyCo
       continue;
     }
     if (!existing.country && c.country) existing.country = c.country;
+    const oldRole = String(existing.type || '').toLowerCase();
+    const newRole = String(c.type || '').toLowerCase();
+    if (oldRole === 'both' || newRole === 'both' || (oldRole === 'importer' && newRole === 'exporter') || (oldRole === 'exporter' && newRole === 'importer')) existing.type = 'Both';
+    else if (!['importer','exporter'].includes(oldRole) && ['importer','exporter'].includes(newRole)) existing.type = c.type;
     if (!existing.ceo && c.ceo) existing.ceo = c.ceo;
     if (!existing.email && c.email) existing.email = c.email;
     if (!existing.phone && c.phone) existing.phone = c.phone;
@@ -327,7 +331,7 @@ export async function buildContactReport(
 
   const byCountry = new Map<string, NormalizedImporterReport[]>();
   for (const c of merged) {
-    const country = (c.country || '').trim() || 'Not Specified';
+    const country = reportCountry(c.country) || 'Not Specified';
     const cleanName = TradeRelationshipResolver.cleanCompanyName(c.company_name) || c.company_name.trim().toLowerCase();
     const rels = index
       ? TradeRelationshipResolver.resolveFromIndex(c.company_name, index, roleMode, country)
@@ -336,6 +340,8 @@ export async function buildContactReport(
       .slice()
       .sort((a, b) => (b.shipmentCount || 0) - (a.shipmentCount || 0));
 
+    const exact = tradeHistory.length && tradeHistory.every(r => r.amountStatus === 'known' && typeof r.totalValDecimal === 'string')
+      ? sumExactDecimals(tradeHistory.map(r => r.totalValDecimal!)) : null;
     const entry: NormalizedImporterReport = {
       country,
       sNo: 0,
@@ -346,7 +352,8 @@ export async function buildContactReport(
       leadership: normalizePeople(c),
       contactInfo: normalizeContactInfo(c),
       totalShipments: tradeHistory.reduce((sum, r) => sum + (r.shipmentCount || 0), 0),
-      totalValue: tradeHistory.reduce((sum, r) => sum + (r.totalVal || 0), 0),
+      totalValue: exact !== null && Number.isFinite(Number(exact)) ? Number(exact) : null,
+      totalValueDecimal: exact,
     };
 
     if (!byCountry.has(country)) byCountry.set(country, []);
