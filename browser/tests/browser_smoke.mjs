@@ -158,7 +158,51 @@ try {
   const metadataJson = JSON.parse(await fs.readFile(metadataPath,'utf8'));
   assert.deepEqual(metadataJson.mapping,{column:'TOT_FC',currency:'USD',semantics:'repeated-header',reviewed:true});
   assert.equal(metadataJson.bytes,source.length);
-  assert.equal(metadataJson.schema,1);
+  assert.equal(metadataJson.schema,2);
+  assert.match(metadataJson.sha256,/^[a-f0-9]{64}$/);
+  assert.equal(metadataJson.format,'csv');
+  const [currentMetadata] = await Promise.all([page.waitForEvent('download'),page.locator('#current-mapping').click()]);
+  const currentMetadataPath=path.join(downloadDir,'current-mapping.json'); await currentMetadata.saveAs(currentMetadataPath);
+  assert.equal(JSON.parse(await fs.readFile(currentMetadataPath,'utf8')).sha256,metadataJson.sha256);
+  // Simulate a recovered original with a different filename and no live mapping.
+  await page.locator('#clear').click();
+  const mismatch=Buffer.from(source.toString().replace(',100',',900'));
+  assert.equal(mismatch.length,source.length);
+  await page.locator('#source').setInputFiles({name:'changed.csv',mimeType:'text/csv',buffer:mismatch});
+  await page.locator('#counts').filter({hasText:'2 grouped records · 2 amounts need review'}).waitFor();
+  await page.locator('#recover-mapping').setInputFiles(metadataPath);
+  await page.locator('#recovery-status').filter({hasText:'does not match'}).waitFor();
+  assert.equal(await page.locator('#confirmed').isChecked(),false);
+  assert.equal(await page.locator('#column').inputValue(),'');
+  await page.locator('#clear').click();
+  await page.locator('#source').setInputFiles({name:'restored-original.csv',mimeType:'text/csv',buffer:source});
+  await page.locator('#counts').filter({hasText:'2 grouped records · 2 amounts need review'}).waitFor();
+  await page.locator('#recover-mapping').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...metadataJson,schema:1}))});
+  await page.locator('#recovery-status').filter({hasText:'Legacy mapping'}).waitFor();
+  await page.locator('#recover-mapping').setInputFiles({name:'oversized.json',mimeType:'application/json',buffer:Buffer.alloc(16385,32)});
+  await page.locator('#recovery-status').filter({hasText:'at most 16 KiB'}).waitFor();
+  await page.locator('#recover-mapping').setInputFiles(metadataPath);
+  await page.locator('#recovery-status').filter({hasText:'No mapping has been applied or saved'}).waitFor();
+  assert.equal(await page.locator('#column').inputValue(),'TOT_FC');
+  assert.equal(await page.locator('#semantics').inputValue(),'repeated-header');
+  assert.equal(await page.locator('#confirmed').isChecked(),false);
+  assert.equal(await page.locator('#save').isDisabled(),true);
+  assert.equal(await page.locator('#export').isDisabled(),true);
+  await page.locator('#counts').filter({hasText:'2 grouped records · 2 amounts need review'}).waitFor();
+  await page.locator('#confirmed').check(); await page.locator('#save').click();
+  await page.locator('#counts').filter({hasText:'2 grouped records · 0 amounts need review'}).waitFor();
+  assert.equal(await page.locator('#rows tr').first().locator('td').nth(5).textContent(),'100');
+  // Cancellation before an async metadata read finishes cannot revive the tab.
+  await page.evaluate(json=>{
+    const input=document.getElementById('recover-mapping');
+    const transfer=new DataTransfer(); transfer.items.add(new File([JSON.stringify(json)],'cancel.json',{type:'application/json'}));
+    input.files=transfer.files; input.dispatchEvent(new Event('change',{bubbles:true}));
+    document.getElementById('clear').click();
+  },metadataJson);
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator('#rows tr').count(),0);
+  assert.equal(await page.locator('#column').inputValue(),'');
+  assert.equal(await page.locator('#recover-mapping').isDisabled(),true);
 
   // An async IndexedDB read canceled in the same event-loop turn must never
   // populate the cleared tab, even when the read itself completes later.
@@ -494,7 +538,7 @@ try {
       await response.arrayBuffer();
     }
   }
-  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, exact filtered subtotal and public monthly aggregate, explicit bounded source evidence with sparse physical indices and keyboard/mobile controls, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, desktop and 390/320 px independent scroll, keyboard focus, exact amount and provenance readability, draft/empty/error states, bounded DBF lazy import, exact physical positions and totals, CP1252, byte backup, snapshot restore, CSV/XLSX export, unknown NVL and unmarked encoding refusal, CSP fetch blocked, and no data/network requests.');
+  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, exact filtered subtotal and public monthly aggregate, source-bound mapping draft recovery and cancellation, explicit bounded source evidence with sparse physical indices and keyboard/mobile controls, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, desktop and 390/320 px independent scroll, keyboard focus, exact amount and provenance readability, draft/empty/error states, bounded DBF lazy import, exact physical positions and totals, CP1252, byte backup, snapshot restore, CSV/XLSX export, unknown NVL and unmarked encoding refusal, CSP fetch blocked, and no data/network requests.');
 } finally {
   await browser?.close();
   await fs.rm(downloadDir,{recursive:true,force:true});

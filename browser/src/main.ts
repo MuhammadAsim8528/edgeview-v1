@@ -2,6 +2,7 @@ import './style.css';
 import { LIMITS, XLSX_EXPORT_LIMITS, supportedLocalFileName } from './limits';
 import type { Mapping, Filters } from './local_projection';
 import type { WorkerRequest, WorkerResponse } from './protocol';
+import { createMappingMetadata, recoverMappingDraft, sourceBindingAvailable } from './mapping_recovery';
 import { deleteSavedWorkspace, metadataFor, originalFile, readSavedWorkspace, saveWorkspace, snapshotFor, validateSnapshot, type Snapshot } from './workspace_store';
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -29,6 +30,10 @@ const resume = element<HTMLButtonElement>('resume');
 const savedOriginal = element<HTMLButtonElement>('saved-original');
 const savedMapping = element<HTMLButtonElement>('saved-mapping');
 const currentMapping = element<HTMLButtonElement>('current-mapping');
+const recoverMapping = element<HTMLInputElement>('recover-mapping');
+const recoveryStatus = element('recovery-status');
+let mappingIo = false, mappingIoEpoch = 0;
+
 const deleteWorkspace = element<HTMLButtonElement>('delete-workspace');
 const deleteConfirm = element<HTMLInputElement>('delete-confirm');
 const rows = element('rows');
@@ -114,7 +119,7 @@ function restoreControlFocus(working: boolean) {
   else if (!source.disabled) source.focus({ preventScroll: true });
 }
 function controls() {
-  const working = busy || storageMode !== null;
+  const working = busy || storageMode !== null || mappingIo;
   const active = document.activeElement;
   if (working && !focusAnchor && active instanceof HTMLElement && active.matches('button, input, select')) focusAnchor = active;
   source.disabled = working;
@@ -128,6 +133,7 @@ function controls() {
   xlsxExport.disabled = exportBtn.disabled || total > XLSX_EXPORT_LIMITS.rows;
   original.disabled = !loaded || working || !file;
   currentMapping.disabled = !loaded || working || mappingDraft || !file;
+  recoverMapping.disabled = !loaded || working || !file;
   persistConfirm.disabled = !loaded || working || mappingDraft || !file;
   persist.disabled = persistConfirm.disabled || !persistConfirm.checked;
   resume.disabled = working;
@@ -160,7 +166,7 @@ function clearEvidence(restoreFocus = false) {
   evidenceAnchor = null;
 }
 function inspectEvidence(group: number, row: number, fieldPage: number, focus = false) {
-  if (!view || busy || storageMode || filterDraft || mappingDraft) return;
+  if (!view || busy || storageMode || mappingIo || filterDraft || mappingDraft) return;
   evidenceFocus = focus;
   evidencePanel.hidden = false; evidenceFields.replaceChildren(); evidenceStatus.textContent = 'Reading selected source row locally…';
   request({id:++counter,kind:'evidence',expectedView:view,group,row,fieldPage});
@@ -177,6 +183,7 @@ function refresh(newPage = 1) {
   request({id: ++counter, kind:'view', filters: appliedFilters, page:newPage});
 }
 function clearSession(label = 'Local session cleared. No working dataset remains.', tone: NoticeTone = 'normal', preservePicker = false) {
+  mappingIoEpoch++; mappingIo = false; recoverMapping.value = ''; recoveryStatus.textContent = 'Open an original file first. A source-bound metadata file can suggest a draft; you must review and apply it.';
   clearEvidence(); worker?.terminate(); worker = null; pending = 0; pendingKind = null; viewError = null; file = null; loaded = false; busy = false;
   revision = 0; view = ''; page = 1; total = 0; mappingApplied = false; selectedMapping = null;
   pendingMapping = null; restoring = null; persistConfirm.checked = false;
@@ -231,6 +238,7 @@ function receive(response: WorkerResponse) {
       message(response.error, 'error'); controls(); return;
     case 'imported':
       loaded = true; revision = response.revision;
+      recoveryStatus.textContent = 'Choose source-bound metadata for this original file. Legacy metadata must be reviewed manually.';
       column.replaceChildren(new Option('Choose original column',''), ...response.columns.map(name => new Option(name,name)));
       message(response.sourceRows.toLocaleString() + ' product lines loaded in local memory.');
       if (file) sourceName.textContent = 'Current source: ' + file.name + ' · ' + response.sourceRows.toLocaleString() + ' source data rows';
@@ -382,8 +390,40 @@ exportBtn.addEventListener('click', () => {
 original.addEventListener('click', () => {
   if (!original.disabled && file) download(file,'original-' + file.name);
 });
+async function runMappingIo(operation: (source: File, active: () => boolean)=>Promise<void>) {
+  if (!loaded || !file || busy || storageMode || mappingIo) return;
+  const source = file, originalWorker = worker, originalRevision = revision, epoch = ++mappingIoEpoch;
+  const active = () => epoch === mappingIoEpoch && file === source && worker === originalWorker && revision === originalRevision && loaded;
+  mappingIo = true; controls();
+  try { await operation(source,active); }
+  catch (error) { if (active()) notice(recoveryStatus,errorMessage(error),'error'); }
+  finally { if (epoch === mappingIoEpoch) { mappingIo = false; controls(); } }
+}
 currentMapping.addEventListener('click', () => {
-  if (!currentMapping.disabled && file) download(new Blob([JSON.stringify({ schema: 1, name:file.name, bytes:file.size, mapping:selectedMapping, exportedAt:new Date().toISOString() },null,2)],{type:'application/json'}),'edgeview-current-mapping.json');
+  if (currentMapping.disabled) return;
+  const mapping = selectedMapping;
+  void runMappingIo(async(source,active)=>{
+    const metadata = sourceBindingAvailable() ? await createMappingMetadata(source,mapping)
+      : {schema:1,name:source.name,bytes:source.size,mapping,exportedAt:new Date().toISOString()};
+    if (!active()) return;
+    download(new Blob([JSON.stringify(metadata,null,2)],{type:'application/json'}),'edgeview-current-mapping.json');
+    notice(recoveryStatus,metadata.schema===2?'Source-bound mapping metadata downloaded.':'Legacy metadata downloaded; manual reapplication is required.');
+  });
+});
+recoverMapping.addEventListener('change', () => {
+  const metadata = recoverMapping.files?.[0];
+  if (!metadata || recoverMapping.disabled) return;
+  recoverMapping.value = '';
+  const headings = Array.from(column.options).map(option=>option.value).filter(Boolean);
+  notice(recoveryStatus,'Checking the selected metadata against local original bytes…','pending');
+  void runMappingIo(async(source,active)=>{
+    const mapping = await recoverMappingDraft(metadata,source,headings);
+    if (!active()) return;
+    clearEvidence(); column.value = mapping.column; currency.value = mapping.currency; semantics.value = mapping.semantics;
+    confirmed.checked = false; mappingDraft = true; persistConfirm.checked = false; viewError = null;
+    notice(element('mapping-status'),'Recovered draft only; review and apply before downloading grouped records.','warning');
+    notice(recoveryStatus,'Original bytes and format match. Review the proposed fields, confirm and apply. No mapping has been applied or saved.');
+  });
 });
 persistConfirm.addEventListener('change', controls);
 deleteConfirm.addEventListener('change', controls);
@@ -403,7 +443,7 @@ persist.addEventListener('click', async () => {
 });
 
 async function useSaved(action: 'resume' | 'original' | 'mapping') {
-  if (storageMode || busy) return;
+  if (storageMode || busy || mappingIo) return;
   const epoch = ++storageEpoch;
   storageMode = 'read'; controls(); workspaceMessage('Reading saved local workspace…', 'pending');
   try {
@@ -416,8 +456,11 @@ async function useSaved(action: 'resume' | 'original' | 'mapping') {
       workspaceMessage('Saved original downloaded byte-for-byte.'); return;
     }
     if (action === 'mapping') {
-      download(new Blob([JSON.stringify(metadataFor(stored),null,2)],{type:'application/json'}),'edgeview-saved-mapping.json');
-      workspaceMessage('Saved mapping metadata downloaded.'); return;
+      const snapshot = validateSnapshot(stored);
+      const metadata = sourceBindingAvailable() ? await createMappingMetadata(originalFile(snapshot),snapshot.mapping) : metadataFor(stored);
+      if (epoch !== storageEpoch) return;
+      download(new Blob([JSON.stringify(metadata,null,2)],{type:'application/json'}),'edgeview-saved-mapping.json');
+      workspaceMessage(metadata.schema===2?'Source-bound saved mapping metadata downloaded.':'Legacy saved mapping metadata downloaded; manual reapplication is required.'); return;
     }
     const snapshot = validateSnapshot(stored);
     storedRevision = snapshot.revision;

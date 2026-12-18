@@ -42,6 +42,8 @@
         <button id="save" disabled>Apply reviewed mapping</button>
         <button id="unmap" disabled>Clear mapping</button>
       </div>
+      <label>Recover mapping draft from matching original bytes <input id="recover-mapping" type="file" accept=".json,application/json" disabled></label>
+      <p id="recovery-status" class="hint" role="status" aria-live="polite">Open an original file first. A source-bound metadata file can suggest a draft; you must review and apply it.</p>
       <p id="mapping-status" class="notice" role="status" aria-live="polite">Unreviewed; amounts require review.</p>
     </section>
     <section aria-labelledby="worksheet-heading">
@@ -93,7 +95,7 @@
         <button id="saved-original">Download saved original bytes</button>
         <button id="saved-mapping">Download saved mapping metadata</button>
       </div>
-      <p>Keep the original and metadata somewhere safe. If browser storage is lost, open the original again and use the metadata to review and reapply its mapping. Downloads are not deleted by clearing this worksheet.</p>
+      <p>Keep the original and metadata somewhere safe. If browser storage is lost, open the original again and choose matching source-bound metadata in Review source amounts. Legacy metadata requires manual reapplication. The source hash checks bytes and format, not correctness of your mapping. Downloads are not deleted by clearing this worksheet.</p>
       <label class="check"><input type="checkbox" id="delete-confirm"> I want to delete the saved workspace from this browser.</label>
       <button id="delete-workspace" disabled>Delete saved workspace (keep current tab)</button>
       <p>Cancel / clear local session discards only the current tab. Use Delete saved workspace to remove the saved copy; close other tabs if needed. This is not secure physical erasure.</p>
