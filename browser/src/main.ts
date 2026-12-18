@@ -1,4 +1,5 @@
 import './style.css';
+import { LocalDiagnostics, type DiagnosticOperation } from './diagnostics';
 import { LIMITS, XLSX_EXPORT_LIMITS, supportedLocalFileName } from './limits';
 import type { Mapping, Filters } from './local_projection';
 import type { WorkerRequest, WorkerResponse } from './protocol';
@@ -8,6 +9,11 @@ import { deleteSavedWorkspace, metadataFor, originalFile, readSavedWorkspace, sa
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const source = element<HTMLInputElement>('source');
 const status = element('status');
+const diagnostics = new LocalDiagnostics();
+const diagnosticStatus = element('diagnostic-status');
+const diagnosticCategory = (kind: WorkerRequest['kind'] | null): DiagnosticOperation | null =>
+  kind === 'import' ? 'import' : kind === 'mapping' ? 'reviewedMapping'
+    : kind === 'export' || kind === 'export-xlsx' ? 'groupedExport' : null;
 const column = element<HTMLSelectElement>('column');
 const currency = element<HTMLSelectElement>('currency');
 const semantics = element<HTMLSelectElement>('semantics');
@@ -156,8 +162,15 @@ function controls() {
 function message(value: string, tone: NoticeTone = 'normal') { notice(status, value, tone); }
 function request(value: WorkerRequest) {
   if (!worker) return;
+  const category = diagnosticCategory(value.kind);
+  // The import timer starts before file admission, not after it.
+  if (category && category !== 'import') diagnostics.start(category);
   pending = value.id; pendingKind = value.kind; viewError = null; busy = true; controls();
-  worker.postMessage(value);
+  try { worker.postMessage(value); }
+  catch {
+    if (category) diagnostics.finish(category,'worker-error');
+    receive({id:value.id,kind:'error',error:'Local worker request could not be sent.'});
+  }
 }
 function clearEvidence(restoreFocus = false) {
   evidenceFields.replaceChildren(); evidenceStatus.textContent = ''; evidencePanel.hidden = true;
@@ -184,6 +197,8 @@ function refresh(newPage = 1) {
 }
 function clearSession(label = 'Local session cleared. No working dataset remains.', tone: NoticeTone = 'normal', preservePicker = false) {
   mappingIoEpoch++; mappingIo = false; recoverMapping.value = ''; recoveryStatus.textContent = 'Open an original file first. A source-bound metadata file can suggest a draft; you must review and apply it.';
+  const category = diagnosticCategory(pendingKind);
+  if (category) diagnostics.finish(category,'cancelled');
   clearEvidence(); worker?.terminate(); worker = null; pending = 0; pendingKind = null; viewError = null; file = null; loaded = false; busy = false;
   revision = 0; view = ''; page = 1; total = 0; mappingApplied = false; selectedMapping = null;
   pendingMapping = null; restoring = null; persistConfirm.checked = false;
@@ -220,6 +235,8 @@ function renderMapping() {
 function receive(response: WorkerResponse) {
   if (response.id !== pending) return;
   const requestedKind = pendingKind;
+  const category = diagnosticCategory(requestedKind);
+  if (category) diagnostics.finish(category,response.kind==='error' ? 'processing-failed' : 'completed');
   pendingKind = null; busy = false;
   switch (response.kind) {
     case 'error':
@@ -332,15 +349,25 @@ function receive(response: WorkerResponse) {
 
 function openFile(selected: File, recovered?: Snapshot) {
   clearSession('Opening source file in a local worker…', 'pending', !recovered);
-  if (!supportedLocalFileName(selected.name)) { source.value = ''; message('Only UTF-8 CSV, TSV, standard XLSX or bounded dBASE III DBF is supported. NVL format is not inferred; export UTF-8 CSV/TSV from source software.', 'error'); return; }
-  if (!selected.size || selected.size > LIMITS.bytes) { source.value = ''; message('File is empty or exceeds the 10 MiB local limit.', 'error'); return; }
+  diagnostics.start('import');
+  if (!supportedLocalFileName(selected.name)) { diagnostics.finish('import','unsupported-input'); source.value = ''; message('Only UTF-8 CSV, TSV, standard XLSX or bounded dBASE III DBF is supported. NVL format is not inferred; export UTF-8 CSV/TSV from source software.', 'error'); return; }
+  if (!selected.size || selected.size > LIMITS.bytes) { diagnostics.finish('import','input-limit'); source.value = ''; message('File is empty or exceeds the 10 MiB local limit.', 'error'); return; }
   file = selected; restoring = recovered ?? null;
   sourceName.textContent = 'Current source: ' + selected.name; sourceName.hidden = false;
-  const nextWorker = new Worker(new URL('./local.worker.ts',import.meta.url),{type:'module'});
+  let nextWorker: Worker;
+  try { nextWorker = new Worker(new URL('./local.worker.ts',import.meta.url),{type:'module'}); }
+  catch {
+    diagnostics.finish('import','worker-error');
+    if (restoring) workspaceMessage('Saved original could not be processed. The saved copy is unchanged.', 'error');
+    clearSession('Local worker could not start. Nothing was uploaded.', 'error');
+    return;
+  }
   worker = nextWorker;
   nextWorker.onmessage = (event: MessageEvent<WorkerResponse>) => { if (worker === nextWorker) receive(event.data); };
   nextWorker.onerror = () => {
     if(worker === nextWorker) {
+      const category = diagnosticCategory(pendingKind);
+      if (category) diagnostics.finish(category,'worker-error');
       if (restoring) workspaceMessage('Saved original could not be processed. The saved copy is unchanged.', 'error');
       clearSession('Local worker could not load or process the file. Nothing was uploaded.', 'error');
     }
@@ -355,7 +382,7 @@ source.addEventListener('change', () => {
 });
 clear.addEventListener('click', () => {
   if (clear.disabled) return;
-  if (storageMode === 'read') { storageEpoch++; storageMode = null; }
+  if (storageMode === 'read') { diagnostics.finish('savedCopy','cancelled'); storageEpoch++; storageMode = null; }
   clearSession();
   workspaceMessage('Current tab cleared. A previously saved copy remains until explicitly deleted.');
 });
@@ -430,44 +457,46 @@ deleteConfirm.addEventListener('change', controls);
 
 persist.addEventListener('click', async () => {
   if (persist.disabled || !file) return;
-  storageMode = 'save'; controls();
+  diagnostics.start('savedCopy'); storageMode = 'save'; controls();
   workspaceMessage('Saving local snapshot… Do not close the tab until completion.', 'pending');
   try {
     const snapshot = snapshotFor(file, selectedMapping);
     await saveWorkspace(snapshot, storedRevision);
+    diagnostics.finish('savedCopy','completed');
     storedRevision = snapshot.revision;
     persistConfirm.checked = false;
     workspaceMessage('Local workspace saved on this browser. Resume it after reload; keep a downloaded backup.');
-  } catch (error) { workspaceMessage(errorMessage(error), 'error'); }
+  } catch (error) { diagnostics.finish('savedCopy','storage-failed'); workspaceMessage(errorMessage(error), 'error'); }
   finally { storageMode = null; controls(); }
 });
 
 async function useSaved(action: 'resume' | 'original' | 'mapping') {
   if (storageMode || busy || mappingIo) return;
   const epoch = ++storageEpoch;
-  storageMode = 'read'; controls(); workspaceMessage('Reading saved local workspace…', 'pending');
+  diagnostics.start('savedCopy'); storageMode = 'read'; controls(); workspaceMessage('Reading saved local workspace…', 'pending');
   try {
     const stored = await readSavedWorkspace();
     if (epoch !== storageEpoch) return;
-    if (stored === null) { storedRevision = null; workspaceMessage('No saved local workspace exists on this browser.'); return; }
+    if (stored === null) { diagnostics.finish('savedCopy','no-saved-copy'); storedRevision = null; workspaceMessage('No saved local workspace exists on this browser.'); return; }
     if (action === 'original') {
       const original = originalFile(stored);
       download(original,'original-' + original.name);
-      workspaceMessage('Saved original downloaded byte-for-byte.'); return;
+      diagnostics.finish('savedCopy','completed'); workspaceMessage('Saved original downloaded byte-for-byte.'); return;
     }
     if (action === 'mapping') {
       const snapshot = validateSnapshot(stored);
       const metadata = sourceBindingAvailable() ? await createMappingMetadata(originalFile(snapshot),snapshot.mapping) : metadataFor(stored);
       if (epoch !== storageEpoch) return;
       download(new Blob([JSON.stringify(metadata,null,2)],{type:'application/json'}),'edgeview-saved-mapping.json');
-      workspaceMessage(metadata.schema===2?'Source-bound saved mapping metadata downloaded.':'Legacy saved mapping metadata downloaded; manual reapplication is required.'); return;
+      diagnostics.finish('savedCopy','completed'); workspaceMessage(metadata.schema===2?'Source-bound saved mapping metadata downloaded.':'Legacy saved mapping metadata downloaded; manual reapplication is required.'); return;
     }
     const snapshot = validateSnapshot(stored);
+    diagnostics.finish('savedCopy','completed');
     storedRevision = snapshot.revision;
     storageMode = null;
     workspaceMessage('Validating the saved original and mapping in the local worker…', 'pending');
     openFile(originalFile(snapshot), snapshot);
-  } catch (error) { if (epoch === storageEpoch) workspaceMessage(errorMessage(error), 'error'); }
+  } catch (error) { if (epoch === storageEpoch) { diagnostics.finish('savedCopy','storage-failed'); workspaceMessage(errorMessage(error), 'error'); } }
   finally { if (epoch === storageEpoch) { storageMode = null; controls(); } }
 }
 resume.addEventListener('click', () => { if (!resume.disabled) void useSaved('resume'); });
@@ -475,12 +504,20 @@ savedOriginal.addEventListener('click', () => { if (!savedOriginal.disabled) voi
 savedMapping.addEventListener('click', () => { if (!savedMapping.disabled) void useSaved('mapping'); });
 deleteWorkspace.addEventListener('click', async () => {
   if (deleteWorkspace.disabled) return;
-  storageMode = 'delete'; controls(); workspaceMessage('Deleting saved local workspace…', 'pending');
+  diagnostics.start('savedCopy'); storageMode = 'delete'; controls(); workspaceMessage('Deleting saved local workspace…', 'pending');
   try {
-    await deleteSavedWorkspace(); storedRevision = null; deleteConfirm.checked = false;
+    await deleteSavedWorkspace(); diagnostics.finish('savedCopy','completed'); storedRevision = null; deleteConfirm.checked = false;
     workspaceMessage('No saved workspace remains. The current tab and downloaded files are unchanged.');
-  } catch (error) { workspaceMessage(errorMessage(error), 'error'); }
+  } catch (error) { diagnostics.finish('savedCopy','storage-failed'); workspaceMessage(errorMessage(error), 'error'); }
   finally { storageMode = null; controls(); }
 });
-window.addEventListener('pagehide', () => { storageEpoch++; if (storageMode === 'read') storageMode = null; clearSession(); });
+element<HTMLButtonElement>('download-diagnostics').addEventListener('click',()=>{
+  // No source data, storage reads, network or automatic report generation.
+  download(new Blob([JSON.stringify(diagnostics.report(),null,2)],{type:'application/json'}),'edgeview-local-diagnostics.json');
+  notice(diagnosticStatus,'Sanitized local report generated. Review it before sharing.');
+});
+element<HTMLButtonElement>('clear-diagnostics').addEventListener('click',()=>{
+  diagnostics.clear(); notice(diagnosticStatus,'Diagnostic status cleared. No source or saved copy changed.');
+});
+window.addEventListener('pagehide', () => { storageEpoch++; if (storageMode === 'read') storageMode = null; clearSession(); diagnostics.clear(); });
 controls();

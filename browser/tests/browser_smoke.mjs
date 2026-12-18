@@ -82,6 +82,32 @@ try {
   assert.match(await page.locator('#view-status').textContent(),/Open a local file/);
   assert.equal(await page.locator('#page').textContent(),'No pages');
   assert.ok(!(await page.evaluate(async()=>await indexedDB.databases())).some(db=>db.name==='edgeview-local-workspace'), 'no workspace database is opened by default');
+  async function diagnosticReport() {
+    const [reportDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#download-diagnostics').click()]);
+    assert.equal(reportDownload.suggestedFilename(),'edgeview-local-diagnostics.json');
+    const reportText=await fs.readFile(await reportDownload.path(),'utf8');
+    const report=JSON.parse(reportText);
+    assert.deepEqual(Object.keys(report).sort(),['app','appVersion','capabilities','capabilityChecks','operations','schema','semantics'].sort());
+    assert.deepEqual(Object.keys(report.operations).sort(),['import','reviewedMapping','groupedExport','savedCopy'].sort());
+    assert.deepEqual(Object.keys(report.capabilities).sort(),['fileBlobApi','workerApi','textDecoderApi','indexedDbApi','secureContext','secureCryptoDigestApi','rawDeflateConstructor'].sort());
+    assert.ok(Object.values(report.capabilities).every(value=>['present','absent','unknown'].includes(value)));
+    for(const result of Object.values(report.operations)) {
+      assert.deepEqual(Object.keys(result).sort(),['duration','status']);
+      assert.ok(result.duration===null || ['under-100ms','100ms-to-under-1s','1s-to-under-10s','10s-or-more','unavailable'].includes(result.duration));
+    }
+    assert.doesNotMatch(reportText,/synthetic\.csv|TOT_FC|Kenya|Uganda|Buyer|Seller|Shipment ID|Synthetic quota|SECRET-|userAgent|timestamp|sha256|sourceRows/i);
+    assert.match(report.capabilityChecks,/Not a readiness/);
+    assert.match(report.semantics,/not a saved download/);
+    return report;
+  }
+  const emptyDiagnostics=await diagnosticReport();
+  for(const operation of Object.values(emptyDiagnostics.operations)) assert.deepEqual(operation,{status:'not-run',duration:null});
+  // API inspection distinguishes an inaccessible getter from an absent API,
+  // does not open IndexedDB or query its availability by writing test data.
+  await page.evaluate(()=>{window.fixtureIdbDescriptor=Object.getOwnPropertyDescriptor(globalThis,'indexedDB');Object.defineProperty(globalThis,'indexedDB',{configurable:true,get(){throw new Error('SECRET-GETTER');}});});
+  try { assert.equal((await diagnosticReport()).capabilities.indexedDbApi,'unknown'); }
+  finally { await page.evaluate(()=>{Object.defineProperty(globalThis,'indexedDB',window.fixtureIdbDescriptor);delete window.fixtureIdbDescriptor;}); }
+  assert.ok(!(await page.evaluate(async()=>await indexedDB.databases())).some(db=>db.name==='edgeview-local-workspace'),'diagnostics must not open workspace storage');
   const source = Buffer.from('Shipment ID,Date,Country,Importer,Exporter,Item,TOT_FC\r\nS1,2026-09-01,Kenya,Buyer,Seller,A,100\r\nS1,2026-09-01,Kenya,Buyer,Seller,B,100\r\nS1,2026-09-01,Uganda,Buyer,Seller,C,25\r\n');
   await page.locator('#source').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:source});
   await page.locator('#counts').filter({hasText:'2 grouped records · 2 amounts need review'}).waitFor();
@@ -111,6 +137,14 @@ try {
   await page.locator('#currency').selectOption('USD');
   await page.locator('#semantics').selectOption('line');
   await page.locator('#confirmed').check();
+  // Synthetic synchronous message failure is classified generically without
+  // retaining the injected raw exception. The same action can be retried.
+  await page.evaluate(()=>{window.fixturePost=Worker.prototype.postMessage;Worker.prototype.postMessage=function(){throw new Error('SECRET-MAPPING');};});
+  try {
+    await page.locator('#save').click();
+    await page.locator('#status').filter({hasText:'Local worker request could not be sent'}).waitFor();
+    assert.equal((await diagnosticReport()).operations.reviewedMapping.status,'worker-error');
+  } finally { await page.evaluate(()=>{Worker.prototype.postMessage=window.fixturePost;delete window.fixturePost;}); }
   await page.locator('#save').focus(); await page.keyboard.press('Enter');
   await page.locator('#counts').filter({hasText:'2 grouped records · 0 amounts need review'}).waitFor();
   assert.equal(await page.evaluate(()=>document.activeElement?.id),'save','keyboard focus survives chained mapping and view updates');
@@ -125,6 +159,12 @@ try {
   assert.match(await page.locator('#view-status').textContent(),/Draft filters not applied/);
   await page.locator('#filter').click();
   await page.locator('#counts').filter({hasText:'1 grouped record · 0 amounts need review'}).waitFor();
+  await page.evaluate(()=>{window.fixturePost=Worker.prototype.postMessage;Worker.prototype.postMessage=function(){throw new Error('SECRET-EXPORT');};});
+  try {
+    await page.locator('#export').click();
+    await page.locator('#status').filter({hasText:'Local worker request could not be sent'}).waitFor();
+    assert.equal((await diagnosticReport()).operations.groupedExport.status,'worker-error');
+  } finally { await page.evaluate(()=>{Worker.prototype.postMessage=window.fixturePost;delete window.fixturePost;}); }
   const [grouped] = await Promise.all([page.waitForEvent('download'),page.locator('#export').click()]);
   const groupedPath = path.join(downloadDir,'grouped.csv'); await grouped.saveAs(groupedPath);
   const groupedCsv = await fs.readFile(groupedPath,'utf8');
@@ -139,9 +179,15 @@ try {
   await page.locator('#persist').click();
   await page.locator('#workspace-status').filter({hasText:'Local workspace saved on this browser'}).waitFor();
 
+  const successfulDiagnostics=await diagnosticReport();
+  for(const operation of Object.values(successfulDiagnostics.operations)) assert.equal(operation.status,'completed');
+  await page.locator('#clear-diagnostics').click();
+  assert.deepEqual((await diagnosticReport()).operations,emptyDiagnostics.operations);
+  assert.equal(await page.locator('#rows tr').count(),1,'diagnostic reset leaves applied dataset intact');
   // A new page must not automatically expose saved content. Explicit resume
   // reparses original bytes and reapplies only the committed reviewed mapping.
   await page.reload({waitUntil:'networkidle'});
+  assert.deepEqual((await diagnosticReport()).operations,emptyDiagnostics.operations,'reload starts with no diagnostic history');
   assert.equal(await page.locator('#rows tr').count(),0);
   assert.equal(await page.locator('#original').isDisabled(),true);
   await page.locator('#resume').click();
@@ -230,6 +276,7 @@ try {
   await page.locator('#persist-confirm').check();
   await page.locator('#persist').click();
   await page.locator('#workspace-status').filter({hasText:'quota was exceeded'}).waitFor();
+  assert.equal((await diagnosticReport()).operations.savedCopy.status,'storage-failed');
   await page.evaluate(()=>{IDBObjectStore.prototype.put=window.fixturePut;delete window.fixturePut;});
   await page.locator('#resume').click();
   await page.locator('#rows tr').first().locator('td').nth(5).filter({hasText:/^100$/}).waitFor();
@@ -260,6 +307,7 @@ try {
   await page.reload({waitUntil:'networkidle'});
   await page.locator('#resume').click();
   await page.locator('#workspace-status').filter({hasText:'No saved local workspace exists'}).waitFor();
+  assert.equal((await diagnosticReport()).operations.savedCopy.status,'no-saved-copy');
   assert.equal(await page.locator('#rows tr').count(),0);
 
   const blocked = await page.evaluate(async ()=>{try{await fetch('/synthetic-csp-check');return false;}catch{return true;}});
@@ -270,14 +318,27 @@ try {
   assert.equal(await page.locator('#original').isDisabled(),true);
   await page.locator('#source').setInputFiles({name:'oversized.csv',mimeType:'text/csv',buffer:Buffer.alloc(10*1024*1024+1,0x31)});
   await page.locator('#status').filter({hasText:'10 MiB local limit'}).waitFor();
+  assert.equal((await diagnosticReport()).operations.import.status,'input-limit');
   assert.equal(await page.locator('#export').isDisabled(),true);
   await page.locator('#source').setInputFiles({name:'malformed.csv',mimeType:'text/csv',buffer:Buffer.from('A,B\n1\n')});
   await page.locator('#status').filter({hasText:'Row width differs'}).waitFor();
+  assert.equal((await diagnosticReport()).operations.import.status,'processing-failed');
+  await page.evaluate(()=>{window.fixtureWorker=window.Worker;window.Worker=class{constructor(){throw new Error('SECRET-WORKER');}};});
+  try {
+    await page.locator('#source').setInputFiles({name:'SECRET-LOCAL.csv',mimeType:'text/csv',buffer:Buffer.from('Date,Country\n2026-09-01,Example')});
+    await page.locator('#status').filter({hasText:'Local worker could not start'}).waitFor();
+    assert.equal((await diagnosticReport()).operations.import.status,'worker-error');
+  } finally { await page.evaluate(()=>{window.Worker=window.fixtureWorker;delete window.fixtureWorker;}); }
   assert.equal(await page.locator('#status').getAttribute('data-tone'),'error');
   assert.equal(await page.locator('#source-name').isHidden(),true);
   const large = Buffer.from('Shipment ID,Date,Country,Importer,Exporter,Item,TOT_FC\n'+'S1,2026-09-01,Kenya,Buyer,Seller,A,1\n'.repeat(19000));
-  await page.locator('#source').setInputFiles({name:'cancel.csv',mimeType:'text/csv',buffer:large});
-  await page.locator('#clear').click();
+  await page.evaluate(payload=>{
+    const input=document.getElementById('source');
+    const transfer=new DataTransfer(); transfer.items.add(new File([payload],'cancel.csv',{type:'text/csv'}));
+    input.files=transfer.files; input.dispatchEvent(new Event('change',{bubbles:true}));
+    document.getElementById('clear').click();
+  },large.toString());
+  assert.equal((await diagnosticReport()).operations.import.status,'cancelled');
   await page.locator('#status').filter({hasText:'Local session cleared'}).waitFor();
   assert.equal(await page.locator('#rows tr').count(),0);
   // XLSX is loaded lazily only when selected, and supports an independent
@@ -440,6 +501,7 @@ try {
   assert.ok(!requests.some(r=>r.url.includes('dbf_local-')), 'other formats do not fetch DBF parser');
   await page.locator('#source').setInputFiles({name:'unknown.nvl',mimeType:'application/octet-stream',buffer:dbfBytes});
   await page.locator('#status').filter({hasText:'NVL format is not inferred'}).waitFor();
+  assert.equal((await diagnosticReport()).operations.import.status,'unsupported-input');
   assert.ok(!requests.some(r=>r.url.includes('dbf_local-')));
   await page.locator('#source').setInputFiles({name:'synthetic.dbf',mimeType:'application/octet-stream',buffer:dbfBytes});
   await page.locator('#source-info').filter({hasText:'5 physical records, 1 deleted record(s) excluded'}).waitFor();
@@ -538,7 +600,7 @@ try {
       await response.arrayBuffer();
     }
   }
-  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, exact filtered subtotal and public monthly aggregate, source-bound mapping draft recovery and cancellation, explicit bounded source evidence with sparse physical indices and keyboard/mobile controls, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, desktop and 390/320 px independent scroll, keyboard focus, exact amount and provenance readability, draft/empty/error states, bounded DBF lazy import, exact physical positions and totals, CP1252, byte backup, snapshot restore, CSV/XLSX export, unknown NVL and unmarked encoding refusal, CSP fetch blocked, and no data/network requests.');
+  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, exact filtered subtotal and public monthly aggregate, source-bound mapping draft recovery and cancellation, explicit bounded source evidence with sparse physical indices and keyboard/mobile controls, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, desktop and 390/320 px independent scroll, keyboard focus, exact amount and provenance readability, draft/empty/error states, bounded DBF lazy import, exact physical positions and totals, CP1252, byte backup, snapshot restore, CSV/XLSX export, unknown NVL and unmarked encoding refusal, explicit sanitized diagnostic report with no source strings, worker/import/export/storage failure categories, unknown capability and coarse durations, diagnostic clear/reload reset, CSP fetch blocked, and no data/network requests.');
 } finally {
   await browser?.close();
   await fs.rm(downloadDir,{recursive:true,force:true});

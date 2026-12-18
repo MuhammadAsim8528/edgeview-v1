@@ -14,7 +14,7 @@
     <h1>Review trade data locally</h1>
     <p class="sub">CSV/TSV, bounded XLSX and dBASE III DBF slice, no account or server processing. By default, files stay in this tab's worker memory. Reload clears the session. You may explicitly save one workspace on this browser and resume it later. This is not a replacement for the desktop workflow.</p>
     <nav class="steps" aria-label="Worksheet sections">
-      <a href="#open-heading">Open file</a><a href="#mapping-heading">Review amounts</a><a href="#worksheet-heading">Worksheet</a><a href="#workspace-heading">Saved workspace</a>
+      <a href="#open-heading">Open file</a><a href="#mapping-heading">Review amounts</a><a href="#worksheet-heading">Worksheet</a><a href="#workspace-heading">Saved workspace</a><a href="#diagnostic-heading">Diagnostics</a>
     </nav>
     <section aria-labelledby="open-heading">
       <h2 id="open-heading" tabindex="-1">1. Open an original local file</h2>
@@ -99,6 +99,15 @@
       <label class="check"><input type="checkbox" id="delete-confirm"> I want to delete the saved workspace from this browser.</label>
       <button id="delete-workspace" disabled>Delete saved workspace (keep current tab)</button>
       <p>Cancel / clear local session discards only the current tab. Use Delete saved workspace to remove the saved copy; close other tabs if needed. This is not secure physical erasure.</p>
+    </section>
+    <section aria-labelledby="diagnostic-heading">
+      <h2 id="diagnostic-heading" tabindex="-1">Local support diagnostics (optional)</h2>
+      <p>Generate a support report only when you need it. Contains the worksheet app version, minimal relevant browser API-presence flags, and the last import, reviewed mapping, grouped export and saved-copy status with coarse elapsed ranges in this tab only. No source strings, raw errors, identifiers or timestamps. Does not check real storage access or certify readiness; no upload or background monitoring.</p>
+      <div class="actions">
+        <button id="download-diagnostics">Download sanitized diagnostics (JSON)</button>
+        <button id="clear-diagnostics">Clear diagnostic status</button>
+      </div>
+      <p id="diagnostic-status" class="notice" role="status" aria-live="polite">Nothing is sent anywhere. Review the downloaded report before sharing it. Clear status or reload to reset these temporary categories.</p>
     </section>
   </main>
   <script type="module" src="./src/main.ts"></script>
