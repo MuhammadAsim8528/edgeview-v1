@@ -23,6 +23,15 @@ stop the prior application normally, and launch the new copy. Configure credenti
 locally; never put keys, datasets, databases, evidence or runtime logs in GitHub.
 Do not copy a DPAPI-protected config across Windows users or machines.
 
+Build release archives from a clean, reviewed Git checkout using a fresh build.
+The packagers admit tracked source paths only (excluding sensitive/runtime path
+families), plus explicitly declared generated assets for the Windows build.
+Unexpected build output and source links cause a fail-closed error; keep the
+previous verified archive rather than bypassing the check. A Git checkout is
+required for packaging, not for running or verifying an extracted Windows ZIP.
+This path-based safeguard is not a content-classification guarantee: never stage
+customer records or credentials under an otherwise innocuous tracked filename.
+
 ## Docker QA
 
 ```

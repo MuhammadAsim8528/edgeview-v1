@@ -68,6 +68,36 @@ try {
   // Legacy data in the source tree is local runtime state, not product source.
   const legacySourcePaths = ['pharma_db.json', 'docs/pharma_db.json', 'docs/pharma_db.json.corrupt.123', 'docs/edgeview_db.json.corrupt.123'];
   for (const relative of legacySourcePaths) fs.writeFileSync(path.join(project, relative), legacyBytes);
+  const projectGit = args => spawnSync('git', args, { cwd: project, encoding: 'utf8' });
+  assert.equal(projectGit(['init']).status, 0);
+  assert.equal(projectGit(['add', '-f', '.']).status, 0);
+  const extraPaths = ['docs/customer.nvl', 'docs/customer.xlsx', 'assets/config.prev.json', 'src/unknown-private.json', 'docs/customer.db-wal', 'docs/customer.sqlite-wal', 'docs/v1-coverage-audit.json', 'docs/customer.lock', 'docs/.edgeview-build-backup-fixture/customer.json', 'docs/Data/customer.dbf'];
+  for (const relative of extraPaths) {
+    fs.mkdirSync(path.dirname(path.join(project, relative)), { recursive: true });
+    fs.writeFileSync(path.join(project, relative), 'SYNTHETIC PRIVATE FIXTURE');
+  }
+  assert.equal(projectGit(['add', '-f', 'docs/customer.nvl']).status, 0);
+  fs.unlinkSync(path.join(project, 'dist/fixture.txt'));
+  fs.mkdirSync(path.join(project, 'dist/assets'), { recursive: true });
+  fs.mkdirSync(path.join(project, 'dist/.vite'), { recursive: true });
+  fs.writeFileSync(path.join(project, 'dist/index.html'), '<script src="/assets/index-AbCd1234.js"></script>');
+  fs.writeFileSync(path.join(project, 'dist/assets/index-AbCd1234.js'), 'Synthetic build asset');
+  fs.writeFileSync(path.join(project, 'dist/server.cjs'), 'Synthetic server');
+  fs.writeFileSync(path.join(project, 'dist/build-info.json'), '{}');
+  const viteManifest = path.join(project, 'dist/.vite/manifest.json');
+  assert.notEqual(run().status, 0, 'missing generated manifest must fail closed');
+  fs.writeFileSync(viteManifest, JSON.stringify({'index.html': {file:'assets/index-AbCd1234.js',isEntry:true}}));
+  const injectedAsset = path.join(project, 'dist/assets/private-12345678.png');
+  fs.writeFileSync(injectedAsset, 'SYNTHETIC PRIVATE FILE');
+  assert.notEqual(run().status, 0, 'unlisted hash-shaped generated file must fail closed');
+  assert.equal(fs.readFileSync(zip, 'utf8'), original);
+  fs.unlinkSync(injectedAsset);
+  const generatedAsset = path.join(project, 'dist/assets/index-AbCd1234.js');
+  const linkedSource = path.join(root, 'synthetic-linked-source');
+  fs.linkSync(generatedAsset, linkedSource);
+  assert.notEqual(run().status, 0, 'hardlinked generated artifact must fail closed');
+  assert.equal(fs.readFileSync(zip, 'utf8'), original);
+  fs.unlinkSync(linkedSource);
   const completeBuild = run();
   assert.equal(completeBuild.status, 0, completeBuild.stderr);
   assert.ok(fs.existsSync(path.join(stage, 'LICENSE')), 'the staged distribution must include LICENSE');
@@ -85,6 +115,11 @@ try {
     assert.deepEqual(fs.readFileSync(path.join(project,relative)), legacyBytes, relative + ' must not be modified');
   }
 
+  for (const relative of extraPaths) {
+    assert.equal(fs.existsSync(path.join(stage, relative)), false, relative + ' must not enter stage');
+    assert.equal(fs.existsSync(path.join(extracted, 'EdgeView-V1-Windows', relative)), false, relative + ' must not enter zip');
+    assert.equal(fs.readFileSync(path.join(project, relative), 'utf8'), 'SYNTHETIC PRIVATE FIXTURE');
+  }
   const safeSource = path.resolve('scripts/package-safe-source.mjs');
   const safe = spawnSync(process.execPath, [safeSource], { cwd: project, encoding: 'utf8', timeout: 30000 });
   assert.equal(safe.status, 0, safe.stderr);
@@ -92,6 +127,7 @@ try {
   const safeList = spawnSync('tar', ['-tf', safeZip], { encoding: 'utf8' });
   assert.equal(safeList.status, 0, safeList.stderr);
   assert.doesNotMatch(safeList.stdout, /(?:^|\/)(?:pharma_db|edgeview_db)\.json(?:\.|$)/im);
+  for (const relative of [...legacySourcePaths, ...extraPaths]) assert.ok(!safeList.stdout.includes(relative), relative + ' must not enter safe source zip');
   for (const relative of legacySourcePaths) assert.deepEqual(fs.readFileSync(path.join(project,relative)), legacyBytes);
 
   // Local Git fixture: normal add must ignore runtime JSON, even when nested,
