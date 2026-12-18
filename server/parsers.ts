@@ -203,11 +203,62 @@ export function parseNVL(content: string): { columns: string[]; source_columns?:
   }
 }
 
+// Explicit standard .dbf admission. The legacy NVL heuristic is a separate
+// compatibility path: no new NVL interpretation or encoding is inferred.
+function validateStandardDbf(buffer: Buffer) {
+  const invalid = (reason: string): never => { throw new Error('Invalid or unsupported standard DBF: ' + reason + '. Export UTF-8 CSV from the original source software.'); };
+  if (!buffer || buffer.length < 65 || buffer[0] !== 0x03) invalid('expected a complete dBASE III-compatible 0x03 header');
+  if (buffer[29] !== 0 && buffer[29] !== 0x03) invalid('encoding is unsupported; only explicitly marked Windows-1252 or unmarked ASCII is accepted');
+  for (let offset=12;offset<32;offset++) if (offset!==29 && buffer[offset]!==0) invalid('extended or unsupported table header');
+  const records=buffer.readUInt32LE(4), header=buffer.readUInt16LE(8), width=buffer.readUInt16LE(10);
+  if (header<65 || header>buffer.length || (header-33)%32!==0 || buffer[header-1]!==0x0d || !width) invalid('field descriptor length or terminator');
+  const fieldCount=(header-33)/32;
+  // A tiny fixed-width record can multiply into many row objects and aliases.
+  // Apply the existing desktop materialization budget to physical rows,
+  // including deleted rows, before scanning any record or allocating rows.
+  if (fieldCount>TEXT_PARSE_LIMITS.columns || records>TEXT_PARSE_LIMITS.rows
+    || records*(fieldCount+24)>TEXT_PARSE_LIMITS.cells) invalid('table exceeds safe parsing limits (512 columns, 100000 physical rows or 2000000 materialized cells)');
+  const expected=header+records*width;
+  if (buffer.length!==expected && !(buffer.length===expected+1 && buffer[expected]===0x1a)) invalid('declared record count and physical bytes disagree');
+  const names=new Set<string>();
+  let total=1;
+  for (let offset=32;offset<header-1;offset+=32) {
+    const raw=buffer.subarray(offset,offset+11), end=raw.indexOf(0);
+    if (end<1 || end>10 || raw.subarray(end).some(value=>value!==0) || raw.subarray(0,end).some(value=>value>0x7f)) invalid('invalid original field name');
+    const name=raw.subarray(0,end).toString('ascii'), key=name.toUpperCase();
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,9}$/.test(name) || /^(?:_edgeview_|__proto__$|prototype$|constructor$)/i.test(name) || names.has(key)) invalid('duplicate, reserved or invalid original field name');
+    names.add(key);
+    const type=String.fromCharCode(buffer[offset+11]), length=buffer[offset+16];
+    if (buffer.subarray(offset+18,offset+32).some(value=>value!==0)) invalid('extended field flags');
+    // The historical unmarked fixture omits decimal metadata despite storing
+    // a decimal lexeme. Preserve the actual value, never infer/round to scale.
+    if (!(type==='C' ? length>=1 && length<=254 : type==='N' ? length>=1 && length<=20 : type==='D' ? length===8 : type==='L' ? length===1 : false)) invalid('unsupported field type or width');
+    total+=length;
+  }
+  if (total!==width) invalid('field widths disagree with physical record width');
+  for (let i=0;i<records;i++) {
+    const flag=buffer[header+i*width];
+    if (flag!==0x20 && flag!==0x2a) invalid('invalid physical record deletion marker');
+  }
+}
+
+const dbfCp1252 = new TextDecoder('windows-1252', {fatal:true});
+const dbfUndefined1252=new Set([0x81,0x8d,0x8f,0x90,0x9d]);
+function decodeStandardDbfField(bytes: Buffer, type: string, languageDriver: number): string {
+  if (bytes.some(value=>value<0x20 || value===0x7f || (languageDriver===0 ? value>0x7f : dbfUndefined1252.has(value)))) {
+    throw new Error('Invalid or unsupported standard DBF: control or unsupported encoding byte in active field.');
+  }
+  const text=(languageDriver===0x03 ? dbfCp1252.decode(bytes) : bytes.toString('ascii')).replace(/^ +| +$/g,'');
+  if (type==='N' && text && !/^[+-]?\d+(?:\.\d+)?$/.test(text)) throw new Error('Invalid or unsupported standard DBF: malformed fixed numeric value.');
+  return text;
+}
+
 /**
  * DBF Direct Binary Parser
  */
-export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Record<string, any>[] } {
+export function parseDBFBuffer(buffer: Buffer, legacyNvl = false): { columns: string[]; rows: Record<string, any>[] } {
   try {
+    if (!legacyNvl) validateStandardDbf(buffer);
     if (!buffer || buffer.length === 0) return { columns: [], rows: [] };
 
     // Parse the DBF binary directly. This avoids routing untrusted DBF input
@@ -218,7 +269,7 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
     const headerLen = buffer.readUInt16LE(8);
     const recordLen = buffer.readUInt16LE(10);
 
-    if (headerLen <= 0 || recordLen <= 0 || headerLen >= buffer.length) {
+    if (headerLen <= 0 || recordLen <= 0 || headerLen > buffer.length || (legacyNvl && headerLen >= buffer.length)) {
       return { columns: [], rows: [] };
     }
 
@@ -247,7 +298,7 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
     let recOffset = headerLen;
 
     const calculatedMax = Math.floor((buffer.length - headerLen) / recordLen);
-    const numRecords = rawNumRecords > 0 && rawNumRecords < 1000000 ? Math.min(rawNumRecords, calculatedMax) : calculatedMax;
+    const numRecords = legacyNvl ? (rawNumRecords > 0 && rawNumRecords < 1000000 ? Math.min(rawNumRecords, calculatedMax) : calculatedMax) : rawNumRecords;
 
     for (let i = 0; i < numRecords; i++) {
       if (recOffset + recordLen > buffer.length) break;
@@ -262,11 +313,9 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
 
       for (const f of fields) {
         if (colOffset + f.len > recordBytes.length) break;
-        let valStr = recordBytes
-          .subarray(colOffset, colOffset + f.len)
-          .toString('latin1')
-          .replace(/[\0\r\n]/g, '')
-          .trim();
+        const fieldBytes=recordBytes.subarray(colOffset,colOffset+f.len);
+        const valStr=legacyNvl ? fieldBytes.toString('latin1').replace(/[\0\r\n]/g,'').trim()
+          : decodeStandardDbfField(fieldBytes,f.type,buffer[29]);
         colOffset += f.len;
 
         if (f.type === 'N') {
@@ -284,6 +333,7 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
 
     return { columns, rows };
   } catch (err) {
+    if (!legacyNvl) throw err;
     console.warn('parseDBFBuffer failed gracefully:', err);
     return { columns: [], rows: [] };
   }
@@ -499,7 +549,7 @@ export async function parseFile(
     // A) Try DBF Binary parsing first because customs .nvl files are DBF binary tables
     let dbfRes = { columns: [] as string[], rows: [] as Record<string, any>[] };
     try {
-      dbfRes = parseDBFBuffer(buffer);
+      dbfRes = parseDBFBuffer(buffer,true);
     } catch (e) {
       console.warn('DBF buffer parse error for NVL file:', e);
     }
@@ -573,7 +623,10 @@ export async function parseFile(
 
   // 2. DBF Files
   if (ext === 'dbf') {
-    const { columns, rows } = parseDBFBuffer(buffer);
+    let decoded: ReturnType<typeof parseDBFBuffer>;
+    try { decoded=parseDBFBuffer(buffer); }
+    catch (error) { return { file_type:'DBF', columns:[], rows:[], error:error instanceof Error ? error.message : 'Invalid standard DBF.' }; }
+    const { columns, rows } = decoded;
     const normRows = normalizeRowsList(rows);
     const colsSet = new Set<string>([...columns, 'Date', 'Country', 'Importer', 'Exporter', 'Total Value (USD)', 'Total FC (USD)', 'Item']);
     return {

@@ -30,6 +30,10 @@ If EdgeView is already healthy on port 3901, a second shortcut click opens the e
 6. Reopen EdgeView to reattach to the active job and view its exact checkpoint.
 7. Use **View Intelligence** to review the profile, evidence links, raw captured results, failures, and timeline.
 
+## Explicit DBF input limits
+
+Standard `.dbf` imports accept the bounded dBASE III-compatible `0x03` subset with C/N/D/L fields, explicitly marked Windows-1252 or unmarked ASCII. Header, physical row counts, widths, deletion flags and active fixed numeric values must be valid; malformed or unsupported files are rejected as a whole, not partially imported. Physical rows (including deleted) count toward the 100,000-row, 512-column and 2,000,000 materialized-cell limits. For unsupported formats or encodings, export UTF-8 CSV in the original source software. The separate legacy NVL heuristic is unchanged; this does not establish compatibility with any specific supplier format.
+
 ## Evidence interpretation
 
 - An empty contact field means no usable public value was extracted from retained evidence; it does not prove the information does not exist.
