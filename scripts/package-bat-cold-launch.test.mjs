@@ -97,7 +97,7 @@ try {
   assert.equal(files.status, 200);
   const listed = await files.json();
   assert.ok(Array.isArray(listed));
-  assert.ok(listed.every(file => /^file-sample-/.test(file.id)), 'new installation can show demo rows only');
+  assert.equal(listed.length, 0, 'new installation must not seed demonstration records');
 
   evidence = { passed: true, testedZipSha256, buildId: build.buildId,
     platform: process.platform, node: process.version,
