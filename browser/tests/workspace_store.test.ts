@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
-import { deleteSavedWorkspace, metadataFor, originalFile, readSavedWorkspace, saveWorkspace, snapshotFor, validateSnapshot, WORKSPACE_DB, WORKSPACE_STORE, WORKSPACE_KEY } from '../src/workspace_store';
+import { deleteSavedWorkspace, deletionRevisionFor, readDeletionRevision, metadataFor, originalFile, readSavedWorkspace, saveWorkspace, snapshotFor, validateSnapshot, WORKSPACE_DB, WORKSPACE_STORE, WORKSPACE_KEY } from '../src/workspace_store';
 import { parseLocalFile, projectLocalDataset, type Mapping } from '../src/local_projection';
 
 const data = new TextEncoder().encode('Shipment ID,Date,Country,Importer,Exporter,Item,TOT_FC\r\nS1,2026-09-01,Kenya,Buyer,Seller,A,100\r\nS1,2026-09-01,Kenya,Buyer,Seller,B,100\r\n');
@@ -25,7 +25,7 @@ test('explicit write commits original bytes, mapping and version; reopen reparse
   assert.deepEqual(new Uint8Array(await original.arrayBuffer()), data);
   assert.equal(projectLocalDataset(await parseLocalFile(original), restored.mapping)[0].amount, '100');
   assert.deepEqual(metadataFor(raw), { schema:1, savedAt: first.savedAt, name: file.name, bytes: data.length, mapping });
-  await deleteSavedWorkspace(db);
+  await deleteSavedWorkspace(deletionRevisionFor(await readSavedWorkspace(db)), db);
   assert.equal(await readSavedWorkspace(db), null);
 });
 
@@ -90,7 +90,7 @@ test('delete removes only the saved workspace key, not unrelated origin records'
   tx.objectStore(WORKSPACE_STORE).put('unrelated-fixture','unrelated');
   await new Promise<void>((resolve,reject) => { tx.oncomplete=()=>resolve(); tx.onabort=()=>reject(tx.error); });
   connection.close();
-  await deleteSavedWorkspace(db);
+  await deleteSavedWorkspace(deletionRevisionFor(await readSavedWorkspace(db)), db);
   assert.equal(await readSavedWorkspace(db),null);
   const reOpened = db.open(WORKSPACE_DB,1);
   const check = await new Promise<IDBDatabase>((resolve,reject) => {
@@ -102,4 +102,47 @@ test('delete removes only the saved workspace key, not unrelated origin records'
   await new Promise<void>((resolve,reject)=>{read.oncomplete=()=>resolve();read.onabort=()=>reject(read.error);});
   assert.equal(unrelated.result,'unrelated-fixture');
   assert.equal(deleted.result,undefined); check.close();
+});
+
+test('delete confirmation is atomic and bound to the observed revision, including absent and invalid copies', async () => {
+  const db = newFactory();
+  const first = snapshotFor(file, mapping);
+  const second = snapshotFor(file, null);
+  const absent = await readDeletionRevision(db);
+  assert.equal(absent, null);
+  await saveWorkspace(first, null, db);
+  await assert.rejects(deleteSavedWorkspace(absent, db), /Nothing was deleted/);
+  const stale = await readDeletionRevision(db);
+  await saveWorkspace(second, first.revision, db);
+  await assert.rejects(deleteSavedWorkspace(stale, db), /Nothing was deleted/);
+  assert.equal(validateSnapshot(await readSavedWorkspace(db)).revision, second.revision);
+  assert.deepEqual(new Uint8Array(await originalFile(await readSavedWorkspace(db)).arrayBuffer()), data);
+  const exact = deletionRevisionFor(await readSavedWorkspace(db));
+  await deleteSavedWorkspace(exact, db);
+  assert.equal(await readSavedWorkspace(db), null);
+  assert.equal(deletionRevisionFor({ ...first, mapping: 'corrupt' }), first.revision);
+  for (const malformed of ['bad', 'a'.repeat(36), '-'.repeat(36), '12345678-1234-1234-8234-123456789abc', '12345678-1234-4234-7234-123456789abc']) {
+    assert.throws(() => deletionRevisionFor({ ...first, revision: malformed }), /site-data controls/);
+  }
+  // Inject two synthetic malformed records. A valid v4 revision still
+  // identifies the exact invalid mapping copy; a malformed revision does not.
+  async function putRaw(raw: unknown) {
+    const request = db.open(WORKSPACE_DB, 1);
+    const connection = await new Promise<IDBDatabase>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+    });
+    const tx = connection.transaction(WORKSPACE_STORE, 'readwrite');
+    tx.objectStore(WORKSPACE_STORE).put(raw, WORKSPACE_KEY);
+    await new Promise<void>((resolve,reject) => { tx.oncomplete=()=>resolve(); tx.onabort=()=>reject(tx.error); });
+    connection.close();
+  }
+  await putRaw({ ...first, mapping: 'invalid' });
+  assert.equal(await readDeletionRevision(db), first.revision);
+  await deleteSavedWorkspace(first.revision, db);
+  assert.equal(await readSavedWorkspace(db), null);
+  await putRaw({ ...first, revision: '-'.repeat(36) });
+  await assert.rejects(readDeletionRevision(db), /site-data controls/);
+  await assert.rejects(deleteSavedWorkspace(null, db), /site-data controls/);
+  assert.equal((await readSavedWorkspace(db) as { revision: string }).revision, '-'.repeat(36));
+  assert.throws(() => deletionRevisionFor('invalid'), /site-data controls/);
 });

@@ -650,6 +650,37 @@ try {
   if (process.env.EDGEVIEW_PRINT_QA_DIR) await fs.writeFile(path.join(process.env.EDGEVIEW_PRINT_QA_DIR,'country-filtered.pdf'),filteredPdf);
   await page.emulateMedia({media:'screen'});
   await page.locator('#clear').click();
+  // Same-origin two-tab delete race: a confirmed deletion must not remove
+  // a newer explicit save from another tab.
+  const deletionFixture = Buffer.from('Shipment ID,Date,Country,Importer,Exporter,Item,TOT_FC\nS1,2026-09-01,Kenya,Fixture Buyer,Fixture Seller,A,100\n');
+  const newerFixture = Buffer.from(deletionFixture.toString().replace(',A,100', ',B,200'));
+  await page.locator('#source').setInputFiles({name:'synthetic-delete-old.csv',mimeType:'text/csv',buffer:deletionFixture});
+  await page.locator('#persist-confirm').check();
+  await page.locator('#persist').click();
+  await page.locator('#workspace-status').filter({hasText:'Local workspace saved'}).waitFor();
+  const secondTab = await context.newPage();
+  secondTab.on('pageerror',error=>errors.push(error.message));
+  await secondTab.goto(origin+mount,{waitUntil:'networkidle'});
+  await secondTab.locator('#resume').click();
+  await secondTab.locator('#workspace-status').filter({hasText:'Saved workspace resumed'}).waitFor();
+  await page.locator('#delete-confirm').check();
+  await page.locator('#workspace-status').filter({hasText:'Delete is armed'}).waitFor();
+  await secondTab.locator('#source').setInputFiles({name:'synthetic-delete-new.csv',mimeType:'text/csv',buffer:newerFixture});
+  await secondTab.locator('#persist-confirm').check();
+  await secondTab.locator('#persist').click();
+  await secondTab.locator('#workspace-status').filter({hasText:'Local workspace saved'}).waitFor();
+  await page.locator('#delete-workspace').click();
+  await page.locator('#workspace-status').filter({hasText:'Nothing was deleted'}).waitFor();
+  assert.equal(await page.locator('#delete-confirm').isChecked(),false);
+  const [newerBackup] = await Promise.all([secondTab.waitForEvent('download'),secondTab.locator('#saved-original').click()]);
+  const newerPath = path.join(downloadDir,'synthetic-delete-recovery.csv');
+  await newerBackup.saveAs(newerPath);
+  assert.deepEqual(await fs.readFile(newerPath),newerFixture,'stale delete must preserve the newer original bytes');
+  await page.locator('#delete-confirm').check();
+  await page.locator('#delete-workspace').click();
+  await page.locator('#workspace-status').filter({hasText:'No saved workspace remains'}).waitFor();
+  await secondTab.close();
+  await page.locator('#clear').click();
   assert.deepEqual(external,[]);
   assert.deepEqual(unexpected,[]);
   assert.ok(requests.every(request=>request.method==='GET' && staticPaths.has(request.url)), 'static GET assets only; no source data requests');

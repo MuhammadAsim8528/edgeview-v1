@@ -155,10 +155,45 @@ export async function saveWorkspace(snapshot: Snapshot, expectedRevision: string
   });
 }
 
-export async function deleteSavedWorkspace(factory: IDBFactory = globalThis.indexedDB): Promise<void> {
-  return transaction<void>(factory, 'readwrite', (store, value, abort) => {
-    const request = store.delete(WORKSPACE_KEY);
+// A damaged mapping/schema can still be deleted if the exact existing copy has
+// an identifiable revision. Unknown identity must never authorize a blind delete.
+export function deletionRevisionFor(value: unknown | null): string | null {
+  if (value === null) return null; // readSavedWorkspace uses null only for an absent key
+  const raw = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  if (typeof raw.revision !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.revision)) {
+    throw new Error('Saved copy has no valid revision and cannot be safely deleted here. Download the original if possible, then use browser site-data controls if you intend to clear this origin.');
+  }
+  return raw.revision;
+}
+
+export async function readDeletionRevision(factory: IDBFactory = globalThis.indexedDB): Promise<string | null> {
+  return transaction<string | null>(factory, 'readonly', (store, value, abort) => {
+    const request = store.get(WORKSPACE_KEY);
     request.onerror = () => abort(request.error);
-    request.onsuccess = () => value(undefined);
+    request.onsuccess = () => {
+      try {
+        if (request.result === null) throw new Error('Saved copy has no valid revision and cannot be safely deleted here. Use browser site-data controls only if you intend to clear this origin.');
+        value(request.result === undefined ? null : deletionRevisionFor(request.result));
+      } catch (error) { abort(error); }
+    };
+  });
+}
+
+export async function deleteSavedWorkspace(expectedRevision: string | null, factory: IDBFactory = globalThis.indexedDB): Promise<void> {
+  return transaction<void>(factory, 'readwrite', (store, value, abort) => {
+    const read = store.get(WORKSPACE_KEY);
+    read.onerror = () => abort(read.error);
+    read.onsuccess = () => {
+      try {
+        const current = read.result;
+        if (current === null) throw new Error('Saved copy has no valid revision and cannot be safely deleted here. Use browser site-data controls only if you intend to clear this origin.');
+        const revision = current === undefined ? null : deletionRevisionFor(current);
+        if (revision !== expectedRevision) throw new Error('Saved workspace changed since you confirmed deletion. Nothing was deleted. Check the confirmation again.');
+        if (current === undefined) { value(undefined); return; }
+        const request = store.delete(WORKSPACE_KEY);
+        request.onerror = () => abort(request.error);
+        request.onsuccess = () => value(undefined);
+      } catch (error) { abort(error); }
+    };
   });
 }

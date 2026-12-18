@@ -4,7 +4,7 @@ import { LIMITS, XLSX_EXPORT_LIMITS, supportedLocalFileName } from './limits';
 import type { Mapping, Filters, CountrySummary } from './local_projection';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 import { createMappingMetadata, recoverMappingDraft, sourceBindingAvailable } from './mapping_recovery';
-import { deleteSavedWorkspace, metadataFor, originalFile, readSavedWorkspace, saveWorkspace, snapshotFor, validateSnapshot, type Snapshot } from './workspace_store';
+import { deleteSavedWorkspace, readDeletionRevision, metadataFor, originalFile, readSavedWorkspace, saveWorkspace, snapshotFor, validateSnapshot, type Snapshot } from './workspace_store';
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const source = element<HTMLInputElement>('source');
@@ -90,6 +90,7 @@ let selectedMapping: Mapping | null = null;
 let pendingMapping: { value: Mapping | null } | null = null;
 let restoring: Snapshot | null = null;
 let storedRevision: string | null = null;
+let deleteRevision: string | null | undefined; // undefined means not armed by an explicit confirmation
 let storageMode: 'read' | 'save' | 'delete' | null = null;
 let storageEpoch = 0;
 const workspaceMessage = (value: string, tone: NoticeTone = 'normal') => notice(element('workspace-status'), value, tone);
@@ -157,7 +158,7 @@ function controls() {
   resume.disabled = working;
   savedOriginal.disabled = savedMapping.disabled = working;
   deleteConfirm.disabled = working;
-  deleteWorkspace.disabled = working || !deleteConfirm.checked;
+  deleteWorkspace.disabled = working || !deleteConfirm.checked || deleteRevision === undefined;
   // Reading/importing can be canceled; a write's commit result must not be
   // obscured by clearing the tab while it is pending.
   clear.disabled = storageMode === 'save' || storageMode === 'delete';
@@ -262,6 +263,7 @@ function clearSession(label = 'Local session cleared. No working dataset remains
   clearCountries(); clearEvidence(); worker?.terminate(); worker = null; pending = 0; pendingKind = null; viewError = null; file = null; loaded = false; busy = false;
   revision = 0; view = ''; page = 1; total = 0; mappingApplied = false; selectedMapping = null;
   pendingMapping = null; restoring = null; persistConfirm.checked = false;
+  deleteConfirm.checked = false; deleteRevision = undefined;
   filterDraft = false; mappingDraft = false; appliedFilters = { country:'', importer:'', product:'' };
   if (!preservePicker) source.value = '';
   column.replaceChildren(new Option('Choose original column','')); currency.value = ''; semantics.value = '';
@@ -443,6 +445,7 @@ source.addEventListener('change', () => {
 clear.addEventListener('click', () => {
   if (clear.disabled) return;
   if (storageMode === 'read') { diagnostics.finish('savedCopy','cancelled'); storageEpoch++; storageMode = null; }
+  deleteConfirm.checked = false; deleteRevision = undefined;
   clearSession();
   workspaceMessage('Current tab cleared. A previously saved copy remains until explicitly deleted.');
 });
@@ -513,7 +516,28 @@ recoverMapping.addEventListener('change', () => {
   });
 });
 persistConfirm.addEventListener('change', controls);
-deleteConfirm.addEventListener('change', controls);
+deleteConfirm.addEventListener('change', async () => {
+  deleteRevision = undefined;
+  if (!deleteConfirm.checked) { controls(); return; }
+  if (storageMode || busy || mappingIo) { deleteConfirm.checked = false; controls(); return; }
+  const epoch = ++storageEpoch;
+  diagnostics.start('savedCopy'); storageMode = 'read'; controls();
+  workspaceMessage('Checking the saved copy before arming deletion…', 'pending');
+  try {
+    const observedRevision = await readDeletionRevision();
+    if (epoch !== storageEpoch) return;
+    deleteRevision = observedRevision;
+    diagnostics.finish('savedCopy', observedRevision === null ? 'no-saved-copy' : 'completed');
+    workspaceMessage(observedRevision === null
+      ? 'Delete is armed for the currently absent saved copy. If another tab saves one, deletion will be refused.'
+      : 'Delete is armed for this saved-copy revision only. If another tab changes it, deletion will be refused.');
+  } catch (error) {
+    if (epoch === storageEpoch) {
+      deleteConfirm.checked = false; deleteRevision = undefined;
+      diagnostics.finish('savedCopy','storage-failed'); workspaceMessage(errorMessage(error), 'error');
+    }
+  } finally { if (epoch === storageEpoch) { storageMode = null; controls(); } }
+});
 
 persist.addEventListener('click', async () => {
   if (persist.disabled || !file) return;
@@ -524,7 +548,7 @@ persist.addEventListener('click', async () => {
     await saveWorkspace(snapshot, storedRevision);
     diagnostics.finish('savedCopy','completed');
     storedRevision = snapshot.revision;
-    persistConfirm.checked = false;
+    persistConfirm.checked = false; deleteConfirm.checked = false; deleteRevision = undefined;
     workspaceMessage('Local workspace saved on this browser. Resume it after reload; keep a downloaded backup.');
   } catch (error) { diagnostics.finish('savedCopy','storage-failed'); workspaceMessage(errorMessage(error), 'error'); }
   finally { storageMode = null; controls(); }
@@ -563,13 +587,14 @@ resume.addEventListener('click', () => { if (!resume.disabled) void useSaved('re
 savedOriginal.addEventListener('click', () => { if (!savedOriginal.disabled) void useSaved('original'); });
 savedMapping.addEventListener('click', () => { if (!savedMapping.disabled) void useSaved('mapping'); });
 deleteWorkspace.addEventListener('click', async () => {
-  if (deleteWorkspace.disabled) return;
+  if (deleteWorkspace.disabled || deleteRevision === undefined) return;
+  const expectedRevision = deleteRevision;
   diagnostics.start('savedCopy'); storageMode = 'delete'; controls(); workspaceMessage('Deleting saved local workspace…', 'pending');
   try {
-    await deleteSavedWorkspace(); diagnostics.finish('savedCopy','completed'); storedRevision = null; deleteConfirm.checked = false;
+    await deleteSavedWorkspace(expectedRevision); diagnostics.finish('savedCopy','completed'); storedRevision = null;
     workspaceMessage('No saved workspace remains. The current tab and downloaded files are unchanged.');
   } catch (error) { diagnostics.finish('savedCopy','storage-failed'); workspaceMessage(errorMessage(error), 'error'); }
-  finally { storageMode = null; controls(); }
+  finally { deleteRevision = undefined; deleteConfirm.checked = false; storageMode = null; controls(); }
 });
 element<HTMLButtonElement>('download-diagnostics').addEventListener('click',()=>{
   // No source data, storage reads, network or automatic report generation.
@@ -579,5 +604,5 @@ element<HTMLButtonElement>('download-diagnostics').addEventListener('click',()=>
 element<HTMLButtonElement>('clear-diagnostics').addEventListener('click',()=>{
   diagnostics.clear(); notice(diagnosticStatus,'Diagnostic status cleared. No source or saved copy changed.');
 });
-window.addEventListener('pagehide', () => { storageEpoch++; if (storageMode === 'read') storageMode = null; clearSession(); diagnostics.clear(); });
+window.addEventListener('pagehide', () => { deleteRevision = undefined; deleteConfirm.checked = false; storageEpoch++; if (storageMode === 'read') storageMode = null; clearSession(); diagnostics.clear(); });
 controls();
