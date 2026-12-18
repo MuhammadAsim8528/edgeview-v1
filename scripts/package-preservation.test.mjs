@@ -56,9 +56,11 @@ try {
     fs.mkdirSync(path.join(project, directory), { recursive: true });
     fs.writeFileSync(path.join(project, directory, 'fixture.txt'), 'synthetic');
   }
-  const scripts = ['build-if-needed.mjs','verify-package.mjs','dev-server.mjs','ensure-dependencies.mjs','doctor.mjs','backup-runtime.mjs','build-metadata.mjs'];
+  const scripts = ['build-if-needed.mjs','verify-package.mjs','dev-server.mjs','ensure-dependencies.mjs','doctor.mjs','backup-runtime.mjs','verify-backup.mjs','build-metadata.mjs'];
   fs.mkdirSync(path.join(project, 'scripts'));
   for (const file of scripts) fs.writeFileSync(path.join(project, 'scripts',file), 'synthetic');
+  const verifierBytes = Buffer.from('synthetic read-only backup verifier fixture');
+  fs.writeFileSync(path.join(project, 'scripts', 'verify-backup.mjs'), verifierBytes);
   for (const file of [
     '.gitignore', 'EDGEVIEW_ARCHITECTURE.md', 'EDGEVIEW_ENGINEERING_AUDIT.md', 'EDGEVIEW_CONTROL_AUDIT.md', 'EDGEVIEW_LICENSING_DESIGN.md', 'EDGEVIEW_OPERATIONS.md',
     'EDGEVIEW_QA_REPORT.md', 'EDGEVIEW_SECURITY_AUDIT.md', 'EDGEVIEW_V1_VERIFICATION.md', 'EdgeView.bat', 'README.md', 'index.html',
@@ -114,17 +116,26 @@ try {
   assert.notEqual(run().status, 0, 'hardlinked generated artifact must fail closed');
   assert.equal(fs.readFileSync(zip, 'utf8'), original);
   fs.unlinkSync(linkedSource);
+  assert.equal(projectGit(['rm', '--cached', 'scripts/verify-backup.mjs']).status, 0);
+  const missingVerifier = run();
+  assert.notEqual(missingVerifier.status, 0, 'required verifier must be tracked, not merely present on disk');
+  assert.match(missingVerifier.stderr, /Required package script is not tracked/);
+  assert.equal(fs.readFileSync(zip, 'utf8'), original, 'missing required verifier must preserve the previous ZIP');
+  assert.equal(projectGit(['add', '-f', 'scripts/verify-backup.mjs']).status, 0);
   const completeBuild = run();
   assert.equal(completeBuild.status, 0, completeBuild.stderr);
   assert.ok(fs.existsSync(path.join(stage, 'LICENSE')), 'the staged distribution must include LICENSE');
   assert.deepEqual(fs.readFileSync(path.join(stage, 'LICENSE')), license);
   const manifest = JSON.parse(fs.readFileSync(path.join(stage, 'PACKAGE_MANIFEST.json'), 'utf8'));
   assert.equal(manifest.files.find(entry => entry.path === 'LICENSE')?.sha256, crypto.createHash('sha256').update(license).digest('hex'));
+  assert.deepEqual(fs.readFileSync(path.join(stage, 'scripts', 'verify-backup.mjs')), verifierBytes);
+  assert.equal(manifest.files.find(entry => entry.path === 'scripts/verify-backup.mjs')?.sha256, crypto.createHash('sha256').update(verifierBytes).digest('hex'));
   const extracted = path.join(root, 'extracted');
   fs.mkdirSync(extracted);
   const unpack = spawnSync('tar', ['-xf', zip, '-C', extracted], { encoding: 'utf8' });
   assert.equal(unpack.status, 0, unpack.stderr);
   assert.deepEqual(fs.readFileSync(path.join(extracted,'EdgeView-V1-Windows','LICENSE')), license);
+  assert.deepEqual(fs.readFileSync(path.join(extracted,'EdgeView-V1-Windows','scripts','verify-backup.mjs')), verifierBytes);
   for (const relative of legacySourcePaths) {
     assert.equal(fs.existsSync(path.join(stage,relative)), false, relative + ' must not enter the staged package');
     assert.equal(fs.existsSync(path.join(extracted,'EdgeView-V1-Windows',relative)), false, relative + ' must not enter the ZIP');
@@ -143,6 +154,7 @@ try {
   const safeList = spawnSync('tar', ['-tf', safeZip], { encoding: 'utf8' });
   assert.equal(safeList.status, 0, safeList.stderr);
   assert.doesNotMatch(safeList.stdout, /(?:^|\/)(?:pharma_db|edgeview_db)\.json(?:\.|$)/im);
+  assert.ok(safeList.stdout.split(/\r?\n/).includes('scripts/verify-backup.mjs'), 'tracked verifier must enter safe source archive');
   for (const relative of [...legacySourcePaths, ...extraPaths]) assert.ok(!safeList.stdout.includes(relative), relative + ' must not enter safe source zip');
   for (const relative of legacySourcePaths) assert.deepEqual(fs.readFileSync(path.join(project,relative)), legacyBytes);
 
