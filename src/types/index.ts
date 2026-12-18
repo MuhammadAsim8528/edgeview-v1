@@ -322,6 +322,8 @@ export interface ShipmentDetailItem {
   amount_status?: string;
   amount_reason?: string;
   source_row_indices?: number[];
+  source_file_name?: string;
+  source_file_id?: string;
 }
 
 export interface HistoryFileItem {
@@ -329,7 +331,9 @@ export interface HistoryFileItem {
   file_name: string;
   uploaded_at: string;
   row_count: number;
-  total_value: number;
+  total_value: number | null;
+  total_value_decimal?: string | null;
+  money_status?: string;
   unique_countries: number;
   unique_importers: number;
   source: 'real' | 'test';

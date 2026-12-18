@@ -34,6 +34,24 @@ export function sumExactDecimals(values: string[]): string {
 }
 
 const text = (value: unknown) => value === null || value === undefined ? '' : String(value).trim();
+// Match original headings case-insensitively and preserve the source document
+// identifier. Conflicting aliases never pick the first nonempty value.
+function invoiceNumber(row: Row): string {
+  const normalize = (key: string) => key.toLowerCase().replace(/[\s_-]+/g, '');
+  for (const family of [
+    ['invoice_no', 'invoice_num', 'invoice_number', 'inv_no', 'invoice'],
+    ['BE_NO', 'BE_NUMBER'], ['BE_LINK', 'BE_LINK_1'],
+    ['BILL_NO', 'BILL_NUMBER'], ['LC_NO', 'LC_NUMBER', 'LC_NUM'], ['shipment_id', 'shipment_no'],
+  ]) {
+    const aliases = new Set(family.map(normalize));
+    const values = new Set(Object.entries(row).filter(([key]) => aliases.has(normalize(key)))
+      .map(([, value]) => text(value)).filter(v => v && !/^(N\/A|unknown|null|undefined)$/i.test(v)));
+    if (values.size > 1) return 'Needs review';
+    if (values.size === 1) return [...values][0];
+  }
+  return 'N/A';
+}
+
 
 export function projectShipmentRows(rows: Row[], rawRows: Row[] = []) {
   return rows.map(row => {
@@ -42,7 +60,7 @@ export function projectShipmentRows(rows: Row[], rawRows: Row[] = []) {
     const known = row._edgeview_amount_status === 'known' && typeof row._edgeview_amount_decimal === 'string';
     // For grouped rows, exact total is never derived from first-line aliases.
     return {
-      date: text(row.Date), invoice_no: text(row.INVOICE_NO ?? row.invoice_no ?? row.BE_NO ?? row.BE_LINK ?? row.LC_NO) || 'N/A',
+      date: text(row.Date), invoice_no: invoiceNumber(row),
       country: text(row.Country) || 'Unknown', importer: text(row.Importer) || 'Unknown Importer',
       exporter: text(row.Exporter) || 'Unknown Exporter', product: text(row.Item) || 'Unknown Product',
       quantity: row.Quantity ?? row.Qty ?? null, unit: text(row.UNIT ?? row.unit ?? row.UNT) || '',

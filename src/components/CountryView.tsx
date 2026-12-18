@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { processAndValidateExportResponse } from '../utils/exportValidator';
-import { safeFetchJson, fetchAllFileRows } from '../utils/safeFetch';
+import { safeFetchJson } from '../utils/safeFetch';
 import {
   Globe,
   Download,
@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import { ParsedFile } from '../types';
 import { GlobalExportPayload } from './GlobalExportModal';
-import { formatCurrency, formatFullCurrency } from '../utils/formatters';
 
 interface CountryViewProps {
   files?: ParsedFile[];
@@ -31,22 +30,29 @@ interface CountryViewProps {
 interface CountrySummary {
   country: string;
   importers_count: number;
-  total_export_value: number;
+  total_export_value: number | null;
+  total_export_value_decimal: string | null;
+  money_status?: string;
   exporters_count: number;
 }
 
 interface ImporterItem {
   importer: string;
-  total_export_value: number;
+  total_export_value: number | null;
+  total_export_value_decimal: string | null;
+  money_status?: string;
   exporters_count: number;
 }
 
 interface ExporterDetail {
   exporter: string;
   product: string;
-  quantity: number;
+  quantity: number | string | null;
   unit: string;
-  total_value: number;
+  total_value: number | null;
+  total_value_decimal: string | null;
+  amount_reason?: string;
+  source_file_name?: string;
 }
 
 export const CountryView: React.FC<CountryViewProps> = ({ files = [], selectedFile, onOpenExport }) => {
@@ -64,320 +70,109 @@ export const CountryView: React.FC<CountryViewProps> = ({ files = [], selectedFi
   const [importerDetails, setImporterDetails] = useState<Record<string, ExporterDetail[]>>({});
   const [loadingImporter, setLoadingImporter] = useState<Record<string, boolean>>({});
 
-  // Collect all rows client-side as fallback / direct engine
-  const clientRows = useMemo(() => {
-    let rows: Record<string, any>[] = [];
-    if (selectedFile && selectedFile.rows && selectedFile.rows.length > 0) {
-      rows = selectedFile.rows;
-    } else if (files && files.length > 0) {
-      files.forEach((f) => {
-        if (f.rows) rows.push(...f.rows);
-      });
-    }
+  const generation = useRef(0);
+  const scopeId = selectedFile?.id ?? '';
+  const [loadedScope, setLoadedScope] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [overview, setOverview] = useState<{
+    total_records: number; total_countries: number; total_companies: number; total_exporters: number;
+    total_value_decimal: string | null; money_status: string; overlap_possible: boolean;
+    view_revision: string | null; view_filters: Record<string, string>;
+  } | null>(null);
+  const fileParam = scopeId ? '?file_id=' + encodeURIComponent(scopeId) : '';
+  const isCurrent = loadedScope === scopeId;
+  const money = (value: string | null | undefined, reason?: string) => value !== null && value !== undefined
+    ? '$' + value : reason === 'cross-file-overlap-unchecked' ? 'Overlap unchecked' : 'Needs review';
 
-    return rows.map((row) => {
-      const country = row.Country || row.COUNTRY || row.DESTINATION_COUNTRY || row.cntry || row.ORIGIN || 'Unknown';
-      const importer = row.Importer || row.IMPORTER || row.BUYER || row.BUYER_NAME || row.Consignee || 'Unknown Importer';
-      const exporter = row.Exporter || row.EXPORTER || row.SELLER || row.SUPPLIER || row.SUPPLIER_NAME || 'Unknown Exporter';
-      const product = row.Item || row.ITEM || row.PRODUCT || row.product_name || row.DESCRIPTION || 'Unknown Product';
-
-      const fcVal = row['Total Value (USD)'] || row['Total FC (USD)'] || row.TOT_FC || row.VAL_USD || row.total_cost_usd || row.AMOUNT || 0;
-      const total_value = typeof fcVal === 'number' ? fcVal : (parseFloat(String(fcVal)) || 0);
-
-      const qtyVal = row.QTY || row.qty || row.Qty || row.QUANTITY || row.GROSS || row.NET || 0;
-      const quantity = typeof qtyVal === 'number' ? qtyVal : (parseFloat(String(qtyVal)) || 0);
-
-      const unit = row.UNT || row.unit || row.UNIT || row.UOM || row.qty_unit || 'KG';
-
-      let cleanCountry = String(country).trim();
-      if (!cleanCountry || cleanCountry.toLowerCase() === 'nan' || cleanCountry === '3004') cleanCountry = 'Unknown';
-      else cleanCountry = cleanCountry.charAt(0).toUpperCase() + cleanCountry.slice(1).toLowerCase();
-
-      return {
-        country: cleanCountry,
-        importer: String(importer).trim() || 'Unknown Importer',
-        exporter: String(exporter).trim() || 'Unknown Exporter',
-        product: String(product).trim() || 'Unknown Product',
-        total_value,
-        quantity,
-        unit: String(unit).trim().toUpperCase() || 'KG',
-      };
-    });
-  }, [files, selectedFile]);
-
-  // Initial Country List Fetch
   useEffect(() => {
-    let isMounted = true;
-    async function fetchCountries() {
-      setLoading(true);
-      try {
-        const fileParam = selectedFile ? `?file_id=${selectedFile.id}` : '';
-        const { ok, data } = await safeFetchJson<{ country: string; importers_count: number }[]>(`/api/countries${fileParam}`);
-        if (ok && Array.isArray(data)) {
-          if (isMounted) {
-            setCountries(data);
-            setLoading(false);
-            return;
-          }
-        }
-      } catch (err) {
-        console.warn('Backend country fetch failed, using client fallback:', err);
+    const request = ++generation.current;
+    const controller = new AbortController();
+    setLoading(true); setError(''); setOverview(null); setCountries([]);
+    setExpandedCountries({}); setCountrySummaries({}); setCountryImporters({});
+    setLoadingCountry({}); setExpandedImporters({}); setImporterDetails({}); setLoadingImporter({});
+    void Promise.all([
+      safeFetchJson<any>('/api/countries/overview' + fileParam, { signal: controller.signal }),
+      safeFetchJson<{ country: string; importers_count: number }[]>('/api/countries' + fileParam, { signal: controller.signal }),
+    ]).then(([view, list]) => {
+      if (request !== generation.current || controller.signal.aborted) return;
+      setLoading(false);
+      if (!view.ok || !view.data || !list.ok || !Array.isArray(list.data)) {
+        setError(view.error || list.error || 'Could not load country analysis. Refresh the dataset.');
+        return;
       }
+      setOverview(view.data); setCountries(list.data); setLoadedScope(scopeId);
+    });
+    return () => { controller.abort(); generation.current++; };
+  }, [scopeId, files]);
 
-      // Fallback: Group client rows by country
-      if (isMounted) {
-        const countryMap = new Map<string, Set<string>>();
-        clientRows.forEach((r) => {
-          if (!countryMap.has(r.country)) {
-            countryMap.set(r.country, new Set());
-          }
-          if (r.importer && r.importer !== 'Unknown Importer') {
-            countryMap.get(r.country)!.add(r.importer);
-          }
-        });
-
-        const list = Array.from(countryMap.entries())
-          .map(([country, impSet]) => ({
-            country,
-            importers_count: impSet.size,
-          }))
-          .sort((a, b) => a.country.localeCompare(b.country, undefined, { sensitivity: 'base' }));
-
-        setCountries(list);
-        setLoading(false);
-      }
-    }
-
-    fetchCountries();
-    return () => {
-      isMounted = false;
-    };
-  }, [clientRows, selectedFile]);
-
-  // Expand / Collapse Country
   const toggleCountry = async (countryName: string) => {
-    const isCurrentlyExpanded = Boolean(expandedCountries[countryName]);
-    setExpandedCountries((prev) => ({ ...prev, [countryName]: !isCurrentlyExpanded }));
-
-    if (isCurrentlyExpanded) return;
-    if (countrySummaries[countryName] && countryImporters[countryName]) return;
-
-    setLoadingCountry((prev) => ({ ...prev, [countryName]: true }));
-
-    try {
-      const fileParam = selectedFile ? `?file_id=${selectedFile.id}` : '';
-      const encodedCountry = encodeURIComponent(countryName);
-
-      const [sumRes, impRes] = await Promise.all([
-        safeFetchJson<CountrySummary>(`/api/countries/${encodedCountry}/summary${fileParam}`),
-        safeFetchJson<ImporterItem[]>(`/api/countries/${encodedCountry}/importers${fileParam}`),
-      ]);
-
-      if (sumRes.ok && sumRes.data && impRes.ok && impRes.data) {
-        setCountrySummaries((prev) => ({ ...prev, [countryName]: sumRes.data! }));
-        setCountryImporters((prev) => ({ ...prev, [countryName]: impRes.data! }));
-        setLoadingCountry((prev) => ({ ...prev, [countryName]: false }));
-        return;
-      }
-    } catch (err) {
-      console.warn('Country detail API fetch failed, using client fallback:', err);
+    if (!isCurrent) return;
+    const open = Boolean(expandedCountries[countryName]);
+    setExpandedCountries(prev => ({ ...prev, [countryName]: !open }));
+    if (open || (countrySummaries[countryName] && countryImporters[countryName])) return;
+    const request = generation.current;
+    setLoadingCountry(prev => ({ ...prev, [countryName]: true }));
+    const country = encodeURIComponent(countryName);
+    const [summary, importers] = await Promise.all([
+      safeFetchJson<CountrySummary>('/api/countries/' + country + '/summary' + fileParam),
+      safeFetchJson<ImporterItem[]>('/api/countries/' + country + '/importers' + fileParam),
+    ]);
+    if (request !== generation.current) return;
+    setLoadingCountry(prev => ({ ...prev, [countryName]: false }));
+    if (!summary.ok || !summary.data || !importers.ok || !Array.isArray(importers.data)) {
+      setError(summary.error || importers.error || 'Could not load reviewed country details. Collapse and reopen to retry.');
+      return;
     }
-
-    // Client-side fallback for Country summary & importers
-    const matched = clientRows.filter(
-      (r) => r.country.toLowerCase() === countryName.toLowerCase()
-    );
-
-    const importers = new Set<string>();
-    const exporters = new Set<string>();
-    let totalVal = 0;
-
-    const impMap = new Map<string, { importer: string; total_export_value: number; exporters: Set<string> }>();
-
-    matched.forEach((r) => {
-      if (r.importer && r.importer !== 'Unknown Importer') importers.add(r.importer);
-      if (r.exporter && r.exporter !== 'Unknown Exporter') exporters.add(r.exporter);
-      totalVal += r.total_value;
-
-      if (!impMap.has(r.importer)) {
-        impMap.set(r.importer, { importer: r.importer, total_export_value: 0, exporters: new Set() });
-      }
-      const item = impMap.get(r.importer)!;
-      item.total_export_value += r.total_value;
-      if (r.exporter && r.exporter !== 'Unknown Exporter') item.exporters.add(r.exporter);
-    });
-
-    const summary: CountrySummary = {
-      country: countryName,
-      importers_count: importers.size,
-      total_export_value: totalVal,
-      exporters_count: exporters.size,
-    };
-
-    const impList: ImporterItem[] = Array.from(impMap.values())
-      .map((i) => ({
-        importer: i.importer,
-        total_export_value: i.total_export_value,
-        exporters_count: i.exporters.size,
-      }))
-      .sort((a, b) => a.importer.localeCompare(b.importer, undefined, { sensitivity: 'base' }));
-
-    setCountrySummaries((prev) => ({ ...prev, [countryName]: summary }));
-    setCountryImporters((prev) => ({ ...prev, [countryName]: impList }));
-    setLoadingCountry((prev) => ({ ...prev, [countryName]: false }));
+    setCountrySummaries(prev => ({ ...prev, [countryName]: summary.data! }));
+    setCountryImporters(prev => ({ ...prev, [countryName]: importers.data! }));
   };
 
-  // Expand / Collapse Importer
   const toggleImporter = async (countryName: string, importerName: string) => {
-    const key = `${countryName}::${importerName}`;
-    const isCurrentlyExpanded = Boolean(expandedImporters[key]);
-
-    setExpandedImporters((prev) => ({ ...prev, [key]: !isCurrentlyExpanded }));
-
-    if (isCurrentlyExpanded) return;
-    if (importerDetails[key]) return;
-
-    setLoadingImporter((prev) => ({ ...prev, [key]: true }));
-
-    try {
-      const fileParam = selectedFile ? `?file_id=${selectedFile.id}` : '';
-      const encodedCountry = encodeURIComponent(countryName);
-      const encodedImporter = encodeURIComponent(importerName);
-
-      const { ok, data } = await safeFetchJson<ExporterDetail[]>(`/api/countries/${encodedCountry}/${encodedImporter}/details${fileParam}`);
-      if (ok && Array.isArray(data)) {
-        setImporterDetails((prev) => ({ ...prev, [key]: data }));
-        setLoadingImporter((prev) => ({ ...prev, [key]: false }));
-        return;
-      }
-    } catch (err) {
-      console.warn('Importer details API fetch failed, using client fallback:', err);
+    if (!isCurrent) return;
+    const key = countryName + '::' + importerName;
+    const open = Boolean(expandedImporters[key]);
+    setExpandedImporters(prev => ({ ...prev, [key]: !open }));
+    if (open || importerDetails[key]) return;
+    const request = generation.current;
+    setLoadingImporter(prev => ({ ...prev, [key]: true }));
+    const response = await safeFetchJson<ExporterDetail[]>('/api/countries/' + encodeURIComponent(countryName) + '/' + encodeURIComponent(importerName) + '/details' + fileParam);
+    if (request !== generation.current) return;
+    setLoadingImporter(prev => ({ ...prev, [key]: false }));
+    if (!response.ok || !Array.isArray(response.data)) {
+      setError(response.error || 'Could not load reviewed shipment details. Collapse and reopen to retry.');
+      return;
     }
-
-    // Client-side fallback for Importer Details
-    const matched = clientRows.filter(
-      (r) =>
-        r.country.toLowerCase() === countryName.toLowerCase() &&
-        r.importer.toLowerCase() === importerName.toLowerCase()
-    );
-
-    const details: ExporterDetail[] = matched.map((r) => ({
-      exporter: r.exporter,
-      product: r.product,
-      quantity: r.quantity,
-      unit: r.unit,
-      total_value: r.total_value,
-    }));
-
-    setImporterDetails((prev) => ({ ...prev, [key]: details }));
-    setLoadingImporter((prev) => ({ ...prev, [key]: false }));
+    setImporterDetails(prev => ({ ...prev, [key]: response.data! }));
   };
 
-  // Filtered Countries
   const filteredCountries = useMemo(() => {
-    if (!searchQuery.trim()) return countries;
-    const query = searchQuery.toLowerCase();
-    return countries.filter((c) => c.country.toLowerCase().includes(query));
-  }, [countries, searchQuery]);
-
-  // Overall Aggregated Stats
-  const globalStats = useMemo(() => {
-    const uniqueCountries = new Set<string>();
-    const uniqueImporters = new Set<string>();
-    const uniqueExporters = new Set<string>();
-    let totalValue = 0;
-
-    clientRows.forEach((r) => {
-      if (r.country && r.country !== 'Unknown') uniqueCountries.add(r.country);
-      if (r.importer && r.importer !== 'Unknown Importer') uniqueImporters.add(r.importer);
-      if (r.exporter && r.exporter !== 'Unknown Exporter') uniqueExporters.add(r.exporter);
-      totalValue += r.total_value;
-    });
-
-    return {
-      totalCountries: uniqueCountries.size || countries.length,
-      // Parsed row bodies are loaded lazily for large files. The country API
-      // still supplies authoritative per-country importer counts, so avoid a
-      // misleading zero while those rows are not resident in the browser.
-      totalImporters: uniqueImporters.size || countries.reduce((sum, item) => sum + (item.importers_count || 0), 0),
-      totalExporters: uniqueExporters.size,
-      totalValue,
-    };
-  }, [clientRows, countries]);
-
-  // Export Full Hierarchical Country Summary via Global Export Manager
+    if (!isCurrent) return [];
+    const query = searchQuery.trim().toLowerCase();
+    return countries.filter(c => c.country.toLowerCase().includes(query));
+  }, [countries, searchQuery, isCurrent]);
   const [isExporting, setIsExporting] = useState(false);
   const handleExportFullReport = async () => {
-    if (isExporting) return;
-    if (onOpenExport) {
-      const fileName = selectedFile?.name ? selectedFile.name.replace(/\.[^/.]+$/, '') : 'All_Files';
-      const exportRecords: Record<string, any>[] = [];
-      setIsExporting(true);
-      try {
-        // Metadata-only uploads must be loaded individually; never substitute
-        // another file's cached rows or publish a partially fetched report.
-        for (const source of selectedFile ? [selectedFile] : files) {
-          if (source.rows?.length) {
-            for (const row of source.rows) exportRecords.push(row);
-          } else {
-            const result = await fetchAllFileRows(source.id);
-            if (!result.ok || !result.data) {
-              window.alert(result.error || 'Could not load the complete country report. Try again.');
-              return;
-            }
-            for (const row of result.data.rows) exportRecords.push(row);
-          }
-        }
-      } finally {
-        setIsExporting(false);
-      }
-      if (exportRecords.length === 0) return;
+    if (!isCurrent || !overview || isExporting) return;
+    if (selectedFile && overview.view_revision && onOpenExport) {
       onOpenExport({
-        dataset: 'country',
-        title: `Country Trade Analytics (${selectedFile?.name || 'Global'})`,
-        records: exportRecords,
-        filenamePrefix: `EdgeView_Country_Analytics_${fileName}`,
+        dataset: 'country', title: 'Country Trade Analytics (' + selectedFile.name + ')', records: [],
+        fileSource: { fileId: selectedFile.id, mode: 'view', expectedCount: overview.total_records, revision: overview.view_revision, filters: overview.view_filters },
+        filenamePrefix: 'EdgeView_Country_Analytics_' + selectedFile.name.replace(/\.[^/.]+$/, ''),
       });
       return;
     }
-
+    setIsExporting(true);
     try {
-      const fileParam = selectedFile ? `?file_id=${selectedFile.id}` : '';
-      const res = await fetch(`/api/export/country/csv${fileParam}`);
-      const { blob, filename } = await processAndValidateExportResponse(res, 'csv');
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename || `Pharma_Country_Summary_Report_${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-      return;
+      const response = await fetch('/api/export/country/csv' + fileParam);
+      const { blob, filename } = await processAndValidateExportResponse(response, 'csv');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
     } catch (err) {
-      console.warn('Backend export failed or returned invalid response, falling back to client CSV:', err);
+      setError(err instanceof Error ? err.message : 'Country report export failed.');
+    } finally {
+      setIsExporting(false);
     }
-
-    // Client-side CSV generation
-    const csvRows: string[] = [];
-    csvRows.push('Country,Importer Name,Exporter Name,Product Description,Quantity,Unit,Total Value (USD)');
-
-    clientRows.forEach((r) => {
-      const esc = (s: string) => `"${String(s || '').replace(/"/g, '""')}"`;
-      csvRows.push(
-        `${esc(r.country)},${esc(r.importer)},${esc(r.exporter)},${esc(r.product)},${r.quantity},${esc(r.unit)},${r.total_value}`
-      );
-    });
-
-    const blob = new Blob(['\uFEFF' + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Pharma_Country_Report_Client_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.URL.revokeObjectURL(url);
   };
 
   return (
@@ -406,14 +201,16 @@ export const CountryView: React.FC<CountryViewProps> = ({ files = [], selectedFi
         <button
           onClick={handleExportFullReport}
           id="export-full-country-report-btn"
-          disabled={isExporting || (clientRows.length === 0 && countries.length === 0)}
+          disabled={isExporting || !isCurrent || !overview?.total_records}
           className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-[#10b981] hover:bg-[#0d9668] disabled:opacity-50 text-white font-semibold text-xs shadow-xs transition-colors self-start md:self-auto"
         >
           <Download className="w-4 h-4" />
-          <span>{isExporting ? 'Preparing report…' : 'Export Full Report'}</span>
+          <span>{isExporting ? 'Preparing report…' : selectedFile ? 'Export Full Report' : 'Export source-separated CSV'}</span>
         </button>
       </div>
 
+      {error && <div role="alert" className="text-xs text-rose-400">{error}</div>}
+      {overview?.overlap_possible && <div className="text-xs text-amber-400">Multiple source files may contain overlapping shipment snapshots. Cross-file monetary totals are withheld. Select one reviewed file for authoritative grouped amounts; source rows and non-money navigation remain available.</div>}
       {/* Global Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-[#1a1a1a] rounded-xl border border-[#262626] p-4 shadow-sm">
@@ -422,7 +219,7 @@ export const CountryView: React.FC<CountryViewProps> = ({ files = [], selectedFi
             <Globe className="w-4 h-4 text-[#10b981]" />
           </div>
           <div className="text-2xl font-bold font-mono text-white mt-2">
-            {globalStats.totalCountries}
+            {isCurrent ? overview?.total_countries ?? '—' : '—'}
           </div>
           <div className="text-[11px] text-gray-400 mt-1">Active trade destinations</div>
         </div>
@@ -433,7 +230,7 @@ export const CountryView: React.FC<CountryViewProps> = ({ files = [], selectedFi
             <Building2 className="w-4 h-4 text-[#10b981]" />
           </div>
           <div className="text-2xl font-bold font-mono text-[#10b981] mt-2">
-            {globalStats.totalImporters.toLocaleString()}
+            {isCurrent ? overview?.total_companies.toLocaleString() ?? '—' : '—'}
           </div>
           <div className="text-[11px] text-gray-400 mt-1">Importer-country entities</div>
         </div>
@@ -444,7 +241,7 @@ export const CountryView: React.FC<CountryViewProps> = ({ files = [], selectedFi
             <Ship className="w-4 h-4 text-blue-400" />
           </div>
           <div className="text-2xl font-bold font-mono text-white mt-2">
-            {clientRows.length > 0 ? globalStats.totalExporters.toLocaleString() : '—'}
+            {isCurrent ? overview?.total_exporters.toLocaleString() ?? '—' : '—'}
           </div>
           <div className="text-[11px] text-gray-400 mt-1">Unique supply partners</div>
         </div>
@@ -456,11 +253,11 @@ export const CountryView: React.FC<CountryViewProps> = ({ files = [], selectedFi
           </div>
           <div
             className="text-2xl font-bold font-mono text-[#10b981] mt-2 truncate"
-            title={formatFullCurrency(globalStats.totalValue)}
+            title={money(overview?.total_value_decimal, overview?.money_status)}
           >
-            {clientRows.length > 0 ? formatCurrency(globalStats.totalValue) : '—'}
+            {isCurrent && overview ? money(overview.total_value_decimal, overview.money_status) : '—'}
           </div>
-          <div className="text-[11px] text-gray-400 mt-1">Total valuation in USD</div>
+          <div className="text-[11px] text-gray-400 mt-1">Reviewed grouped USD only</div>
         </div>
       </div>
 
@@ -579,9 +376,9 @@ export const CountryView: React.FC<CountryViewProps> = ({ files = [], selectedFi
                                   </span>
                                   <span
                                     className="text-lg font-bold font-mono text-[#10b981] block mt-0.5 truncate max-w-[200px]"
-                                    title={formatFullCurrency(summary.total_export_value)}
+                                    title={money(summary.total_export_value_decimal, summary.money_status)}
                                   >
-                                    {formatCurrency(summary.total_export_value)}
+                                    {money(summary.total_export_value_decimal, summary.money_status)}
                                   </span>
                                 </div>
 
@@ -647,9 +444,9 @@ export const CountryView: React.FC<CountryViewProps> = ({ files = [], selectedFi
                                             </span>
                                             <span
                                               className="font-mono font-semibold text-[#10b981] block truncate max-w-[150px]"
-                                              title={formatFullCurrency(imp.total_export_value)}
+                                              title={money(imp.total_export_value_decimal, imp.money_status)}
                                             >
-                                              {formatCurrency(imp.total_export_value)}
+                                              {money(imp.total_export_value_decimal, imp.money_status)}
                                             </span>
                                           </div>
 
@@ -701,18 +498,16 @@ export const CountryView: React.FC<CountryViewProps> = ({ files = [], selectedFi
                                                       </td>
                                                       <td className="px-3.5 py-2 text-gray-300">
                                                         {dt.product}
+                                                        {dt.source_file_name && <div className="text-[10px] text-gray-500">Source: {dt.source_file_name}</div>}
                                                       </td>
                                                       <td className="px-3.5 py-2 text-right font-mono">
-                                                        {dt.quantity > 0 ? dt.quantity.toLocaleString() : '—'}
+                                                        {dt.quantity ?? '—'}
                                                       </td>
                                                       <td className="px-3.5 py-2 font-mono text-gray-400">
-                                                        {dt.unit || 'KG'}
+                                                        {dt.unit || '—'}
                                                       </td>
                                                       <td className="px-3.5 py-2 text-right font-mono text-[#10b981] font-bold">
-                                                        ${dt.total_value.toLocaleString(undefined, {
-                                                          minimumFractionDigits: 2,
-                                                          maximumFractionDigits: 2,
-                                                        })}
+                                                        {money(dt.total_value_decimal, dt.amount_reason)}
                                                       </td>
                                                     </tr>
                                                   ))}

@@ -121,6 +121,14 @@ try {
   }
   const countries = await jsonGet(`/api/countries?${fileScope}`);
   assert.equal(countries.find(row => row.country === 'Niger').importers_count, 2);
+  const unreviewedNiger = await jsonGet(`/api/countries/Niger/summary?${fileScope}`);
+  assert.equal(unreviewedNiger.total_export_value, null, 'unreviewed amounts are never USD');
+  const mappingPath = '/api/files/' + uploadedId + '/amount-mapping';
+  const mappingState = await jsonGet(mappingPath);
+  const reviewed = await fetch(base + mappingPath, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expected_source_revision: mappingState.source_revision, expected_mapping_revision: mappingState.mapping_revision,
+      mapping: { column: 'TOT_FC', currency: 'USD', semantics: 'line', reviewed: true } }) });
+  assert.equal(reviewed.status, 200, await reviewed.text());
   const niger = await jsonGet(`/api/countries/Niger/summary?${fileScope}`);
   assert.equal(niger.total_export_value, 300, 'Niger must not include Nigeria');
   const importers = await jsonGet(`/api/countries/Niger/importers?${fileScope}`);

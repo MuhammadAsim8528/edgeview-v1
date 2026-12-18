@@ -149,7 +149,7 @@ export const Summary: React.FC<SummaryProps> = ({ file, onOpenExport }) => {
       <div className="bg-[#1a1a1a] rounded-xl border border-[#262626] p-6 shadow-xs">
         <h3 className="text-sm font-bold text-[#ffffff] mb-4 flex items-center space-x-2">
           <Tag className="w-4 h-4 text-[#10b981]" />
-          <span>Automatic Keyword Column Detection</span>
+          <span>Suggested Column Detection (not a reviewed interpretation)</span>
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
@@ -204,7 +204,7 @@ export const Summary: React.FC<SummaryProps> = ({ file, onOpenExport }) => {
           {/* Cost Column */}
           <div className="p-3.5 bg-[#262626] rounded-lg border border-[#333333]">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="font-semibold text-[#e5e7eb]">Total Value Column:</span>
+              <span className="font-semibold text-[#e5e7eb]">Possible Amount Column:</span>
               {summary.detected_cost_col ? (
                 <span className="inline-flex items-center space-x-1 text-[#10b981] font-medium bg-[#10b981]/10 px-2 py-0.5 rounded border border-[#10b981]/30">
                   <CheckCircle className="w-3 h-3 text-[#10b981]" />
@@ -221,7 +221,7 @@ export const Summary: React.FC<SummaryProps> = ({ file, onOpenExport }) => {
               {summary.detected_cost_col || 'N/A'}
             </div>
             <p className="text-[11px] text-[#9ca3af] mt-1">
-              Keywords: total value, total cost, total fc, tot_fc, val_usd, total_cost_usd, usd, amount, value, total
+              A detected heading does not establish currency or amount semantics. Review the original column above before using totals.
             </p>
           </div>
         </div>

@@ -66,7 +66,7 @@ async function get(route) {
 try {
   await waitForHealth();
   const fixture = [
-    'Date,Importer,Exporter,Country,Item,INVOICE_NO,Total Value (USD),Original extra',
+    'Date,Importer,Exporter,Country,Item,Invoice_No,Total Value (USD),Original extra',
     '2026-01-01,Alpha,Maker,Kenya,A,1,12.000001,original A',
     '2026-01-02,Alpha,Other Maker,Kenya,B,2,0.100001,original B',
     '2026-01-03,Alpha,Maker,Kenya,C,3,100,original C',
@@ -93,6 +93,7 @@ try {
   assert.equal(stats.summary.total_export_value_decimal, '12.100002');
   assert.equal(stats.summary.unresolved_count, 0);
   assert.equal(stats.shipments.length, 2);
+  assert.deepEqual(stats.shipments.map(row => row.invoice_no), ['1', '2']);
   assert.deepEqual(stats.shipments.map(row => row.total_value_decimal), ['12.000001', '0.100001']);
   assert.deepEqual(stats.products.map(row => row.total_value_decimal), ['12.000001', '0.100001']);
   assert.deepEqual(stats.exporters.map(row => row.total_value_decimal), ['12.000001', '0.100001']);
@@ -107,6 +108,7 @@ try {
   assert.equal(exported.status, 200);
   const csv = await exported.text();
   assert.ok(csv.includes('12.000001') && csv.includes('0.100001'));
+  assert.ok(csv.includes('"2026-01-01","1","Alpha"') && csv.includes('"2026-01-02","2","Alpha"'), 'mixed-case Invoice_No must reach the actual CSV invoice cell');
   assert.ok(!csv.includes('999') && !csv.includes('original Z'));
   const stale = await fetch(base + '/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...payload, fileSource: { ...payload.fileSource, revision: 'a'.repeat(64) } }) });
   assert.equal(stale.status, 400, 'stale analysis export must reject');
@@ -119,6 +121,7 @@ try {
   assert.equal(unresolved.total_value_decimal, null);
   assert.equal(unresolved.source_row_indices.length, 2);
   assert.ok(uncertain.products.every(row => row.percentage === null));
+  assert.equal((await get('/api/countries/Kenya/summary?file_id=' + id)).total_export_value_decimal, null);
   const beforeChange = await get(mappingPath);
   const changed = await fetch(base + mappingPath, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ expected_source_revision: beforeChange.source_revision, expected_mapping_revision: beforeChange.mapping_revision,
@@ -130,6 +133,52 @@ try {
   assert.equal(oldMappingExport.status, 400, 'changing the reviewed mapping invalidates an older export snapshot');
   const mixedCountry = await get('/api/stats/files/' + id + '/analysis?country=ALL&importer=Alpha');
   assert.equal(mixedCountry.shipments.length, 0, 'country required for importer identity');
+  // Select the first file after explicitly changing the reviewed semantics to line amounts.
+  const selectedCountry = await get('/api/countries/Kenya/summary?file_id=' + id);
+  assert.equal(selectedCountry.total_export_value_decimal, '213.100002');
+  const selectedUganda = await get('/api/countries/Uganda/summary?file_id=' + id);
+  assert.equal(selectedUganda.total_export_value_decimal, '999');
+  const selectedOverview = await get('/api/countries/overview?file_id=' + id);
+  assert.equal(selectedOverview.overlap_possible, false);
+  const selectedCountryExport = await fetch(base + '/api/export', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+    dataset:'country', format:'csv', title:'Country fixture', records:[], fileSource: {
+      fileId:id, mode:'view', expectedCount:selectedOverview.total_records,
+      revision:selectedOverview.view_revision, filters:selectedOverview.view_filters,
+    },
+  }) });
+  assert.equal(selectedCountryExport.status, 200);
+  const selectedCountryCsv = await selectedCountryExport.text();
+  assert.ok(selectedCountryCsv.includes('12.000001') && selectedCountryCsv.includes('999'));
+  // A new source with overlapping shipment evidence must not inflate a mixed
+  // total, even after that source's amount mapping is reviewed.
+  const secondUpload = new FormData();
+  secondUpload.append('file', new Blob([[
+    'Date,Importer,Exporter,Country,Item,Invoice_No,Total Value (USD),Original extra',
+    '2026-01-01,Alpha,Maker,Kenya,A,1,12.000001,second snapshot',
+  ].join('\n')]), 'synthetic-overlap.csv');
+  const secondRes = await fetch(base + '/api/files/upload', { method:'POST', body:secondUpload });
+  const secondBody = await secondRes.json(); assert.equal(secondRes.status, 201, JSON.stringify(secondBody));
+  const secondMappingPath = '/api/files/' + secondBody.data.id + '/amount-mapping';
+  const secondState = await get(secondMappingPath);
+  const mapped = await fetch(base + secondMappingPath, {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    expected_source_revision:secondState.source_revision, expected_mapping_revision:secondState.mapping_revision,
+    mapping:{column:'Total Value (USD)',currency:'USD',semantics:'line',reviewed:true},
+  })});
+  assert.equal(mapped.status,200,await mapped.text());
+  const combined = await get('/api/countries/overview');
+  assert.equal(combined.overlap_possible, true);
+  assert.equal(combined.total_value_decimal, null);
+  assert.equal((await get('/api/countries/Kenya/summary')).money_status, 'cross-file-overlap-unchecked');
+  const details = await get('/api/countries/Kenya/Alpha/details');
+  const matching = details.filter(row => row.product === 'A');
+  assert.equal(matching.length,2);
+  assert.equal(new Set(matching.map(row => row.source_file_id)).size,2);
+  assert.ok(matching.every(row => row.total_value_decimal === null && row.source_amount_decimal === '12.000001'));
+  const legacy = await get('/api/stats/importers/Alpha/summary?country=Kenya');
+  assert.equal(legacy.total_export_value_decimal, null);
+  assert.equal(legacy.money_status,'cross-file-overlap-unchecked');
+  const allCsv = await (await fetch(base + '/api/export/country/csv')).text();
+  assert.ok(allCsv.includes('cross-file-overlap-unchecked') && allCsv.includes('synthetic-overlap.csv') && allCsv.includes('not additive across files'));
   console.log('PASS HTTP grouped record/chart/export exact decimal reconciliation, review state, country scope, and revision rejection');
 } finally {
   child.kill();

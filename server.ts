@@ -10,6 +10,7 @@ import { normalizeRow } from './server/grouping';
 import { selectDatasetView, resolveFileExportSource, validateFileExportSource } from './server/file_view';
 import { fileAmountMapping, reviewAmountMapping, AmountMappingError } from './server/amount_mapping';
 import { projectShipmentRows, STATS_COLUMNS } from './server/stats_projection';
+import { scopedTradeRows, scopedOverview, countryTotal, buckets, distinct, reviewHistoryAmount, SCOPED_TRADE_COLUMNS } from './server/scoped_trade_projection';
 import { computeSummary } from './server/summary';
 import { statsRouter } from './server/stats_router';
 import { uploadRouter } from './server/routes/upload';
@@ -1735,7 +1736,7 @@ app.post('/api/export', async (req, res) => {
     }
 
     if (payload.fileSource !== undefined) {
-      if (!['files', 'summary', 'stats'].includes(payload.dataset) || payload.selectedRows?.length || payload.records?.length) {
+      if (!['files', 'summary', 'stats', 'country'].includes(payload.dataset) || payload.selectedRows?.length || payload.records?.length) {
         throw new ExportValidationError('File exports must use one source only.');
       }
       validateFileExportSource(payload.fileSource);
@@ -1748,6 +1749,13 @@ app.post('/api/export', async (req, res) => {
           throw new ExportValidationError('Stats export requires a selected country and importer.');
         }
         payload = { ...payload, records: projectShipmentRows(resolved.records, file.rows), columns: STATS_COLUMNS };
+      } else if (payload.dataset === 'country') {
+        if (payload.fileSource.mode !== 'view' || payload.fileSource.filters?.group_shipments !== 'true') {
+          throw new ExportValidationError('Country export requires a grouped file snapshot.');
+        }
+        payload = { ...payload, records: projectShipmentRows(resolved.records, file.rows).map(row => ({
+          ...row, source_file_id: file.id, source_file_name: file.name, source_amount_decimal: row.total_value_decimal,
+        })), columns: SCOPED_TRADE_COLUMNS };
       } else {
         payload = { ...payload, ...resolved };
       }
@@ -2188,21 +2196,23 @@ app.get('/api/export/history/csv', async (req, res) => {
       return res.status(404).json({ error: 'No history records available to export' });
     }
 
-    const headers = ['File ID', 'File Name', 'Uploaded At', 'Row Count', 'Total Value (USD)', 'Unique Countries', 'Unique Importers', 'Source'];
+    const headers = ['File ID', 'File Name', 'Uploaded At', 'Row Count', 'Reviewed Total Value (USD)', 'Money Status', 'Unique Countries', 'Unique Importers', 'Source'];
     const headerRow = headers.map((h) => sanitizeCSVCell(h)).join(',');
 
-    const dataRows = historyRecords.map((r) =>
-      [
+    const dataRows = historyRecords.map((r) => {
+      const money = reviewHistoryAmount(db.files.get(r.id));
+      return [
         sanitizeCSVCell(r.id),
         sanitizeCSVCell(r.file_name),
         sanitizeCSVCell(r.uploaded_at),
         sanitizeCSVCell(r.row_count),
-        sanitizeCSVCell(r.total_value),
+        sanitizeCSVCell(money.total_value_decimal),
+        sanitizeCSVCell(money.money_status),
         sanitizeCSVCell(r.unique_countries),
         sanitizeCSVCell(r.unique_importers),
         sanitizeCSVCell(r.source),
-      ].join(',')
-    );
+      ].join(',');
+    });
 
     const csvContent = [headerRow, ...dataRows].join('\n');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -2213,141 +2223,53 @@ app.get('/api/export/history/csv', async (req, res) => {
   }
 });
 
-// Export Country Report CSV
+// Country reports share the reviewed grouped projection; mixed file snapshots
+// remain as separate source-backed rows and do not claim an additive USD total.
+function countryScope(fileId?: string) {
+  return scopedTradeRows(db.files.values(), fileId);
+}
+
 app.get('/api/export/country/csv', (req, res) => {
   try {
-    const fileId = req.query.file_id as string;
-    const rows = getAllDatasetRows(fileId);
-
-    if (!rows || rows.length === 0) {
-      return res.status(404).json({ error: 'No country data available to export' });
-    }
-
-    const headers = ['Country', 'Importer', 'Exporter', 'Product', 'Quantity', 'Unit', 'Total Value (USD)'];
-    const headerRow = headers.map((h) => sanitizeCSVCell(h)).join(',');
-
-    const dataRows = rows.map((r) =>
-      [
-        sanitizeCSVCell(r.country),
-        sanitizeCSVCell(r.importer),
-        sanitizeCSVCell(r.exporter),
-        sanitizeCSVCell(r.product),
-        sanitizeCSVCell(r.quantity),
-        sanitizeCSVCell(r.unit),
-        sanitizeCSVCell(r.total_value),
-      ].join(',')
-    );
-
-    const csvContent = [headerRow, ...dataRows].join('\n');
+    const scope = countryScope(parseQueryString(req.query.file_id));
+    if (!scope.rows.length) return res.status(404).json({ error: 'No country data available to export' });
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', getSafeContentDisposition('edgeview_country_report.csv'));
-    res.send(csvContent);
+    res.send(generateCsvData(SCOPED_TRADE_COLUMNS, scope.rows));
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Failed to export country report CSV' });
   }
 });
 
-// 6. Country Dashboard API Routes
-function getAllDatasetRows(fileId?: string): Array<{
-  country: string;
-  importer: string;
-  exporter: string;
-  product: string;
-  total_value: number;
-  quantity: number;
-  unit: string;
-}> {
-  let rawRows: Record<string, any>[] = [];
-  if (fileId) {
-    rawRows = db.files.get(fileId)?.rows || [];
-  } else {
-    for (const f of db.files.values()) {
-      rawRows.push(...(f.rows || []));
-    }
+app.get('/api/countries/overview', (req, res) => {
+  try {
+    const fileId = parseQueryString(req.query.file_id);
+    const file = fileId ? db.files.get(fileId) : undefined;
+    if (fileId && !file) return res.status(404).json({ error: 'Selected file no longer exists.' });
+    const scope = countryScope(fileId);
+    const overview = scopedOverview(scope);
+    const viewFilters = { group_shipments: 'true' };
+    const view = file ? selectDatasetView(file, viewFilters) : null;
+    res.json({ ...overview, view_revision: view?.revision ?? null, view_filters: viewFilters });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Failed to load country overview' });
   }
-
-  return rawRows.map((row) => {
-    const country = row.Country || row.COUNTRY || row.DESTINATION_COUNTRY || row.cntry || row.ORIGIN || 'Unknown';
-    const importer = row.Importer || row.IMPORTER || row.BUYER || row.BUYER_NAME || row.Consignee || 'Unknown Importer';
-    const exporter = row.Exporter || row.EXPORTER || row.SELLER || row.SUPPLIER || row.SUPPLIER_NAME || 'Unknown Exporter';
-    const product = row.Item || row.ITEM || row.PRODUCT || row.product_name || row.DESCRIPTION || 'Unknown Product';
-    
-    const fcVal = row['Total Value (USD)'] || row['Total FC (USD)'] || row.TOT_FC || row.VAL_USD || row.total_cost_usd || row.AMOUNT || 0;
-    const total_value = typeof fcVal === 'number' ? fcVal : (parseFloat(String(fcVal)) || 0);
-
-    const qtyVal = row.QTY || row.qty || row.Qty || row.QUANTITY || row.GROSS || row.NET || 0;
-    const quantity = typeof qtyVal === 'number' ? qtyVal : (parseFloat(String(qtyVal)) || 0);
-
-    const unit = row.UNT || row.unit || row.UNIT || row.UOM || row.qty_unit || 'KG';
-
-    let cleanCountry = String(country).trim();
-    if (!cleanCountry || cleanCountry.toLowerCase() === 'nan' || cleanCountry === '3004') cleanCountry = 'Unknown';
-    else cleanCountry = cleanCountry.charAt(0).toUpperCase() + cleanCountry.slice(1).toLowerCase();
-
-    return {
-      country: cleanCountry,
-      importer: String(importer).trim() || 'Unknown Importer',
-      exporter: String(exporter).trim() || 'Unknown Exporter',
-      product: String(product).trim() || 'Unknown Product',
-      total_value,
-      quantity,
-      unit: String(unit).trim().toUpperCase() || 'KG',
-    };
-  });
-}
+});
 
 app.get('/api/countries', (req, res) => {
-  const fileId = req.query.file_id as string;
-  const rows = getAllDatasetRows(fileId);
-  const countryImporters = new Map<string, Set<string>>();
-
-  for (const r of rows) {
-    if (!countryImporters.has(r.country)) {
-      countryImporters.set(r.country, new Set());
-    }
-    if (r.importer && r.importer !== 'Unknown Importer') {
-      countryImporters.get(r.country)!.add(r.importer);
-    }
-  }
-
-  const sortedCountries = Array.from(countryImporters.keys()).sort((a, b) =>
-    a.localeCompare(b, undefined, { sensitivity: 'base' })
-  );
-
-  const result = sortedCountries.map((c) => ({
-    country: c,
-    importers_count: countryImporters.get(c)!.size,
-  }));
-
-  res.json(result);
+  const { rows } = countryScope(parseQueryString(req.query.file_id));
+  res.json(buckets(rows, r => r.country).map(([country, records]) => ({
+    country, importers_count: distinct(records, 'importer'),
+  })).sort((a,b) => a.country.localeCompare(b.country, undefined, { sensitivity: 'base' })));
 });
 
 app.get('/api/countries/:country/summary', (req, res) => {
   try {
-    const countryParam = safeDecode(req.params.country).toLowerCase();
-    const fileId = parseQueryString(req.query.file_id);
-    const rows = getAllDatasetRows(fileId);
-
-    const matched = rows.filter((r) => r.country.toLowerCase() === countryParam);
-
-    const importers = new Set<string>();
-    const exporters = new Set<string>();
-    let totalExportValue = 0;
-
-    for (const r of matched) {
-      if (r.importer && r.importer !== 'Unknown Importer') importers.add(r.importer);
-      if (r.exporter && r.exporter !== 'Unknown Exporter') exporters.add(r.exporter);
-      totalExportValue += r.total_value;
-    }
-
-    const displayCountry = matched.length > 0 ? matched[0].country : safeDecode(req.params.country);
-
-    res.json({
-      country: displayCountry,
-      importers_count: importers.size,
-      total_export_value: Math.round(totalExportValue * 100) / 100,
-      exporters_count: exporters.size,
-    });
+    const country = safeDecode(req.params.country);
+    const scope = countryScope(parseQueryString(req.query.file_id));
+    const matched = scope.rows.filter(r => r.country.toLowerCase() === country.toLowerCase());
+    res.json({ country, importers_count: distinct(matched, 'importer'),
+      exporters_count: distinct(matched, 'exporter'), ...countryTotal(matched, scope.overlap) });
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Failed to fetch country summary' });
   }
@@ -2355,38 +2277,12 @@ app.get('/api/countries/:country/summary', (req, res) => {
 
 app.get('/api/countries/:country/importers', (req, res) => {
   try {
-    const countryParam = safeDecode(req.params.country).toLowerCase();
-    const fileId = parseQueryString(req.query.file_id);
-    const rows = getAllDatasetRows(fileId);
-
-    const matched = rows.filter((r) => r.country.toLowerCase() === countryParam);
-
-    const importerMap = new Map<string, { importer: string; total_export_value: number; exporters: Set<string> }>();
-
-    for (const r of matched) {
-      if (!importerMap.has(r.importer)) {
-        importerMap.set(r.importer, {
-          importer: r.importer,
-          total_export_value: 0,
-          exporters: new Set(),
-        });
-      }
-      const item = importerMap.get(r.importer)!;
-      item.total_export_value += r.total_value;
-      if (r.exporter && r.exporter !== 'Unknown Exporter') {
-        item.exporters.add(r.exporter);
-      }
-    }
-
-    const result = Array.from(importerMap.values())
-      .map((item) => ({
-        importer: item.importer,
-        total_export_value: Math.round(item.total_export_value * 100) / 100,
-        exporters_count: item.exporters.size,
-      }))
-      .sort((a, b) => a.importer.localeCompare(b.importer, undefined, { sensitivity: 'base' }));
-
-    res.json(result);
+    const country = safeDecode(req.params.country);
+    const scope = countryScope(parseQueryString(req.query.file_id));
+    const matched = scope.rows.filter(r => r.country.toLowerCase() === country.toLowerCase());
+    res.json(buckets(matched, r => r.importer).map(([importer, records]) => ({
+      importer, exporters_count: distinct(records, 'exporter'), ...countryTotal(records, scope.overlap),
+    })).sort((a,b) => a.importer.localeCompare(b.importer, undefined, { sensitivity: 'base' })));
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Failed to fetch country importers' });
   }
@@ -2394,45 +2290,12 @@ app.get('/api/countries/:country/importers', (req, res) => {
 
 app.get('/api/countries/:country/:importer/details', (req, res) => {
   try {
-    const countryParam = safeDecode(req.params.country).toLowerCase();
-    const importerParam = safeDecode(req.params.importer).toLowerCase();
-    const fileId = parseQueryString(req.query.file_id);
-    const rows = getAllDatasetRows(fileId);
-
-    const matched = rows.filter(
-      (r) =>
-        r.country.toLowerCase() === countryParam && r.importer.toLowerCase() === importerParam
-    );
-
-    const aggregated = new Map<string, { exporter: string; product: string; quantity: number; unit: string; total_value: number }>();
-
-    for (const r of matched) {
-      const key = `${r.exporter}_${r.product}_${r.unit}`;
-      if (!aggregated.has(key)) {
-        aggregated.set(key, {
-          exporter: r.exporter,
-          product: r.product,
-          quantity: 0,
-          unit: r.unit,
-          total_value: 0,
-        });
-      }
-      const item = aggregated.get(key)!;
-      item.quantity += r.quantity;
-      item.total_value += r.total_value;
-    }
-
-    const result = Array.from(aggregated.values())
-      .map((item) => ({
-        exporter: item.exporter,
-        product: item.product,
-        quantity: Math.round(item.quantity * 100) / 100,
-        unit: item.unit,
-        total_value: Math.round(item.total_value * 100) / 100,
-      }))
-      .sort((a, b) => a.exporter.localeCompare(b.exporter, undefined, { sensitivity: 'base' }));
-
-    res.json(result);
+    const country = safeDecode(req.params.country).toLowerCase();
+    const importer = safeDecode(req.params.importer).toLowerCase();
+    const scope = countryScope(parseQueryString(req.query.file_id));
+    // Do not aggregate away source identity, or add quantities across overlapping snapshots.
+    const rows = scope.rows.filter(r => r.country.toLowerCase() === country && r.importer.toLowerCase() === importer);
+    res.json(rows.sort((a,b) => a.exporter.localeCompare(b.exporter, undefined, { sensitivity: 'base' })));
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Failed to fetch country importer details' });
   }
