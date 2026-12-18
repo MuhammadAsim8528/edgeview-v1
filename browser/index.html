@@ -60,9 +60,18 @@
       <p id="table-provenance" class="hint" hidden></p>
       <p id="table-help" class="hint">Scroll the worksheet in either direction to see every column. With keyboard focus on the table region, use the arrow keys. Exact amounts are shown without rounding.</p>
       <div id="worksheet-scroll" class="scroll" role="region" aria-label="Grouped worksheet records" aria-describedby="table-help table-provenance" tabindex="0" aria-busy="false">
-        <table><caption class="sr-only">Grouped trade records in the applied filtered view</caption><thead><tr><th scope="col">Date</th><th scope="col">Country</th><th scope="col">Importer</th><th scope="col">Exporter</th><th scope="col">Products</th><th scope="col" class="amount-heading">Exact USD amount</th><th scope="col">Review reason</th><th scope="col">Grouping</th><th scope="col">Source row indices (zero-based)</th></tr></thead><tbody id="rows"></tbody></table>
+        <table><caption class="sr-only">Grouped trade records in the applied filtered view</caption><thead><tr><th scope="col">Date</th><th scope="col">Country</th><th scope="col">Importer</th><th scope="col">Exporter</th><th scope="col">Products</th><th scope="col" class="amount-heading">Exact USD amount</th><th scope="col">Review reason</th><th scope="col">Grouping</th><th scope="col">Source row indices (zero-based)</th><th scope="col">Evidence</th></tr></thead><tbody id="rows"></tbody></table>
       </div>
       <div class="pagination" aria-label="Worksheet pagination"><button id="prev" disabled>Previous</button><span id="page">No pages</span><button id="next" disabled>Next</button></div>
+      <section id="evidence-panel" aria-labelledby="evidence-heading" hidden>
+        <h3 id="evidence-heading" tabindex="-1">Original source evidence</h3>
+        <p id="evidence-status" role="status" aria-live="polite"></p>
+        <p class="hint">Original parsed fields only; no grouping, calculated values, display formatting or uploads. See source provenance above for index conventions. Blank cells are marked separately.</p>
+        <dl id="evidence-fields"></dl>
+        <div class="pagination" aria-label="Evidence source rows"><button id="evidence-prev-row">Previous source row</button><button id="evidence-next-row">Next source row</button></div>
+        <div class="pagination" aria-label="Evidence field pages"><button id="evidence-prev-field">Previous fields</button><button id="evidence-next-field">Next fields</button></div>
+        <button id="evidence-close">Close source evidence</button>
+      </section>
       <div class="actions export-actions">
         <button id="export" disabled>Download filtered grouped CSV</button>
         <button id="export-xlsx" disabled>Download filtered grouped XLSX</button>

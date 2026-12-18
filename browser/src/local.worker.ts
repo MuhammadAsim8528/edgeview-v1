@@ -7,6 +7,7 @@ let projected: DisplayRow[] = [];
 let filtered: DisplayRow[] = [];
 let revision = 0;
 let displayedView = '';
+let displayedRows: DisplayRow[] = [];
 let viewSequence = 0;
 let importing = false;
 let exporting = false;
@@ -29,7 +30,7 @@ port.onmessage = async ({ data: request }) => {
     if (request.kind === 'mapping') {
       if (request.expectedRevision !== revision) throw new Error('Mapping changed. Review the current view and retry.');
       projected = projectLocalDataset(dataset, request.mapping);
-      revision++; displayedView = ''; filtered = [];
+      revision++; displayedView = ''; filtered = []; displayedRows = [];
       port.postMessage({ id, kind: 'mapped', revision }); return;
     }
     if (request.kind === 'view') {
@@ -37,9 +38,31 @@ port.onmessage = async ({ data: request }) => {
       filtered = filterLocalRows(projected, request.filters);
       const page = Math.min(request.page, Math.max(1, Math.ceil(filtered.length / LIMITS.page)));
       displayedView = revision + ':' + (++viewSequence);
+      displayedRows = filtered.slice((page-1)*LIMITS.page,page*LIMITS.page);
       const summary = summarizeLocalView(filtered);
-      port.postMessage({ id, kind: 'viewed', rows: filtered.slice((page-1)*LIMITS.page,page*LIMITS.page),
+      port.postMessage({ id, kind: 'viewed', rows: displayedRows,
         total: filtered.length, unresolved: summary.unresolvedGroups, page, revision, view: displayedView, summary });
+      return;
+    }
+    if (request.kind === 'evidence') {
+      if (!displayedView || request.expectedView !== displayedView) throw new Error('View changed. Refresh before inspecting source evidence.');
+      if (![request.group,request.row,request.fieldPage].every(Number.isSafeInteger)
+        || request.group < 0 || request.group >= displayedRows.length || request.row < 0 || request.fieldPage < 0) throw new Error('Invalid displayed evidence selection.');
+      const group = displayedRows[request.group];
+      if (request.row >= group.sourceIndices.length || new Set(group.sourceIndices).size !== group.sourceIndices.length) throw new Error('Invalid grouped source-row positions.');
+      const sourceIndex = group.sourceIndices[request.row];
+      const ordinal = dataset.sourceIndices ? dataset.sourceIndices.indexOf(sourceIndex) : sourceIndex;
+      if (!Number.isSafeInteger(ordinal) || ordinal < 0 || ordinal >= dataset.rows.length
+        || (dataset.sourceIndices && dataset.sourceIndices.lastIndexOf(sourceIndex) !== ordinal)) throw new Error('Grouped source evidence could not be verified.');
+      const fieldPages = Math.ceil(dataset.columns.length / LIMITS.evidenceFields);
+      if (request.fieldPage >= fieldPages) throw new Error('Invalid evidence field page.');
+      const fields = dataset.columns.slice(request.fieldPage * LIMITS.evidenceFields, (request.fieldPage + 1) * LIMITS.evidenceFields).map(heading=>{
+        const value = dataset!.rows[ordinal][heading];
+        if (typeof value !== 'string' || value.length > LIMITS.cellLength) throw new Error('Original source value could not be verified.');
+        return {heading,value};
+      });
+      port.postMessage({id,kind:'evidence',view:displayedView,revision,group:request.group,row:request.row,rowCount:group.sourceIndices.length,sourceIndex,
+        fieldPage:request.fieldPage,fieldPages,fields});
       return;
     }
     if (request.kind === 'export' || request.kind === 'export-xlsx') {

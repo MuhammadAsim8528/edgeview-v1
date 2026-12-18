@@ -78,7 +78,7 @@ try {
   assert.equal(new URL(page.url()).pathname,mount);
   await page.getByRole('region',{name:'Grouped worksheet records'}).waitFor();
   assert.equal(await page.locator('#worksheet-scroll').getAttribute('tabindex'),'0');
-  assert.equal(await page.locator('table th[scope="col"]').count(),9);
+  assert.equal(await page.locator('table th[scope="col"]').count(),10);
   assert.match(await page.locator('#view-status').textContent(),/Open a local file/);
   assert.equal(await page.locator('#page').textContent(),'No pages');
   assert.ok(!(await page.evaluate(async()=>await indexedDB.databases())).some(db=>db.name==='edgeview-local-workspace'), 'no workspace database is opened by default');
@@ -89,7 +89,25 @@ try {
   assert.match(await page.locator('#view-summary').textContent(),/3 distinct source rows.*2 unresolved groups.*No known USD subtotal/);
   assert.match(await page.locator('#source-name').textContent(),/synthetic\.csv/);
   assert.match(await page.locator('#table-provenance').textContent(),/Zero-based parsed record indices/);
+  assert.equal(await page.locator('#evidence-panel').isVisible(),false);
+  await page.locator('#rows button[data-evidence="0"]').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#evidence-status').filter({hasText:'Source index 0'}).waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),'evidence-heading');
+  assert.ok((await page.locator('#evidence-fields dd').allTextContents()).includes('A'));
+  assert.ok(!(await page.locator('#evidence-fields dd').allTextContents()).includes('C'));
+  await page.locator('#evidence-next-row').click();
+  await page.locator('#evidence-status').filter({hasText:'Source index 1'}).waitFor();
+  assert.ok((await page.locator('#evidence-fields dd').allTextContents()).includes('B'));
+  await page.locator('#evidence-close').click();
+  assert.equal(await page.locator('#evidence-panel').isVisible(),false);
+  assert.equal(await page.locator('#evidence-fields dd').count(),0);
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-evidence')),'0');
+  await page.locator('#rows button[data-evidence="0"]').click();
+  await page.locator('#evidence-status').filter({hasText:'Source index 0'}).waitFor();
   await page.locator('#column').selectOption('TOT_FC');
+  assert.equal(await page.locator('#evidence-panel').isVisible(),false);
+  assert.equal(await page.locator('#rows button[data-evidence="0"]').isDisabled(),true);
   await page.locator('#currency').selectOption('USD');
   await page.locator('#semantics').selectOption('line');
   await page.locator('#confirmed').check();
@@ -235,6 +253,12 @@ try {
   await page.locator('#rows tr').first().locator('td').nth(5).filter({hasText:/^200$/}).waitFor();
   await page.locator('#counts').filter({hasText:'2 grouped records · 1 amount needs review'}).waitFor();
   assert.equal(await page.locator('#rows tr').first().locator('td').nth(8).textContent(),'1;4');
+  await page.locator('#rows button[data-evidence="0"]').click();
+  await page.locator('#evidence-status').filter({hasText:'Source index 1'}).waitFor();
+  await page.locator('#evidence-next-row').click();
+  await page.locator('#evidence-status').filter({hasText:'Source index 4'}).waitFor();
+  assert.ok((await page.locator('#evidence-fields dd').allTextContents()).includes('Synthetic B'));
+  await page.locator('#evidence-close').click();
   const [officeGroups] = await Promise.all([page.waitForEvent('download'),page.locator('#export').click()]);
   const officeGroupPath = path.join(downloadDir,'office-grouped.csv'); await officeGroups.saveAs(officeGroupPath);
   const officeCsv = await fs.readFile(officeGroupPath,'utf8');
@@ -351,6 +375,11 @@ try {
     await page.waitForTimeout(300);
     assert.equal(await region.evaluate(el=>el.scrollTop),0,'a new page starts at its first row');
     assert.match(await page.locator('#view-status').textContent(),/Showing 51–55 of 55 groups/);
+    await page.locator('#rows button[data-evidence="0"]').click();
+    await page.locator('#evidence-status').filter({hasText:'Source index 50'}).waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true,'evidence does not overflow phone viewport');
+    assert.ok((await page.locator('#evidence-fields dd').allTextContents()).includes('Product 50'));
+    await page.locator('#evidence-close').click();
     await page.locator('#country').fill('Never matches');
     assert.match(await page.locator('#view-status').textContent(),/Draft filters not applied/);
     assert.equal(await page.locator('#export').isDisabled(),true);
@@ -379,6 +408,22 @@ try {
   await page.locator('#rows tr').first().locator('td').nth(5).filter({hasText:/^9007199254740993\.11$/}).waitFor();
   await page.locator('#counts').filter({hasText:'3 grouped records · 1 amount needs review'}).waitFor();
   assert.match(await page.locator('#rows').textContent(),/Café €/);
+  await page.locator('#rows button[data-evidence="0"]').click();
+  await page.locator('#evidence-status').filter({hasText:'Source index 0'}).waitFor();
+  assert.ok((await page.locator('#evidence-fields dd').allTextContents()).includes('Café €'));
+  await page.locator('#evidence-next-row').click();
+  await page.locator('#evidence-status').filter({hasText:'Source index 2'}).waitFor();
+  assert.ok((await page.locator('#evidence-fields dd').allTextContents()).includes('0.10'));
+  await page.locator('#evidence-close').click();
+  await page.locator('#rows button[data-evidence="1"]').click();
+  await page.locator('#evidence-status').filter({hasText:'Source index 3'}).waitFor();
+  assert.ok((await page.locator('#evidence-fields dd[data-blank="true"]').allTextContents()).includes('(blank)'));
+  await page.locator('#evidence-close').click();
+  await page.locator('#rows button[data-evidence="2"]').click();
+  await page.locator('#evidence-status').filter({hasText:'Source index 4'}).waitFor();
+  assert.ok((await page.locator('#evidence-fields dd').allTextContents()).includes('0.00'));
+  assert.ok((await page.locator('#evidence-fields dd').allTextContents()).includes('=literal'));
+  await page.locator('#evidence-close').click();
   const [dbfCsv]=await Promise.all([page.waitForEvent('download'),page.locator('#export').click()]);
   const dbfCsvPath=path.join(downloadDir,'dbf-grouped.csv'); await dbfCsv.saveAs(dbfCsvPath);
   const dbfCsvText=await fs.readFile(dbfCsvPath,'utf8');
@@ -449,7 +494,7 @@ try {
       await response.arrayBuffer();
     }
   }
-  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, exact filtered subtotal and public monthly aggregate, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, desktop and 390/320 px independent scroll, keyboard focus, exact amount and provenance readability, draft/empty/error states, bounded DBF lazy import, exact physical positions and totals, CP1252, byte backup, snapshot restore, CSV/XLSX export, unknown NVL and unmarked encoding refusal, CSP fetch blocked, and no data/network requests.');
+  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, exact filtered subtotal and public monthly aggregate, explicit bounded source evidence with sparse physical indices and keyboard/mobile controls, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, desktop and 390/320 px independent scroll, keyboard focus, exact amount and provenance readability, draft/empty/error states, bounded DBF lazy import, exact physical positions and totals, CP1252, byte backup, snapshot restore, CSV/XLSX export, unknown NVL and unmarked encoding refusal, CSP fetch blocked, and no data/network requests.');
 } finally {
   await browser?.close();
   await fs.rm(downloadDir,{recursive:true,force:true});

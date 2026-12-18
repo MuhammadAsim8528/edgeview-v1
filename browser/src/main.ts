@@ -37,6 +37,18 @@ const worksheetScroll = element('worksheet-scroll');
 const sourceName = element('source-name');
 const sourceInfo = element('source-info');
 const tableProvenance = element('table-provenance');
+const evidencePanel = element('evidence-panel');
+const evidenceFields = element('evidence-fields');
+const evidenceStatus = element('evidence-status');
+const evidencePrevRow = element<HTMLButtonElement>('evidence-prev-row');
+const evidenceNextRow = element<HTMLButtonElement>('evidence-next-row');
+const evidencePrevField = element<HTMLButtonElement>('evidence-prev-field');
+const evidenceNextField = element<HTMLButtonElement>('evidence-next-field');
+const evidenceClose = element<HTMLButtonElement>('evidence-close');
+let evidence: Extract<WorkerResponse,{kind:'evidence'}> | null = null;
+let evidenceAnchor: HTMLButtonElement | null = null;
+let evidenceFocus = false;
+
 type NoticeTone = 'normal' | 'warning' | 'error' | 'pending';
 function notice(target: HTMLElement, value: string, tone: NoticeTone = 'normal') {
   if (target.textContent !== value) target.textContent = value;
@@ -63,7 +75,8 @@ const errorMessage = (error: unknown) => error instanceof Error ? error.message 
 function renderViewStatus() {
   worksheetScroll.setAttribute('aria-busy', String(busy && (pendingKind === 'import' || pendingKind === 'mapping' || pendingKind === 'view')));
   if (busy) {
-    if (pendingKind === 'import') notice(viewStatus, 'Opening source and preparing the local worksheet…', 'pending');
+    if (pendingKind === 'evidence') notice(viewStatus, 'Reading only selected original evidence locally…', 'pending');
+    else if (pendingKind === 'import') notice(viewStatus, 'Opening source and preparing the local worksheet…', 'pending');
     else if (pendingKind === 'export' || pendingKind === 'export-xlsx') notice(viewStatus, 'Preparing the applied filtered download locally…', 'pending');
     else notice(viewStatus, 'Updating the worksheet… Previous rows, if visible, are not the requested new view yet.', 'pending');
     return;
@@ -124,6 +137,14 @@ function controls() {
   // Reading/importing can be canceled; a write's commit result must not be
   // obscured by clearing the tab while it is pending.
   clear.disabled = storageMode === 'save' || storageMode === 'delete';
+  const canEvidence = !working && !!view && !filterDraft && !mappingDraft;
+  for (const button of rows.querySelectorAll<HTMLButtonElement>('button[data-evidence]')) button.disabled = !canEvidence;
+  evidencePrevRow.disabled = !canEvidence || !evidence || evidence.row <= 0;
+  evidenceNextRow.disabled = !canEvidence || !evidence || evidence.row + 1 >= evidence.rowCount;
+  evidencePrevField.disabled = !canEvidence || !evidence || evidence.fieldPage <= 0;
+  evidenceNextField.disabled = !canEvidence || !evidence || evidence.fieldPage + 1 >= evidence.fieldPages;
+  evidenceClose.disabled = working;
+
   renderViewStatus(); restoreControlFocus(working);
 }
 function message(value: string, tone: NoticeTone = 'normal') { notice(status, value, tone); }
@@ -132,14 +153,31 @@ function request(value: WorkerRequest) {
   pending = value.id; pendingKind = value.kind; viewError = null; busy = true; controls();
   worker.postMessage(value);
 }
+function clearEvidence(restoreFocus = false) {
+  evidenceFields.replaceChildren(); evidenceStatus.textContent = ''; evidencePanel.hidden = true;
+  evidence = null; evidenceFocus = false;
+  if (restoreFocus && evidenceAnchor?.isConnected && !evidenceAnchor.disabled) evidenceAnchor.focus({preventScroll:true});
+  evidenceAnchor = null;
+}
+function inspectEvidence(group: number, row: number, fieldPage: number, focus = false) {
+  if (!view || busy || storageMode || filterDraft || mappingDraft) return;
+  evidenceFocus = focus;
+  evidencePanel.hidden = false; evidenceFields.replaceChildren(); evidenceStatus.textContent = 'Reading selected source row locally…';
+  request({id:++counter,kind:'evidence',expectedView:view,group,row,fieldPage});
+}
+evidenceClose.addEventListener('click',()=>{ if (!evidenceClose.disabled) clearEvidence(true); });
+evidencePrevRow.addEventListener('click',()=>{if (evidence && !evidencePrevRow.disabled) inspectEvidence(evidence.group,evidence.row-1,0);});
+evidenceNextRow.addEventListener('click',()=>{if (evidence && !evidenceNextRow.disabled) inspectEvidence(evidence.group,evidence.row+1,0);});
+evidencePrevField.addEventListener('click',()=>{if (evidence && !evidencePrevField.disabled) inspectEvidence(evidence.group,evidence.row,evidence.fieldPage-1);});
+evidenceNextField.addEventListener('click',()=>{if (evidence && !evidenceNextField.disabled) inspectEvidence(evidence.group,evidence.row,evidence.fieldPage+1);});
 function refresh(newPage = 1) {
   if (!loaded || !worker) return;
-  view = '';
+  clearEvidence(); view = '';
   element('view-summary').textContent = 'Applied view summary updating…';
   request({id: ++counter, kind:'view', filters: appliedFilters, page:newPage});
 }
 function clearSession(label = 'Local session cleared. No working dataset remains.', tone: NoticeTone = 'normal', preservePicker = false) {
-  worker?.terminate(); worker = null; pending = 0; pendingKind = null; viewError = null; file = null; loaded = false; busy = false;
+  clearEvidence(); worker?.terminate(); worker = null; pending = 0; pendingKind = null; viewError = null; file = null; loaded = false; busy = false;
   revision = 0; view = ''; page = 1; total = 0; mappingApplied = false; selectedMapping = null;
   pendingMapping = null; restoring = null; persistConfirm.checked = false;
   filterDraft = false; mappingDraft = false; appliedFilters = { country:'', importer:'', product:'' };
@@ -184,6 +222,9 @@ function receive(response: WorkerResponse) {
         return;
       }
       if (!loaded) { clearSession(response.error, 'error'); return; }
+      if (requestedKind === 'evidence') {
+        evidence = null; evidenceFields.replaceChildren(); evidenceStatus.textContent = response.error; controls(); return;
+      }
       if (pendingMapping) { pendingMapping = null; mappingDraft = true; }
       if (requestedKind === 'view') element('view-summary').textContent = 'Applied view summary unavailable; apply filters again.';
       viewError = { kind: requestedKind, text: response.error };
@@ -229,7 +270,7 @@ function receive(response: WorkerResponse) {
       refresh(); break;
     case 'viewed':
       page = response.page; total = response.total; revision = response.revision; view = response.view;
-      rows.replaceChildren(...response.rows.map(row => {
+      rows.replaceChildren(...response.rows.map((row,group) => {
         const tr = document.createElement('tr');
         const values = [row.date,row.country,row.importer,row.exporter,row.item,row.amount ?? 'Needs review',
           row.amountReason ? displayLabel(reasonLabels, row.amountReason) : '—', displayLabel(groupingLabels, row.grouping), row.sourceIndices.join(';')];
@@ -240,6 +281,11 @@ function receive(response: WorkerResponse) {
           if (index === 7) { td.classList.add('grouping'); td.dataset.code = row.grouping; }
           tr.append(td);
         }
+        const action = document.createElement('td'), button = document.createElement('button');
+        button.type = 'button'; button.textContent = 'Inspect source'; button.dataset.evidence = String(group);
+        button.setAttribute('aria-label','Inspect source evidence for displayed group '+(group+1));
+        button.addEventListener('click',()=>{if (!button.disabled && button.isConnected && response.view === view) { clearEvidence(); evidenceAnchor = button; inspectEvidence(group,0,0,true); }});
+        action.append(button); tr.append(action);
         return tr;
       }));
       worksheetScroll.scrollTo({ top: 0, behavior: 'instant' });
@@ -256,6 +302,19 @@ function receive(response: WorkerResponse) {
           + (summary.coverage === 'partial' ? ' (unresolved amounts excluded; not a complete total).' : ' (all displayed group amounts resolved; not an audit of original shipments).'));
       element('page').textContent = total ? 'Page ' + page + ' of ' + Math.ceil(total/LIMITS.page) : 'No pages';
       controls(); break;
+    case 'evidence':
+      if (response.view !== view || response.revision !== revision || filterDraft || mappingDraft) { clearEvidence(); controls(); break; }
+      evidence = response; evidencePanel.hidden = false;
+      evidenceStatus.textContent = 'Mapping revision '+response.revision+' · Group source row '+(response.row+1)+' of '+response.rowCount
+        +' · Source index '+response.sourceIndex+' (zero-based) · Fields page '+(response.fieldPage+1)+' of '+response.fieldPages;
+      evidenceFields.replaceChildren(...response.fields.flatMap(field=>{
+        const heading = document.createElement('dt'), value = document.createElement('dd');
+        heading.textContent = field.heading; value.textContent = field.value === '' ? '(blank)' : field.value;
+        value.dataset.blank = String(field.value === ''); return [heading,value];
+      }));
+      controls();
+      if (evidenceFocus) { element('evidence-heading').focus(); evidenceFocus = false; }
+      break;
     case 'exported-xlsx':
       download(response.xlsx,'edgeview-local-grouped.xlsx'); message('Grouped XLSX generated locally.'); controls(); break;
     case 'exported':
@@ -293,21 +352,21 @@ clear.addEventListener('click', () => {
   workspaceMessage('Current tab cleared. A previously saved copy remains until explicitly deleted.');
 });
 for (const el of [column,currency,semantics]) el.addEventListener('change', () => {
-  confirmed.checked = false; mappingDraft = true; persistConfirm.checked = false; viewError = null;
+  clearEvidence(); confirmed.checked = false; mappingDraft = true; persistConfirm.checked = false; viewError = null;
   notice(element('mapping-status'), 'Draft changed; apply or clear before downloading grouped records.', 'warning'); controls();
 });
 confirmed.addEventListener('change',controls);
 save.addEventListener('click', () => {
   if (save.disabled || !column.value || !currency.value || !semantics.value) return;
   pendingMapping = { value: { column:column.value, currency:currency.value as Mapping['currency'], semantics:semantics.value as Mapping['semantics'], reviewed:true } };
-  view = ''; request({id:++counter,kind:'mapping',mapping:pendingMapping.value,expectedRevision:revision});
+  clearEvidence(); view = ''; request({id:++counter,kind:'mapping',mapping:pendingMapping.value,expectedRevision:revision});
 });
 unmap.addEventListener('click', () => {
   if (unmap.disabled) return;
-  pendingMapping = { value: null }; view = ''; column.value = ''; currency.value = ''; semantics.value = ''; confirmed.checked = false;
+  pendingMapping = { value: null }; clearEvidence(); view = ''; column.value = ''; currency.value = ''; semantics.value = ''; confirmed.checked = false;
   request({id:++counter,kind:'mapping',mapping:null,expectedRevision:revision});
 });
-for (const el of [country,importer,product]) el.addEventListener('input', () => {filterDraft = true; viewError = null; controls();});
+for (const el of [country,importer,product]) el.addEventListener('input', () => {clearEvidence(); filterDraft = true; viewError = null; controls();});
 filter.addEventListener('click', () => {
   appliedFilters = {country:country.value,importer:importer.value,product:product.value};
   filterDraft = false; refresh();

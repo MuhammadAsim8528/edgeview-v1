@@ -28,11 +28,25 @@ test('worker protocol pins mapping and filtered download revision, retains only 
     assert.equal(initial.unresolved,1);
     assert.deepEqual(initial.summary,{groups:1,sourceRows:2,knownGroups:0,unresolvedGroups:1,knownUsdSubtotal:null,coverage:"unreviewed"});
     assert.equal(initial.rows[0].amount,null);
+    const firstEvidence=await send({id:20,kind:'evidence',expectedView:initial.view,group:0,row:0,fieldPage:0});
+    assert.ok(firstEvidence.kind==='evidence');
+    assert.equal(firstEvidence.sourceIndex,0);
+    assert.equal(firstEvidence.revision,initial.revision);
+    assert.equal(firstEvidence.rowCount,2);
+    assert.deepEqual(firstEvidence.fields.find(field=>field.heading==='Item'),{heading:'Item',value:'A'});
+    const secondEvidence=await send({id:21,kind:'evidence',expectedView:initial.view,group:0,row:1,fieldPage:0});
+    assert.ok(secondEvidence.kind==='evidence');
+    assert.equal(secondEvidence.sourceIndex,1);
+    assert.deepEqual(secondEvidence.fields.find(field=>field.heading==='Item'),{heading:'Item',value:'B'});
+    for(const [group,row,fieldPage] of [[1,0,0],[0,2,0],[0,0,1],[0,-1,0],[0,0,-1]]) {
+      assert.equal((await send({id:22,kind:'evidence',expectedView:initial.view,group,row,fieldPage})).kind,'error');
+    }
     const staleMapping = await send({id:3,kind:'mapping',expectedRevision:0,mapping:null});
     assert.ok(staleMapping.kind === 'error');
     const mapped = await send({id:4,kind:'mapping',expectedRevision:imported.revision,mapping:{column:'TOT_FC',currency:'USD',semantics:'line',reviewed:true}});
     assert.ok(mapped.kind === 'mapped');
     assert.ok((await send({id:5,kind:'export',expectedView:initial.view})).kind === 'error');
+    assert.ok((await send({id:23,kind:'evidence',expectedView:initial.view,group:0,row:0,fieldPage:0})).kind==='error');
     assert.ok((await send({id:51,kind:'export-xlsx',expectedView:initial.view})).kind === 'error');
     const nextView = await send({id:6,kind:'view',filters:{country:'Kenya',importer:'Buyer',product:'B'},page:1});
     assert.ok(nextView.kind === 'viewed');

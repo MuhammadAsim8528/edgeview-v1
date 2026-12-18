@@ -70,3 +70,9 @@ td.grouping { min-width: 8rem; }
   .worksheet-toolbar #counts { flex-basis: 100%; }
   .scroll { max-height: min(480px, 60vh); }
 }
+
+#evidence-panel { margin-top: 1rem; padding: .8rem; border: 1px solid var(--border); min-width: 0; }
+#evidence-fields { margin: .6rem 0; min-width: 0; }
+#evidence-fields dt { font-weight: 600; overflow-wrap: anywhere; }
+#evidence-fields dd { margin: .15rem 0 .7rem; padding: .4rem; white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid #303b3b; }
+#evidence-fields dd[data-blank="true"] { font-style: italic; color: var(--muted); }
