@@ -100,6 +100,8 @@ jobs:
       - run: node scripts/package-launch-check.test.mjs
       - run: node scripts/package-cold-runtime.test.mjs
       - run: node scripts/package-bat-cold-launch.test.mjs
+      - run: node node_modules/playwright/cli.js install chromium --only-shell --no-progress
+      - run: node scripts/package-browser-smoke.test.mjs
       - run: node scripts/generate-sbom.mjs
       - name: Hash release package
         id: release-files

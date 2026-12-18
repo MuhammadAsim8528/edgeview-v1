@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from 'playwright';
+import { unusedTestPort } from './test-server-port.mjs';
+import { verifyPackage } from './verify-package.mjs';
+
+// The actual packed build is used. The separate package cold-runtime and
+// .bat tests already exercise the clean production-only install and launcher.
+const source = process.cwd();
+const zip = path.resolve('../../outputs/EdgeView-V1-Windows.zip');
+const zipSha256 = crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex');
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-browser-smoke-'));
+const installed = path.join(root, 'EdgeView-V1-Windows');
+let server, browser, page, phase = 'extract';
+let serverTail = '';
+let serverError;
+const errors = [], httpFailures = [], blocked = [];
+try {
+  const tar = spawnSync('tar', ['-xf', zip, '-C', root], { encoding: 'utf8', timeout: 120000 });
+  assert.equal(tar.status, 0, tar.stderr || tar.error?.message);
+  verifyPackage(installed, { rejectUnexpected: true });
+  const build = JSON.parse(fs.readFileSync(path.join(installed,'dist/build-info.json'), 'utf8'));
+  const port = await unusedTestPort();
+  const base = 'http://127.0.0.1:' + port;
+  // No credentials, test-data overrides, custom proxies or inherited NODE_OPTIONS.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+    /^(Path|PATHEXT|SystemRoot|WINDIR|ComSpec|SystemDrive|TEMP|TMP|HOME|USERPROFILE|USERNAME|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|ProgramData|ProgramFiles|ProgramW6432)$/i.test(key)));
+  Object.assign(env, { HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'production',
+    NODE_PATH: path.join(source, 'node_modules') });
+  phase = 'start isolated production package';
+  server = spawn(process.execPath, ['dist/server.cjs'], { cwd: installed, env, stdio: ['ignore','pipe','pipe'], windowsHide: true });
+  const capture = chunk => { serverTail = (serverTail + chunk.toString()).slice(-10000); };
+  server.stdout.on('data', capture); server.stderr.on('data', capture);
+  server.once('error', error => { serverError = error; });
+  const deadline = Date.now() + 60000;
+  let health;
+  while (Date.now() < deadline) {
+    if (serverError) throw serverError;
+    assert.equal(server.exitCode, null, 'server exited before startup');
+    let response;
+    try { response = await fetch(base + '/api/health', { signal: AbortSignal.timeout(2000) }); } catch {}
+    if (response?.ok) { health = await response.json(); break; }
+    await delay(250);
+  }
+  assert.equal(health?.app?.pid, server.pid, 'health belongs to a different process or startup failed');
+  assert.equal(fs.realpathSync(health.app.project_root), fs.realpathSync(installed));
+  assert.equal(health.app.runtime_mode, 'production');
+  assert.equal(health.app.build?.buildId, build.buildId);
+  assert.equal(health.database?.status, 'ok');
+  for (const provider of Object.values(health.providers)) assert.equal(provider.configured, false);
+  assert.deepEqual(await (await fetch(base + '/api/files', { signal: AbortSignal.timeout(5000) })).json(), []);
+
+  phase = 'launch headless browser';
+  browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, serviceWorkers: 'block' });
+  await context.route('**/*', route => {
+    const url = route.request().url();
+    if (url.startsWith(base + '/') || url.startsWith('data:') || url.startsWith('blob:')) return route.continue();
+    blocked.push(new URL(url).origin); return route.abort();
+  });
+  page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  page.on('pageerror', error => errors.push('uncaught: ' + error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push('console: ' + message.text()); });
+  page.on('response', response => {
+    if (response.status() >= 400 && response.url().startsWith(base + '/')) httpFailures.push(response.status() + ' ' + response.url().slice(base.length));
+  });
+  page.on('requestfailed', request => {
+    if (request.url().startsWith(base + '/') && request.failure()?.errorText !== 'net::ERR_ABORTED')
+      httpFailures.push(request.failure()?.errorText + ' ' + request.url().slice(base.length));
+  });
+  const visible = locator => locator.waitFor({ state: 'visible' });
+  const present = locator => locator.waitFor({ state: 'attached' });
+  const panel = () => page.getByRole('region', { name: 'Dataset amount mapping' });
+  async function visibleInViewport(locator) {
+    await locator.scrollIntoViewIfNeeded();
+    const bounds = await locator.boundingBox();
+    const viewport = page.viewportSize();
+    assert.ok(bounds && bounds.x >= -1 && bounds.y >= -1 && bounds.x + bounds.width <= viewport.width + 1
+      && bounds.y + bounds.height <= viewport.height + 1, 'control is clipped by viewport: ' + JSON.stringify(bounds));
+  }
+  phase = 'desktop empty start';
+  await page.goto(base, { waitUntil: 'domcontentloaded' });
+  await visible(page.getByText('No File Loaded in File Viewer', { exact: true }));
+  await present(page.locator('#file-upload-input'));
+  await visibleInViewport(page.locator('#toggle-sidebar-btn'));
+
+  phase = 'synthetic upload and source review';
+  await page.locator('#file-upload-input').setInputFiles({ name: 'edgeview-browser-qa.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('Date,Importer,Exporter,Country,Item,Invoice_No,TOT_FC\n' +
+      '2026-01-01,QA Alpha,QA Supplier,Niger,QA Product One,QA-01,100.000001\n' +
+      '2026-01-01,QA Alpha,QA Supplier,Niger,QA Product Two,QA-01,100.000002\n' +
+      '2026-01-01,QA Alpha,QA Supplier,Nigeria,QA Product Three,QA-01,300\n') });
+  await visible(panel());
+  await panel().getByRole('button',{ name: 'Review amounts' }).click();
+  await panel().getByLabel('Original amount column').selectOption('TOT_FC');
+  await panel().getByLabel('Currency of this column').selectOption('USD');
+  await panel().getByLabel('Meaning of the amount').selectOption('line');
+  const save = panel().getByRole('button',{ name: 'Save reviewed mapping' });
+  assert.equal(await save.isEnabled(), false, 'unconfirmed mapping must not save');
+  await panel().getByRole('checkbox').check();
+  await save.click();
+  await visible(panel().getByText('Reviewed mapping saved.', { exact: false }));
+  const groupedRow = page.locator('tr').filter({ hasText: 'QA Product One' }).filter({ hasText: 'QA Product Two' });
+  await visible(groupedRow.getByText('200.000003', { exact: true }));
+  assert.equal(await groupedRow.count(), 1);
+  await visible(groupedRow.getByText('2 items grouped (identified)', { exact: true }));
+
+  phase = 'country-scoped Stats and real CSV download';
+  await page.locator('#nav-tab-stats').click();
+  const country = page.locator('select').filter({ has: page.locator('option[value="Niger"]') });
+  await country.selectOption('Niger');
+  const importer = page.locator('select').filter({ has: page.locator('option[value="QA Alpha"]') });
+  await importer.selectOption('QA Alpha');
+  await visible(page.getByText('Stats for: QA Alpha',{ exact: true }));
+  const exactAmount = page.locator('[title="$200.000003"]').first();
+  await visible(exactAmount);
+  await page.getByRole('button',{ name: 'Export Selected Scope & Invoices' }).click();
+  const proceed = page.getByRole('button',{ name: 'Proceed / Export', exact: true });
+  await visible(proceed);
+  const downloaded = page.waitForEvent('download', { timeout: 30000 });
+  await proceed.click();
+  const download = await downloaded;
+  assert.match(download.suggestedFilename(), /\.csv$/i);
+  const csv = fs.readFileSync(await download.path(), 'utf8');
+  assert.match(csv, /"QA-01"/);
+  assert.match(csv, /"QA Product One, QA Product Two"/);
+  assert.match(csv, /"200\.000003"/);
+  assert.doesNotMatch(csv, /Nigeria|QA Product Three/);
+  await proceed.waitFor({ state: 'hidden' });
+
+  phase = 'narrow workspace sanity';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visibleInViewport(page.locator('#toggle-sidebar-btn'));
+  // Existing UI uses a collapsible navigation rail; collapse it on small viewports.
+  await page.locator('#toggle-sidebar-btn').click();
+  await page.locator('#nav-tab-files').click();
+  await panel().getByRole('button',{ name: 'Change mapping' }).click();
+  await visibleInViewport(panel().getByLabel('Original amount column'));
+  await visibleInViewport(panel().getByLabel('Currency of this column'));
+  await visibleInViewport(panel().getByLabel('Meaning of the amount'));
+  assert.equal(await panel().getByRole('button',{ name: 'Save reviewed mapping' }).isEnabled(), false);
+  await page.getByRole('button',{ name: 'Close review' }).click();
+
+  assert.deepEqual(errors, [], 'uncaught browser errors');
+  assert.deepEqual(httpFailures, [], 'local HTTP failures');
+  assert.deepEqual(blocked, [], 'unexpected non-loopback requests were blocked');
+  console.log(JSON.stringify({ passed: true, zipSha256, buildId: build.buildId,
+    browser: browser.version(), platform: process.platform,
+    evidence: 'Fresh production package; desktop empty start; real upload; confirmed source mapping; exact grouped row, selected country Stats and browser CSV with original invoice; narrow view with collapsed navigation rail; no browser errors. Uses preinstalled checkout dependencies; separate cold package tests prove clean locked install.' }));
+} catch (error) {
+  console.error('Failed stage: ' + phase);
+  console.error('Browser diagnostics', JSON.stringify({ errors, httpFailures, blocked }));
+  console.error('Server diagnostic tail:\n' + serverTail);
+  if (page) console.error('Page text (synthetic data only): ' + (await page.locator('body').innerText({ timeout: 3000 }).catch(()=>'unavailable')).slice(-4000));
+  throw error;
+} finally {
+  if (browser) await browser.close();
+  if (server && server.exitCode === null && server.signalCode === null && !serverError) {
+    const stopped = new Promise(resolve => server.once('exit', resolve));
+    server.kill('SIGTERM');
+    const ended = await Promise.race([stopped.then(()=>true), delay(10000, false)]);
+    if (!ended) { server.kill('SIGKILL'); await stopped; }
+  }
+  fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}
