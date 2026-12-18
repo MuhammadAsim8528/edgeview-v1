@@ -1,4 +1,5 @@
 import fs from 'fs';
+import type { ReviewedAmountMapping } from './amount_mapping';
 import path from 'path';
 import crypto from 'crypto';
 import { computeSummary, SummaryResult } from './summary';
@@ -18,6 +19,8 @@ export interface FileRecord {
   size: number;
   upload_time: string;
   columns: string[];
+  source_columns?: string[];
+  amount_mapping?: ReviewedAmountMapping | null;
   rows: Record<string, any>[];
   summary: SummaryResult;
   raw_text?: string;

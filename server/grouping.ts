@@ -166,17 +166,25 @@ function readDecimal(row: Row, keys: readonly string[]): Decimal | null {
 
 export interface ShipmentGroupingOptions {
   /** Must come from an explicit, reviewed dataset mapping, never inferred from equal amounts. */
-  amountSemantics?: 'line' | 'repeated-header';
+  amountSemantics?: 'line' | 'repeated-header' | 'unknown';
   /** An explicitly selected source field can resolve conflicting alias columns. */
   amountColumn?: string;
   /** Explicitly reviewed dataset mapping that says the selected field is USD. */
-  amountCurrency?: 'USD';
+  amountCurrency?: 'USD' | 'non-USD' | 'unknown';
+  /** Internal projection switch: preserve one derived row per source line. */
+  groupRows?: boolean;
 }
 
 function readAmount(row: Row, options: ShipmentGroupingOptions): { value: Decimal | null; reason: string } {
+  if (options.amountCurrency === 'unknown') return { value: null, reason: 'unknown-currency' };
+  if (options.amountCurrency === 'non-USD') return { value: null, reason: 'non-usd-currency' };
   if (options.amountColumn) {
-    const raw = clean(row[options.amountColumn]);
+    const raw = Object.hasOwn(row, options.amountColumn) ? clean(row[options.amountColumn]) : '';
     if (!raw) return { value: null, reason: 'missing-or-conflicting-value' };
+    const explicitRowCurrencies = valuesFor(row, CURRENCY_KEYS).map(value => value.toUpperCase());
+    if (!isUsdHeading(options.amountColumn) && explicitRowCurrencies.some(value => value !== 'USD')) {
+      return { value: null, reason: 'conflicting-currency-evidence' };
+    }
     const currencyKnown = isUsdHeading(options.amountColumn)
       || options.amountCurrency === 'USD' || rowCurrency(row) === 'USD';
     if (!currencyKnown) return { value: null, reason: 'unknown-currency' };
@@ -236,10 +244,10 @@ export function groupShipmentRows(rows: Row[], options: ShipmentGroupingOptions 
     let key = JSON.stringify(['row', row.sourceIndex]);
     if (row.conflict) {
       status = 'review';
-    } else if (row.hasStrongIdentity && hasParties) {
+    } else if (options.groupRows !== false && row.hasStrongIdentity && hasParties) {
       status = 'identified';
       key = JSON.stringify(['identified', row.context, row.identity]);
-    } else if (completeDay && !row.identity.some(Boolean) && !contextsWithIds.has(row.context)) {
+    } else if (options.groupRows !== false && completeDay && !row.identity.some(Boolean) && !contextsWithIds.has(row.context)) {
       status = 'inferred';
       key = JSON.stringify(['inferred', row.context]);
     }
@@ -248,6 +256,24 @@ export function groupShipmentRows(rows: Row[], options: ShipmentGroupingOptions 
     else groups.set(key, { status, rows: [row] });
   }
 
+  // If distinct scoped groups share an authoritative document reference, a
+  // repeated header may cover more than one group. Never count it twice.
+  const ambiguousHeaderGroups = new Set<{status: string; rows: PreparedRow[]}>();
+  if (options.amountSemantics === 'repeated-header' && options.groupRows !== false) {
+    const firstGroupForIdentity = new Map<string, {status: string; rows: PreparedRow[]}>();
+    for (const group of groups.values()) {
+      const first = group.rows[0];
+      for (let i = 0; i < 5; i++) {
+        if (!first.identity[i]) continue;
+        const key = JSON.stringify([first.context, i, first.identity[i]]);
+        const previous = firstGroupForIdentity.get(key);
+        if (previous && previous !== group) {
+          ambiguousHeaderGroups.add(previous);
+          ambiguousHeaderGroups.add(group);
+        } else firstGroupForIdentity.set(key, group);
+      }
+    }
+  }
   return Array.from(groups.values(), group => {
     const first = group.rows[0];
     const items = Array.from(new Set(group.rows.map(row => clean(row.display.Item)).filter(Boolean)));
@@ -257,12 +283,15 @@ export function groupShipmentRows(rows: Row[], options: ShipmentGroupingOptions 
     const fullyKnown = amounts.every(result => result.value !== null);
     if (fullyKnown) {
       const values = amounts.map(result => result.value as Decimal);
-      if (values.length === 1 || options.amountSemantics === 'line') {
-        amount = sumDecimal(values);
-      } else if (options.amountSemantics === 'repeated-header') {
+      if (options.amountSemantics === 'unknown') {
+        amountReason = 'unknown-semantics';
+      } else if (options.amountSemantics === 'repeated-header' && options.groupRows !== false) {
         if (group.status !== 'identified') amountReason = 'inferred-header-identity';
+        else if (ambiguousHeaderGroups.has(group)) amountReason = 'ambiguous-header-identity';
         else if (!values.every(value => decimalText(value) === decimalText(values[0]))) amountReason = 'conflicting-header-totals';
         else amount = values[0];
+      } else if (values.length === 1 || options.amountSemantics === 'line') {
+        amount = sumDecimal(values);
       } else {
         amountReason = 'unknown-semantics';
       }
@@ -288,7 +317,7 @@ export function groupShipmentRows(rows: Row[], options: ShipmentGroupingOptions 
       date: first.date, country: first.country, importer: first.importer, exporter: first.exporter,
       total_fc_usd: total, item: items.join(', '),
       _groupCount: group.rows.length,
-      _isGroupedRow: true,
+      _isGroupedRow: options.groupRows !== false,
       _edgeview_grouping_status: group.status,
       _edgeview_amount_status: amount === null ? 'review' : 'known',
       _edgeview_amount_reason: amount === null ? amountReason : null,

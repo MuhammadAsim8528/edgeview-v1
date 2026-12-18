@@ -7,13 +7,15 @@ import { createServer as createViteServer } from 'vite';
 import { db } from './server/db';
 import { parseFile } from './server/parsers';
 import { normalizeRow } from './server/grouping';
-import { fileViewRevision, selectFileViewRows, resolveFileExportSource, validateFileExportSource } from './server/file_view';
+import { selectDatasetView, resolveFileExportSource, validateFileExportSource } from './server/file_view';
+import { fileAmountMapping, reviewAmountMapping, AmountMappingError } from './server/amount_mapping';
 import { projectShipmentRows, STATS_COLUMNS } from './server/stats_projection';
 import { computeSummary } from './server/summary';
 import { statsRouter } from './server/stats_router';
 import { uploadRouter } from './server/routes/upload';
 import {
   saveFileToDb,
+  persistFileAmountMapping,
   loadAllFilesFromDb,
   getHistoryFilesFromDb,
   computeFileHash,
@@ -368,6 +370,29 @@ app.post(['/api/files/:id/save-to-history', '/api/stats/save-to-history'], async
   }
 });
 
+// File-scoped reviewed source amount interpretation, never a source-data mutation.
+app.get('/api/files/:id/amount-mapping', (req, res) => {
+  const file = db.files.get(req.params.id);
+  if (!file) return res.status(404).json({ error: 'Selected file no longer exists.' });
+  try { return res.json(fileAmountMapping(file)); }
+  catch { return res.status(500).json({ error: 'Could not inspect original source headings.' }); }
+});
+
+app.put('/api/files/:id/amount-mapping', (req, res) => {
+  const file = db.files.get(req.params.id);
+  if (!file) return res.status(404).json({ error: 'Selected file no longer exists.' });
+  try {
+    const mapping = reviewAmountMapping(file, req.body);
+    // Publish only after durable persistence; no asynchronous interleaving here.
+    persistFileAmountMapping(file, mapping);
+    file.amount_mapping = mapping;
+    return res.json(fileAmountMapping(file));
+  } catch (err: any) {
+    if (err instanceof AmountMappingError) return res.status(err.status).json({ error: err.message });
+    return res.status(507).json({ error: 'Could not durably save the amount mapping. No in-memory change was published.' });
+  }
+});
+
 // Optimized Paginated Data Endpoint with filter, sort, limit, offset & grouping support
 app.get('/api/files/:id/data', (req, res) => {
   try {
@@ -380,7 +405,8 @@ app.get('/api/files/:id/data', (req, res) => {
     const offset = req.query.offset === undefined ? 0 : Number(req.query.offset);
     if ((req.query.limit !== undefined && (typeof req.query.limit !== 'string' || !/^\d+$/.test(req.query.limit))) || !Number.isInteger(limit) || limit < 1 || limit > 1000
       || (req.query.offset !== undefined && (typeof req.query.offset !== 'string' || !/^\d+$/.test(req.query.offset))) || !Number.isSafeInteger(offset) || offset < 0) return res.status(400).json({ error: 'Pagination requires limit 1–1000 and a non-negative integer offset.' });
-    const rows = selectFileViewRows(file.rows || [], req.query);
+    const projection = selectDatasetView(file, req.query);
+    const rows = projection.rows;
     const paginatedRows = rows.slice(offset, offset + limit);
 
     res.json({
@@ -389,7 +415,8 @@ app.get('/api/files/:id/data', (req, res) => {
       name: file.name,
       total_count: rows.length,
       total_rows: rows.length,
-      view_revision: fileViewRevision(rows, file.columns),
+      view_revision: projection.revision,
+      mapping_revision: projection.state.mapping_revision,
       limit,
       offset,
       columns: file.columns,

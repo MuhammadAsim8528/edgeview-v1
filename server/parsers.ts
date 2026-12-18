@@ -5,6 +5,7 @@ import { checkTextColumnCount, TextParseBudget, TextParseLimitError, TEXT_PARSE_
 export interface ParsedResult {
   file_type: 'NVL' | 'DBF' | 'CSV' | 'Excel' | 'DOCX' | 'Unknown';
   columns: string[];
+  source_columns?: string[];
   rows: Record<string, any>[];
   raw_text?: string;
   doc_tables?: Array<{ title?: string; rows: string[][] }>;
@@ -18,7 +19,7 @@ export interface ParsedResult {
  * key2 = "value2"
  * <blank line or '---' for new record>
  */
-export function parseNVL(content: string): { columns: string[]; rows: Record<string, any>[] } {
+export function parseNVL(content: string): { columns: string[]; source_columns?: string[]; rows: Record<string, any>[] } {
   try {
     if (!content || typeof content !== 'string' || !content.trim()) {
       return { columns: ['Date', 'Item', 'Importer', 'Exporter', 'Total Value (USD)', 'Agent'], rows: [] };
@@ -95,6 +96,7 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
     }
 
     const sourceHeadings = new Set(headers);
+    const originalHeadings = hasHeader ? [...headers] : [];
     const rows: Record<string, any>[] = [];
     const budget = new TextParseBudget();
     const allColsSet = new Set<string>();
@@ -166,6 +168,7 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
             currentRecord[key] = val;
           }
           allColsSet.add(key);
+          if (!originalHeadings.includes(key)) originalHeadings.push(key);
           if (columnMapping[key]) allColsSet.add(columnMapping[key]);
         }
       }
@@ -190,6 +193,7 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
 
     return {
       columns: Array.from(allColsSet),
+      source_columns: originalHeadings,
       rows: finalRows,
     };
   } catch (err) {
@@ -652,6 +656,7 @@ export async function parseFile(
       return {
         file_type: 'NVL',
         columns: Array.from(colsSet),
+        source_columns: dbfRes.columns,
         rows: normRows,
       };
     }
@@ -666,9 +671,11 @@ export async function parseFile(
 
     let nvlCols: string[] = [];
     let nvlRows: Record<string, any>[] = [];
+    let nvlSourceCols: string[] = [];
     try {
       const res = parseNVL(latin1Text);
       nvlCols = res.columns || [];
+      nvlSourceCols = res.source_columns || [];
       nvlRows = res.rows || [];
     } catch (e) {
       if (e instanceof TextParseLimitError) throw e;
@@ -681,6 +688,7 @@ export async function parseFile(
       return {
         file_type: 'NVL',
         columns: Array.from(colsSet),
+        source_columns: nvlSourceCols,
         rows: normRows,
         raw_text: latin1Text,
       };
@@ -703,6 +711,7 @@ export async function parseFile(
     return {
       file_type: 'NVL',
       columns: Array.from(colsSet),
+      source_columns: [], // regex fallback names are inferred, not original headings
       rows: normRows,
       raw_text: latin1Text,
     };
@@ -716,6 +725,7 @@ export async function parseFile(
     return {
       file_type: 'DBF',
       columns: Array.from(colsSet),
+      source_columns: columns,
       rows: normRows,
     };
   }
@@ -753,6 +763,7 @@ export async function parseFile(
       return {
         file_type: 'Excel',
         columns,
+        source_columns: [...columns],
         rows: normalizeRowsList(rows),
       };
     } catch (err: any) {
@@ -808,6 +819,7 @@ export async function parseFile(
     return {
       file_type: 'CSV',
       columns: headers,
+      source_columns: [...headers],
       rows: normalizeRowsList(rows),
       raw_text: text,
     };
@@ -874,6 +886,7 @@ export async function parseFile(
       return {
         file_type: 'DOCX',
         columns,
+        source_columns: [...columns],
         rows: normalizeRowsList(rows),
         raw_text: rawText,
         doc_tables: docTables,

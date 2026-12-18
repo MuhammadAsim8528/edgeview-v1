@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { fileViewRevision, resolveFileExportSource, selectFileViewRows, validateFileExportSource } from '../file_view';
+import { resolveFileExportSource, selectDatasetView, validateFileExportSource } from '../file_view';
 import { processExportRequest } from '../export_manager';
 
 const records = [
@@ -18,8 +18,8 @@ assert.ok(csv.includes('"12.000001"'));
 assert.ok(csv.includes('"do not replace blank"'));
 assert.ok(!csv.includes('N/A'));
 const filters = { country: 'Kenya', group_shipments: 'false' };
-const rows = selectFileViewRows(records, filters);
-const filtered = { fileId: 'fixture', mode: 'view' as const, expectedCount: rows.length, revision: fileViewRevision(rows, file.columns), filters };
+const selected = selectDatasetView(file, filters);
+const filtered = { fileId: 'fixture', mode: 'view' as const, expectedCount: selected.rows.length, revision: selected.revision, filters };
 validateFileExportSource(filtered);
 assert.equal(resolveFileExportSource(file, filtered).records.length, 1);
 assert.equal(resolveFileExportSource(file, filtered).records[0].Item, 'Aspirin');

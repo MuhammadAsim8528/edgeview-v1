@@ -1,4 +1,4 @@
-import { normalizeCountryExact } from '../src/utils/countryNormalizer';
+import { canonicalCountryNames, interpretExplicitCountryCode, normalizeCountryExact } from '../src/utils/countryNormalizer';
 
 export interface DomainEvidence {
   url: string;
@@ -140,25 +140,67 @@ function countryVariants(country: string): string[] {
   return [...names].filter(Boolean);
 }
 
-function countryMentions(evidenceText: string, variants: string[]): string[] {
-  // Complete words and longest phrases first: Nigeria is not Niger;
-  // South Sudan is not Sudan, and northern/southern branches stay distinct.
-  const names = [...new Set([...Object.keys(COUNTRY_SUFFIXES), ...variants])]
+// Some country-code TLDs are also routinely used as international brand
+// domains. Do not interpret those suffixes as either local or foreign location
+// proof in the absence of independent geographic evidence.
+const NON_GEOGRAPHIC_CC_SUFFIXES = new Set([
+  'ai', 'as', 'bz', 'cc', 'co', 'fm', 'io', 'la', 'me', 'nu', 'sc', 'tv', 'ws',
+]);
+
+function normalizedGeographicText(value: string): string {
+  return value.normalize('NFKC').toLowerCase().replace(/[’']/g, "'").replace(/[\s\-]+/g, ' ').trim();
+}
+
+function escapePattern(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function countryMentions(evidenceText: string, variants: string[], companyName: string): string[] {
+  // Use complete canonical country names (not short codes like "in" or "us")
+  // and longest phrase first: Nigeria != Niger, South Sudan != Sudan.
+  const names = [...new Set([
+    ...canonicalCountryNames(),
+    ...Object.keys(COUNTRY_SUFFIXES),
+    ...Object.values(COUNTRY_ALIASES).flat(),
+    ...variants,
+  ].map(normalizedGeographicText))]
     .filter(name => name.length >= 4)
     .sort((a, b) => b.length - a.length);
-  const pattern = names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-  const normalizedEvidence = evidenceText.replace(/[\s\-]+/g, ' ');
-  return [...normalizedEvidence.matchAll(new RegExp(`\\b(?:${pattern})\\b`, 'gi'))].map(match => match[0].toLowerCase());
+  const pattern = names.map(escapePattern).join('|');
+  let normalizedEvidence = normalizedGeographicText(evidenceText);
+  // Country-shaped brand tokens (e.g. Jordan Biologics) are not location
+  // evidence when they are part of the complete company name. Also support
+  // the usual omission of a trailing legal suffix in search result titles.
+  const companyTokens = companyName.match(/[\p{L}\p{N}]+/gu) || [];
+  const suffixless = [...companyTokens];
+  const legalSuffixes = /^(?:limited|ltd|incorporated|inc|private|pvt|plc|llc|corporation|corp|company|co)$/i;
+  while (suffixless.length && legalSuffixes.test(suffixless.at(-1) || '')) suffixless.pop();
+  for (const tokens of [companyTokens, suffixless]) {
+    if (tokens.length < 2) continue;
+    const companyPattern = tokens.map(escapePattern).join('[^\\p{L}\\p{N}]+');
+    normalizedEvidence = normalizedEvidence.replace(new RegExp(`(?<![\\p{L}\\p{N}])${companyPattern}(?![\\p{L}\\p{N}])`, 'giu'), ' ');
+  }
+  return [...normalizedEvidence.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`, 'giu'))].map(match => normalizedGeographicText(match[0]));
+}
+
+function geographicSuffixCountry(domain: string): string {
+  const suffix = domain.split('.').at(-1) || '';
+  if (suffix.length !== 2 || NON_GEOGRAPHIC_CC_SUFFIXES.has(suffix)) return '';
+  // The United Kingdom uses .uk, while ISO 3166-1 uses GB.
+  return suffix === 'uk' ? 'united kingdom' : interpretExplicitCountryCode(suffix).toLowerCase();
 }
 
 function countrySuffixSupported(domain: string, country: string): boolean {
   const suffix = domain.split('.').at(-1) || '';
-  return countryVariants(country).some(variant => (COUNTRY_SUFFIXES[variant] || []).includes(suffix));
+  if (NON_GEOGRAPHIC_CC_SUFFIXES.has(suffix)) return false;
+  const suffixCountry = geographicSuffixCountry(domain);
+  return countryVariants(country).some(variant =>
+    Boolean(suffixCountry && normalizeCountryExact(variant).toLowerCase() === suffixCountry)
+    || (COUNTRY_SUFFIXES[variant] || []).includes(suffix));
 }
 
 function knownForeignSuffix(domain: string, country: string): boolean {
-  const suffix = domain.split('.').at(-1) || '';
-  return Object.values(COUNTRY_SUFFIXES).some(suffixes => suffixes.includes(suffix)) && !countrySuffixSupported(domain, country);
+  return Boolean(geographicSuffixCountry(domain)) && !countrySuffixSupported(domain, country);
 }
 
 export function resolveOfficialDomain(companyName: string, country: string, evidence: DomainEvidence[]): DomainResolution {
@@ -199,8 +241,8 @@ export function resolveOfficialDomain(companyName: string, country: string, evid
     const identityRatio = distinctive.length ? titleMatches.length / distinctive.length : 0;
     if (identityRatio >= 0.75) { score += 25; reasons.push('search evidence strongly matches company identity'); }
     else if (identityRatio >= 0.5) { score += 12; reasons.push('search evidence partly matches company identity'); }
-    const mentions = countryMentions(evidenceText, variants);
-    const targetMentioned = mentions.some(mention => variants.includes(mention));
+    const mentions = countryMentions(evidenceText, variants, primaryCompanyName);
+    const targetMentioned = mentions.some(mention => variants.includes(mention) || variants.includes(normalizeCountryExact(mention).toLowerCase()));
     if (targetMentioned) { score += 8; reasons.push('search evidence mentions target country'); }
     const providers = new Set(items.map(item => item.provider).filter(Boolean));
     if (providers.size >= 2) { score += 10; reasons.push('supported by multiple search providers'); }
@@ -239,7 +281,7 @@ export function resolveOfficialDomain(companyName: string, country: string, evid
     const topRanked = items.some(item => Number(item.rank || 99) <= 3);
     // The country-neutral fallback is not valid when evidence explicitly points
     // elsewhere. Reject rather than confuse same-name entities in two markets.
-    const foreignGeographicEvidence = knownForeignSuffix(domain, country) || mentions.some(mention => !variants.includes(mention));
+    const foreignGeographicEvidence = knownForeignSuffix(domain, country) || mentions.some(mention => !variants.includes(mention) && !variants.includes(normalizeCountryExact(mention).toLowerCase()));
     const exactGlobalIdentity = sufficientlySpecificDomain
       && !foreignGeographicEvidence
       && (compactMatch || coreCompactMatch || exactShortIndustryBrand)

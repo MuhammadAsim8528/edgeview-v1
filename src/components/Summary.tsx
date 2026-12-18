@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Table,
   Building2,
@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { ParsedFile } from '../types';
 import { GlobalExportPayload } from './GlobalExportModal';
-import { formatCurrency, formatFullCurrency } from '../utils/formatters';
+import { safeFetchJson } from '../utils/safeFetch';
+import { AmountMappingPanel } from './AmountMappingPanel';
 
 interface SummaryProps {
   file: ParsedFile | null;
@@ -21,6 +22,27 @@ interface SummaryProps {
 }
 
 export const Summary: React.FC<SummaryProps> = ({ file, onOpenExport }) => {
+  const [mappingEpoch, setMappingEpoch] = useState(0);
+  const [snapshot, setSnapshot] = useState<{ fileId: string; epoch: number; revision: string; filters: Record<string, string>; count: number; total: string | null } | null>(null);
+  const [analysisError, setAnalysisError] = useState('');
+  const currentSnapshot = snapshot?.fileId === file?.id && snapshot?.epoch === mappingEpoch ? snapshot : null;
+  useEffect(() => {
+    setSnapshot(null); setAnalysisError('');
+    if (!file?.id) return;
+    const controller = new AbortController();
+    void safeFetchJson<any>('/api/stats/files/' + encodeURIComponent(file.id) + '/analysis', { signal: controller.signal }).then(result => {
+      if (controller.signal.aborted) return;
+      if (!result.ok || !result.data) {
+        setAnalysisError(result.error || 'Could not load grouped totals.');
+        return;
+      }
+      setSnapshot({ fileId: file.id, epoch: mappingEpoch, revision: result.data.overview_view_revision,
+        filters: result.data.overview_view_filters, count: result.data.overview.total_records,
+        total: result.data.overview.total_value_decimal });
+    });
+    return () => controller.abort();
+  }, [file?.id, mappingEpoch]);
+
   if (!file) {
     return (
       <div className="bg-[#1a1a1a] rounded-xl border border-[#262626] p-12 text-center text-[#9ca3af] shadow-xs">
@@ -30,14 +52,6 @@ export const Summary: React.FC<SummaryProps> = ({ file, onOpenExport }) => {
   }
 
   const { summary } = file;
-
-  const formatUSD = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: 2,
-    }).format(amount);
-  };
 
   return (
     <div className="space-y-6">
@@ -50,23 +64,29 @@ export const Summary: React.FC<SummaryProps> = ({ file, onOpenExport }) => {
 
         {onOpenExport && (
           <button
-            onClick={async () => {
+            disabled={!currentSnapshot}
+            onClick={() => {
+              if (!currentSnapshot) return;
               onOpenExport({
                 dataset: 'summary',
                 title: `Dataset Summary: ${file.name}`,
                 records: [],
-                fileSource: { fileId: file.id, mode: 'raw', expectedCount: file.summary.total_rows },
+                fileSource: { fileId: file.id, mode: 'view', expectedCount: currentSnapshot.count, revision: currentSnapshot.revision, filters: currentSnapshot.filters },
                 filenamePrefix: `EdgeView_Summary_${file.name.replace(/\.[^/.]+$/, '')}`,
               });
             }}
             className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-[#10b981] hover:bg-[#0ea5e9] text-white font-semibold text-xs transition-colors shadow-xs cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 text-white" />
-            <span>Export Summary Data</span>
+            <span>Export grouped records</span>
           </button>
         )}
       </div>
 
+      <AmountMappingPanel key={file.id} fileId={file.id} onChanged={() => {
+        setSnapshot(null); setMappingEpoch(epoch => epoch + 1);
+      }} />
+      {analysisError && <div role="alert" className="text-rose-400 text-xs">{analysisError}</div>}
       {/* Overview Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Rows Card */}
@@ -115,12 +135,12 @@ export const Summary: React.FC<SummaryProps> = ({ file, onOpenExport }) => {
           </span>
           <div
             className="text-3xl font-light mt-1 tracking-tight text-[#10b981] font-mono truncate"
-            title={formatFullCurrency(summary.total_cost_usd)}
+            title={currentSnapshot?.total ?? 'Amount review required'}
           >
-            {formatCurrency(summary.total_cost_usd)}
+            {currentSnapshot ? currentSnapshot.total === null ? 'Needs review' : '$' + currentSnapshot.total : '—'}
           </div>
           <span className="text-xs text-[#9ca3af] mt-1 block font-sans">
-            Aggregated trade value
+            Reviewed grouped import/export value
           </span>
         </div>
       </div>

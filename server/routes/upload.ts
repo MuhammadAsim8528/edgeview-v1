@@ -8,6 +8,7 @@ import {
   computeFileHash,
   findFileByHash,
   deleteFileFromHistory,
+  persistVerifiedLegacySourceColumns,
 } from '../sqlite_persistence';
 
 export const uploadRouter = express.Router();
@@ -96,14 +97,34 @@ async function handleUpload(req: express.Request, res: express.Response) {
     try {
       const existingFile = await findFileByHash(fileHash);
       if (existingFile) {
-        db.files.set(existingFile.id, existingFile);
-        db.syncCompaniesFromFiles();
+        let headingWarning: string | undefined;
+        if (existingFile.source_columns === undefined) {
+          try {
+            const fresh = await parseFile(originalName, buffer);
+            if (fresh.error) throw new Error('Original file could not be parsed safely.');
+            existingFile.source_columns = persistVerifiedLegacySourceColumns(existingFile, fresh);
+          } catch {
+            // Duplicate verification is non-destructive. A legacy parser may
+            // have changed source cell values; never overwrite the old rows.
+            headingWarning = 'Original source headings could not be verified against the stored rows; existing data was retained.';
+          }
+        }
+        // Re-read durable metadata after the async original-file parser. Do
+        // not publish an older mapping, nor resurrect a concurrently deleted file.
+        const current = await findFileByHash(fileHash);
+        if (!current || current.id !== existingFile.id) {
+          return res.status(409).json({ success: false, error: 'Dataset changed during duplicate verification. Refresh and retry.' });
+        }
+        db.files.set(current.id, current);
+        try { db.syncCompaniesFromFiles(); }
+        catch (syncErr) { console.warn('Sync companies warning during duplicate lookup:', syncErr); }
         return res.status(200).json({
           success: true,
-          data: existingFile,
+          data: current,
           duplicate: true,
           message: 'File already exists in database',
-          ...existingFile,
+          warning: headingWarning,
+          ...current,
         });
       }
     } catch (hashErr) {
@@ -152,6 +173,7 @@ async function handleUpload(req: express.Request, res: express.Response) {
       size: req.file.size,
       upload_time: new Date().toISOString(),
       columns: parsed.columns || [],
+      source_columns: parsed.source_columns,
       rows: parsed.rows || [],
       summary,
       raw_text: parsed.raw_text,

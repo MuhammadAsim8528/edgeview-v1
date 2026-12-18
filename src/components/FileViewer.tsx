@@ -26,6 +26,7 @@ import {
   Database,
 } from 'lucide-react';
 import { ParsedFile } from '../types';
+import { AmountMappingPanel } from './AmountMappingPanel';
 import { GlobalExportPayload } from './GlobalExportModal';
 
 interface FileViewerProps {
@@ -502,6 +503,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [viewMode, setViewMode] = useState<'table' | 'text'>('table');
+  const [mappingEpoch, setMappingEpoch] = useState(0);
 
   // Shipment Grouping and Granular Filters State
   const [isGrouped, setIsGrouped] = useState<boolean>(true);
@@ -527,7 +529,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
     start_date: startDate, end_date: endDate,
     ...(sortColumn ? { sort_by: sortColumn, sort_dir: sortDirection } : {}),
   };
-  const viewKey = JSON.stringify([file?.id, currentPage, pageSize, viewFilters]);
+  const viewKey = JSON.stringify([file?.id, currentPage, pageSize, viewFilters, mappingEpoch]);
   const viewIsCurrent = serverView?.key === viewKey;
 
   useEffect(() => {
@@ -574,6 +576,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
     return () => { isMounted = false; };
   }, [
     file?.id,
+    mappingEpoch,
     isServerSide,
     currentPage,
     pageSize,
@@ -829,6 +832,11 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
         </div>
       )}
 
+      {file.id && <AmountMappingPanel key={file.id} fileId={file.id} onChanged={() => {
+        setServerView(null);
+        setCurrentPage(1);
+        setMappingEpoch(epoch => epoch + 1);
+      }} />}
       {/* Viewer Header Toolbar */}
       <div className="p-4 bg-[#262626] border-b border-[#333333] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center space-x-3 flex-wrap gap-y-2">

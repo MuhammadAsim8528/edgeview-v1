@@ -1,7 +1,8 @@
-import { fileViewRevision, selectFileViewRows } from './file_view';
+import { selectDatasetView, fileViewRevision } from './file_view';
+import { fileAmountMapping, type AmountMappingFile } from './amount_mapping';
 
 type Row = Record<string, any>;
-type FileData = { id: string; rows: Row[]; columns: string[] };
+type FileData = AmountMappingFile;
 
 export const STATS_COLUMNS = [
   { key: 'date', header: 'Date' }, { key: 'invoice_no', header: 'Invoice' },
@@ -83,7 +84,10 @@ function percent(value: number | null, total: number | null) {
 }
 
 export function fileStatsAnalysis(file: FileData, filters: { country?: string; importer?: string; start_date?: string; end_date?: string }) {
-  const allRows = projectShipmentRows(selectFileViewRows(file.rows, { group_shipments: 'true' }));
+  const mappingState = fileAmountMapping(file);
+  const overviewFilters = { group_shipments: 'true' };
+  const overviewView = selectDatasetView(file, overviewFilters, mappingState);
+  const allRows = projectShipmentRows(overviewView.rows);
   const overview = {
     ...totalFor(allRows), total_records: allRows.length,
     total_countries: new Set(allRows.map(row => row.country).filter(c => c !== 'Unknown')).size,
@@ -105,7 +109,7 @@ export function fileStatsAnalysis(file: FileData, filters: { country?: string; i
   const importer = text(filters.importer);
   const viewFilters = { group_shipments: 'true', country, importer, start_date: text(filters.start_date), end_date: text(filters.end_date) };
   const selectedRows = countryRows.length && importer
-    ? selectFileViewRows(file.rows, viewFilters) : [];
+    ? selectDatasetView(file, viewFilters, mappingState).rows : [];
   const shipments = projectShipmentRows(selectedRows, file.rows);
   const total = totalFor(shipments);
   const summary = {
@@ -130,5 +134,7 @@ export function fileStatsAnalysis(file: FileData, filters: { country?: string; i
   products.sort((a, b) => (b.total_value ?? -Infinity) - (a.total_value ?? -Infinity));
   exporters.sort((a, b) => (b.total_value ?? -Infinity) - (a.total_value ?? -Infinity));
   return { overview, countries, importers, summary, products, exporters, shipments,
-    view_filters: viewFilters, view_revision: fileViewRevision(selectedRows, file.columns) };
+    view_filters: viewFilters, view_revision: fileViewRevision(selectedRows, file.columns, mappingState),
+    amount_mapping: mappingState.mapping, mapping_revision: mappingState.mapping_revision,
+    overview_view_revision: overviewView.revision, overview_view_filters: overviewFilters };
 }

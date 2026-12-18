@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { FileRecord } from './db';
+import { amountSourceRevision, fileAmountMapping, AmountMappingError, verifyLegacySourceColumns, type ReviewedAmountMapping } from './amount_mapping';
 import { computeSummary } from './summary';
 import { getJsonPersistencePath, getJsonLegacyPersistencePath, isTestProcess } from './db_paths';
 
@@ -24,6 +25,8 @@ export interface UploadedFileRecord {
   size: number;
   file_data: {
     columns?: any[];
+    source_columns?: string[];
+    amount_mapping?: ReviewedAmountMapping | null;
     rows?: any[];
     summary?: any;
     raw_text?: string;
@@ -111,6 +114,8 @@ function readRecordsFromDisk(): UploadedFileRecord[] {
         size: r.size || 0,
         file_data: {
           columns: cols,
+          source_columns: r.file_data?.source_columns,
+          amount_mapping: r.file_data?.amount_mapping,
           rows: rws,
           summary: sum,
           raw_text: r.file_data?.raw_text || r.raw_text,
@@ -238,6 +243,8 @@ export async function saveFileToDb(fileRecord: FileRecord, fileHash: string, exp
     size: fileRecord.size || 0,
     file_data: {
       columns: fileRecord.columns || [],
+      source_columns: fileRecord.source_columns,
+      amount_mapping: fileRecord.amount_mapping,
       rows, // Keep full rows so large files reload with their complete dataset
       summary: fileRecord.summary || {},
       raw_text: undefined,
@@ -276,6 +283,8 @@ export async function loadAllFilesFromDb(): Promise<FileRecord[]> {
       size: row.size || 0,
       upload_time: row.uploaded_at || new Date().toISOString(),
       columns,
+      source_columns: row.file_data?.source_columns,
+      amount_mapping: row.file_data?.amount_mapping,
       rows,
       summary,
       raw_text: row.file_data?.raw_text,
@@ -307,6 +316,8 @@ export async function findFileByHash(fileHash: string): Promise<FileRecord | nul
     size: found.size || 0,
     upload_time: found.uploaded_at || new Date().toISOString(),
     columns: found.file_data?.columns || [],
+    source_columns: found.file_data?.source_columns,
+    amount_mapping: found.file_data?.amount_mapping,
     rows: found.file_data?.rows || [],
     summary: found.file_data?.summary || {},
     raw_text: found.file_data?.raw_text,
@@ -324,4 +335,45 @@ export async function deleteFileFromHistory(fileId: string): Promise<boolean> {
     return true;
   }
   return false;
+}
+
+/** Atomic metadata-only update. A stale in-memory view or stale writer cannot
+ * replace a newer interpretation or change the durable source rows. */
+export function persistFileAmountMapping(file: FileRecord, mapping: ReviewedAmountMapping | null): void {
+  const records = readRecordsFromDisk();
+  const record = records.find(row => row.id === file.id);
+  if (!record) throw new AmountMappingError('This dataset is not durably stored. Import it before reviewing amounts.', 409);
+  const diskFile = {
+    id: record.id, file_type: record.file_type, columns: record.file_data.columns || [],
+    source_columns: record.file_data.source_columns, rows: record.file_data.rows || [],
+    amount_mapping: record.file_data.amount_mapping,
+  };
+  if (amountSourceRevision(file) !== amountSourceRevision(diskFile)
+    || fileAmountMapping(file).mapping_revision !== fileAmountMapping(diskFile).mapping_revision
+    || (mapping && mapping.source_revision !== amountSourceRevision(file))) {
+    throw new AmountMappingError('Dataset or amount mapping changed on disk. Refresh and review it again.', 409);
+  }
+  record.file_data.amount_mapping = mapping;
+  writeRecordsToDisk(records);
+}
+
+/** Attach original headings only after a matching original-file duplicate
+ * upload and a second durable revision check. Do not replace any source rows. */
+export function persistVerifiedLegacySourceColumns(file: FileRecord, fresh: Pick<FileRecord, 'source_columns' | 'rows'>): string[] {
+  const headings = verifyLegacySourceColumns(file, fresh);
+  const records = readRecordsFromDisk();
+  const record = records.find(row => row.id === file.id);
+  if (!record) throw new AmountMappingError('Stored dataset no longer exists. Existing data was retained.', 409);
+  const diskFile = {
+    id: record.id, file_type: record.file_type, columns: record.file_data.columns || [],
+    source_columns: record.file_data.source_columns, rows: record.file_data.rows || [],
+    amount_mapping: record.file_data.amount_mapping,
+  };
+  if (amountSourceRevision(file) !== amountSourceRevision(diskFile)
+    || fileAmountMapping(file).mapping_revision !== fileAmountMapping(diskFile).mapping_revision) {
+    throw new AmountMappingError('Stored dataset changed during source verification. Existing data was retained.', 409);
+  }
+  record.file_data.source_columns = headings;
+  writeRecordsToDisk(records);
+  return headings;
 }

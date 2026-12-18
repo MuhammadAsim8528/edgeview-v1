@@ -1,3 +1,4 @@
+import { AmountMappingPanel } from './AmountMappingPanel';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { processAndValidateExportResponse } from '../utils/exportValidator';
 import { safeFetchJson } from '../utils/safeFetch';
@@ -89,7 +90,8 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
   selectedFileRef.current = selectedFileId;
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [analysisSnapshot, setAnalysisSnapshot] = useState<{ scope: string; revision: string; filters: Record<string, string> } | null>(null);
-  const analysisScope = JSON.stringify([selectedFileId, selectedCountry, selectedImporter, startDate, endDate]);
+  const [mappingEpoch, setMappingEpoch] = useState(0);
+  const analysisScope = JSON.stringify([selectedFileId, selectedCountry, selectedImporter, startDate, endDate, mappingEpoch]);
   const analysisIsCurrent = analysisSnapshot?.scope === analysisScope;
 
   const [isExporting, setIsExporting] = useState<boolean>(false);
@@ -565,6 +567,8 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
         </button>
       </div>
 
+      {selectedFileId && <AmountMappingPanel key={selectedFileId} fileId={selectedFileId}
+        onChanged={() => { setAnalysisSnapshot(null); setMappingEpoch(epoch => epoch + 1); }} />}
       {analysisError && <div role="alert" className="text-rose-400 text-xs">{analysisError}</div>}
       {selectedFileId && selectedCountry === 'ALL' && <div className="text-gray-400 text-xs">Choose a country before selecting an importer. Company names from different countries are not merged.</div>}
       {selectedFileId && importerSummary?.unresolved_count ? <div className="text-amber-400 text-xs">{importerSummary.unresolved_count} grouped amounts need review; complete totals and percentage shares are unavailable.</div> : null}

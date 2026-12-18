@@ -13,7 +13,6 @@ import { SettingsTabV1 as SettingsTab } from './components/SettingsTabV1';
 import { ToastContainer } from './components/Toast';
 import { GlobalExportModal } from './components/GlobalExportModal';
 import { RefreshCw, Download, FileText, CheckCircle2 } from 'lucide-react';
-import { formatCurrency, formatFullCurrency } from './utils/formatters';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ResearchWorkspace } from './components/ResearchWorkspace';
 
@@ -112,13 +111,8 @@ export default function App() {
                         </div>
 
                         <div className="max-w-[200px]">
-                          <span className="text-gray-400 block text-[10px] uppercase font-bold tracking-widest">Total Value (USD)</span>
-                          <span
-                            className="font-light text-white font-mono text-xl mt-0.5 block truncate"
-                            title={formatFullCurrency(store.selectedFile.summary?.total_cost_usd || 0)}
-                          >
-                            {formatCurrency(store.selectedFile.summary?.total_cost_usd || 0)}
-                          </span>
+                          <span className="text-gray-400 block text-[10px] uppercase font-bold tracking-widest">Shipment amounts</span>
+                          <span className="text-xs text-gray-200 mt-1 block">Reviewed totals in Stats</span>
                         </div>
                       </div>
 

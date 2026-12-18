@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { normalizeRow, groupShipmentRows } from './grouping';
+import { normalizeRow, groupShipmentRows, type ShipmentGroupingOptions } from './grouping';
+import { fileAmountMapping, groupingOptionsForMapping, type AmountMappingFile, type FileAmountMappingState } from './amount_mapping';
 import { ExportValidationError } from './export_validation';
 
-export function selectFileViewRows(rawRows: Record<string, any>[], query: Record<string, unknown>) {
+export function selectFileViewRows(rawRows: Record<string, any>[], query: Record<string, unknown>, reviewedOptions?: ShipmentGroupingOptions) {
     const search = (query.search as string || '').toLowerCase().trim();
     const sortBy = query.sort_by as string;
     const sortDir = (query.sort_dir as string || 'asc').toLowerCase();
@@ -29,9 +30,9 @@ export function selectFileViewRows(rawRows: Record<string, any>[], query: Record
       rows = rows.filter((r) => String(r.Importer || r.importer || '').toLowerCase() === importerFilter);
     }
 
-    if (isGrouped) {
+    if (isGrouped || reviewedOptions) {
       const sourceIndexes = rows.map(row => rowIndexes.get(row)!);
-      rows = groupShipmentRows(rows).map(row => {
+      rows = groupShipmentRows(rows, { ...reviewedOptions, groupRows: isGrouped }).map(row => {
         const indices = row._edgeview_source_row_indices;
         return Array.isArray(indices) ? {
           ...row, _edgeview_source_row_indices: indices.map(index => sourceIndexes[index]),
@@ -82,11 +83,17 @@ export function selectFileViewRows(rawRows: Record<string, any>[], query: Record
 }
 
 // Hash the actual ordered cells that produced this view, not just its row count.
-export function fileViewRevision(rows: Record<string, any>[], columns: string[] = []): string {
+export function fileViewRevision(rows: Record<string, any>[], columns: string[] = [], mappingState?: FileAmountMappingState): string {
   const hash = createHash('sha256');
   hash.update(JSON.stringify(columns));
+  if (mappingState) hash.update(JSON.stringify([mappingState.source_revision, mappingState.mapping_revision]));
   for (const row of rows) hash.update(JSON.stringify(row) + '\n');
   return hash.digest('hex');
+}
+
+export function selectDatasetView(file: AmountMappingFile, query: Record<string, unknown>, state = fileAmountMapping(file)) {
+  const rows = selectFileViewRows(file.rows, query, groupingOptionsForMapping(state));
+  return { rows, state, revision: fileViewRevision(rows, file.columns, state) };
 }
 
 export const FILE_VIEW_COLUMNS = [
@@ -95,6 +102,7 @@ export const FILE_VIEW_COLUMNS = [
   { key: 'Item', header: 'Item' }, { key: 'Total Value (USD)', header: 'Total Value (USD)' },
   { key: '_edgeview_grouping_status', header: 'Grouping status' },
   { key: '_edgeview_amount_status', header: 'Amount status' },
+  { key: '_edgeview_amount_reason', header: 'Amount review reason' },
   { key: '_edgeview_source_row_indices', header: 'Source row indices (zero-based)' },
 ];
 
@@ -124,16 +132,18 @@ export function validateFileExportSource(value: unknown): asserts value is FileE
 
 // Resolve once on the server: raw exports preserve original headers; filtered
 // exports reuse the same selection function as the paginated table.
-export function resolveFileExportSource(file: { id: string; rows: Record<string, any>[]; columns: string[] }, source: FileExportSource) {
+export function resolveFileExportSource(file: AmountMappingFile, source: FileExportSource) {
   if (file.id !== source.fileId) throw new ExportValidationError('File identity changed. Refresh before exporting.');
-  const rows = source.mode === 'raw' ? file.rows : selectFileViewRows(file.rows, source.filters || {});
-  if (rows.length !== source.expectedCount || (source.revision && fileViewRevision(rows, file.columns) !== source.revision)) {
+  const view = source.mode === 'view' ? selectDatasetView(file, source.filters || {}) : null;
+  const rows = view ? view.rows : file.rows;
+  const revision = view ? view.revision : fileViewRevision(rows, file.columns);
+  if (rows.length !== source.expectedCount || (source.revision && revision !== source.revision)) {
     throw new ExportValidationError('Dataset changed. Refresh the file before exporting.');
   }
   return {
     records: source.mode === 'view' ? rows.map(row => row._edgeview_amount_status ? {
       ...row, 'Total Value (USD)': row._edgeview_amount_status === 'review' ? 'Needs review' : row._edgeview_amount_decimal,
     } : row) : rows,
-    columns: source.mode === 'raw' ? file.columns.map(key => ({ key, header: key })) : FILE_VIEW_COLUMNS,
+    columns: source.mode === 'raw' ? (file.source_columns?.length ? file.source_columns : file.columns).map(key => ({ key, header: key })) : FILE_VIEW_COLUMNS,
   };
 }

@@ -339,6 +339,11 @@ function collapse(raw: string): string {
   return raw.toLowerCase().replace(/[^a-z0-9']/g, '');
 }
 
+/** Fresh list of recognized canonical names; excludes alpha-code and free-text guesses. */
+export function canonicalCountryNames(): string[] {
+  return ISO_3166_1.map(([, , name]) => name);
+}
+
 /**
  * Normalizes an explicit ISO alpha-2 or alpha-3 code ONLY when input is 2-3 characters.
  */

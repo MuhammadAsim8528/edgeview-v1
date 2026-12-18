@@ -88,6 +88,33 @@ const distinctCountry = resolveOfficialDomain('Fixture Biologics Limited', 'Suda
   { url: 'https://fixturebiologics.com/about', title: 'Fixture Biologics Limited', snippet: 'Headquarters in South-Sudan', provider: 'serper', rank: 1 },
 ]);
 assert.equal(distinctCountry.official_domain, '', 'South Sudan is not geographic evidence for Sudan');
+for (const [foreignUrl, foreignText] of [
+  ['https://fixturebiologics.com/contact', 'Registered company in Brazil'],
+  ['https://fixturebiologics.com.br/contact', 'About our company'],
+  ['https://fixturebiologics.com.ar/contact', 'About our company'],
+  ['https://fixturebiologics.com/contact', 'Registered company in Argentina'],
+  ['https://fixturebiologics.com/contact', 'Company based in Belgium'],
+]) {
+  const resolution = resolveOfficialDomain('Fixture Biologics Ltd', 'Kenya', [
+    { url: foreignUrl, title: 'Fixture Biologics Ltd', snippet: foreignText, rank: 1, provider: 'fixture' },
+  ]);
+  assert.equal(resolution.official_domain, '', 'known foreign country evidence blocks neutral fallback: ' + foreignText);
+}
+for (const neutralUrl of ['https://fixturebiologics.com/about', 'https://fixturebiologics.io/about', 'https://fixturebiologics.ai/about']) {
+  const resolution = resolveOfficialDomain('Fixture Biologics Ltd', 'Kenya', [
+    { url: neutralUrl, title: 'Fixture Biologics Ltd', snippet: 'Contact us for more information in the global market.', rank: 1, provider: 'fixture' },
+  ]);
+  assert.notEqual(resolution.official_domain, '', 'ordinary prose and customary generic suffixes are not foreign-country evidence');
+}
+const foreignBrandToken = resolveOfficialDomain('Jordan Biologics Ltd', 'Kenya', [
+  { url: 'https://jordanbiologics.com/about', title: 'Jordan Biologics Ltd', snippet: 'About Jordan Biologics and international services.', rank: 1, provider: 'fixture' },
+]);
+assert.equal(foreignBrandToken.official_domain, 'jordanbiologics.com', 'country-shaped tokens inside the company name are not geographic evidence');
+const multinationalCountry = resolveOfficialDomain('Fixture Biologics Ltd', 'Kenya', [
+  { url: 'https://fixturebiologics.com/contact', title: 'Fixture Biologics Ltd', snippet: 'Operations in Kenya and Brazil', rank: 1, provider: 'fixture' },
+]);
+assert.equal(multinationalCountry.official_domain, 'fixturebiologics.com', 'target-country evidence may coexist with other markets');
+
 const matchedCountry = resolveOfficialDomain('Fixture Biologics Limited', 'KE', [
   { url: 'https://fixturebiologics.com/about', title: 'Fixture Biologics Limited', snippet: 'About our company', provider: 'serper', rank: 1 },
   { url: 'https://fixturebiologics.co.ke/about', title: 'Fixture Biologics Limited', snippet: 'Kenya', provider: 'serper', rank: 3 },

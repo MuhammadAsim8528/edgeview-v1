@@ -70,7 +70,7 @@ try {
     '2026-01-01,Alpha,Maker,Kenya,A,1,12.000001,original A',
     '2026-01-02,Alpha,Other Maker,Kenya,B,2,0.100001,original B',
     '2026-01-03,Alpha,Maker,Kenya,C,3,100,original C',
-    '2026-01-03,Alpha,Maker,Kenya,D,3,100,original D',
+    '2026-01-03,Alpha,Maker,Kenya,D,3,101,original D',
     '2026-01-01,Alpha,Maker,Uganda,Z,1,999,original Z',
   ].join('\n');
   const upload = new FormData();
@@ -80,6 +80,15 @@ try {
   assert.equal(uploaded.status, 201, JSON.stringify(body));
   const id = body.data.id;
   const query = new URLSearchParams({ country: 'Kenya', importer: 'Alpha', start_date: '2026-01-01', end_date: '2026-01-02' });
+  const mappingPath = '/api/files/' + id + '/amount-mapping';
+  const initial = await get(mappingPath);
+  const unreviewed = await get('/api/stats/files/' + id + '/analysis?' + query);
+  assert.equal(unreviewed.summary.total_export_value_decimal, null);
+  assert.equal(unreviewed.summary.unresolved_count, 2);
+  const reviewed = await fetch(base + mappingPath, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expected_source_revision: initial.source_revision, expected_mapping_revision: initial.mapping_revision,
+      mapping: { column: 'Total Value (USD)', currency: 'USD', semantics: 'repeated-header', reviewed: true } }) });
+  assert.equal(reviewed.status, 200, await reviewed.text());
   const stats = await get('/api/stats/files/' + id + '/analysis?' + query);
   assert.equal(stats.summary.total_export_value_decimal, '12.100002');
   assert.equal(stats.summary.unresolved_count, 0);
@@ -110,6 +119,15 @@ try {
   assert.equal(unresolved.total_value_decimal, null);
   assert.equal(unresolved.source_row_indices.length, 2);
   assert.ok(uncertain.products.every(row => row.percentage === null));
+  const beforeChange = await get(mappingPath);
+  const changed = await fetch(base + mappingPath, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expected_source_revision: beforeChange.source_revision, expected_mapping_revision: beforeChange.mapping_revision,
+      mapping: { column: 'Total Value (USD)', currency: 'USD', semantics: 'line', reviewed: true } }) });
+  assert.equal(changed.status, 200, await changed.text());
+  const afterChange = await get('/api/stats/files/' + id + '/analysis?country=Kenya&importer=Alpha');
+  assert.equal(afterChange.summary.total_export_value_decimal, '213.100002');
+  const oldMappingExport = await fetch(base + '/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  assert.equal(oldMappingExport.status, 400, 'changing the reviewed mapping invalidates an older export snapshot');
   const mixedCountry = await get('/api/stats/files/' + id + '/analysis?country=ALL&importer=Alpha');
   assert.equal(mixedCountry.shipments.length, 0, 'country required for importer identity');
   console.log('PASS HTTP grouped record/chart/export exact decimal reconciliation, review state, country scope, and revision rejection');
