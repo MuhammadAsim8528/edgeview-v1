@@ -36,3 +36,9 @@ jobs:
       # Only synthetic data. Smoke server accepts static GET assets and the
       # browser blocks all other requests; no package publication or deployment.
       - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EdgeView-Browser-Local
+          path: browser/dist
+          if-no-files-found: error
+          retention-days: 14
