@@ -38,6 +38,7 @@ import { buildContactReport } from './server/contact_report_model';
 import { ExportValidationError } from './server/export_validation';
 import { getSafeContentDisposition, getSafeAsciiHeaderValue } from './server/utils/header_encoder';
 import { getBackendLockPath, getProjectRoot, getSqlitePath, isTestProcess } from './server/db_paths';
+import { acquireRuntimeLock } from './shared/runtime_lock.mjs';
 import { selectContactEntity } from './server/contact_projection';
 import { canonicalCompanyIdentityKey, canonicalCountryIdentityKey } from './server/company_identity';
 import { getV1EngineDiagnostics, getV1ProviderMetrics, getV1Run, listV1RunSummaries, runV1Enrichment, resetV1ProviderFailureState } from './server/v1_engine';
@@ -2207,7 +2208,6 @@ app.use(globalErrorHandler);
 // VITE MIDDLEWARE & SERVER STARTUP
 // ==========================================
 async function startServer() {
-  let lockHandle: number | null = null;
   let httpServer: ReturnType<typeof app.listen> | undefined;
   let closeFrontend: (() => Promise<void>) | undefined;
   const shutdown = createShutdownController({
@@ -2223,34 +2223,10 @@ async function startServer() {
   process.once('SIGINT', () => { void shutdown(); });
   process.once('SIGTERM', () => { void shutdown(); });
   if (!isTestProcess()) {
-    const lockPath = getBackendLockPath();
-    if (fs.existsSync(lockPath)) {
-      let ownerPid = 0;
-      try { ownerPid = Number(fs.readFileSync(lockPath, 'utf8').trim()); } catch (_) {}
-      let ownerAlive = false;
-      if (ownerPid > 0) {
-        try { process.kill(ownerPid, 0); ownerAlive = true; } catch (_) {}
-      }
-      if (!ownerAlive) {
-        try { fs.unlinkSync(lockPath); } catch (_) {}
-      }
-    }
-    try {
-      lockHandle = fs.openSync(lockPath, 'wx');
-      fs.writeFileSync(lockHandle, String(process.pid));
-      const releaseLock = () => {
-        if (lockHandle !== null) {
-          try { fs.closeSync(lockHandle); } catch (_) {}
-          lockHandle = null;
-          try { fs.unlinkSync(lockPath); } catch (_) {}
-        }
-      };
-      process.once('exit', releaseLock);
-    } catch (error: any) {
-      let owner = 'unknown';
-      try { owner = fs.readFileSync(lockPath, 'utf8').trim() || owner; } catch (_) {}
-      throw new Error(`Another EdgeView backend owns the authoritative database (PID ${owner}). Lock: ${lockPath}`, { cause: error });
-    }
+    const lease = acquireRuntimeLock(getBackendLockPath());
+    process.once('exit', () => {
+      if (!lease.release()) console.warn('EdgeView runtime lock ownership changed or cleanup failed; no other lock was removed.');
+    });
   }
 
   // Credential failure must abort startup, not skip hydration and serve an

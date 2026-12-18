@@ -101,11 +101,22 @@ The distributable ZIP is not a data backup because sensitive configuration and r
 
 Run `npm run backup` from the installed source folder for a non-overwriting snapshot with a SHA-256 manifest. Large evidence histories can make this operation take several minutes; it streams hashes and does not load entire evidence files into memory. A folder prefixed `INCOMPLETE-` is not a valid backup and must not be used for restore.
 
-Backup refuses an existing backend lock, never deletes stale locks, rejects
-symbolic links and checks copied bytes against the source before publishing by
-directory rename. Keep the app stopped throughout: this is not a filesystem
-shadow copy or a transaction against unrelated external writers. Failed attempts
-remain explicitly INCOMPLETE for inspection. Protected credentials remain bound
+Backup, the desktop backend and evidence-quarantine apply share the same exclusive `edgeview.db.lock`
+for their entire operation. A temporary, fully written PID file is atomically
+linked into place, so a second backend, backup or evidence maintenance writer cannot start during a snapshot.
+All refuse any existing lock, including a stale or invalid one; neither
+automatically reclaims it. Normal shutdown releases only the lock it owns.
+After a crash, stop all EdgeView launchers and backup attempts, verify the
+recorded PID and that no EdgeView operation is running (PID reuse is possible),
+and keep the stale lock as evidence before moving it aside manually. If unsure,
+leave the lock and seek support. Never move a lock while an operation may own it.
+A writable local filesystem with atomic hard links and stable file identity
+(such as local NTFS) is required; unsupported filesystems fail closed before
+work starts instead of using an unsafe fallback. Backup rejects symbolic links
+and checks copied bytes against the source before publishing by directory rename.
+This is not a filesystem shadow copy or a transaction against unrelated external
+writers; keep them stopped too. Failed attempts remain explicitly INCOMPLETE
+for inspection. Protected credentials remain bound
 to their Windows user/machine; copying them is not portable key recovery.
 
 ### Evidence audit and quarantine
@@ -118,7 +129,7 @@ After stopping EdgeView, append `--quarantine` to move zero-byte, invalid-JSON o
 invalid-identity runs into a unique `data/v1-runs/quarantine/` folder. A manifest
 records each source filename, byte size, SHA-256, reason and move state; damaged
 files remain recoverable there. The operation rebuilds the derived identity index
-only from readable runs. It refuses apply mode while the backend lock exists.
+only from readable runs. Apply holds the shared runtime lock from before reading through its final index publication, excluding backend and backup operations. The default read-only audit does not acquire the lock or assert a consistent snapshot against a concurrent writer.
 If interrupted, inspect the planned manifest mappings and source/destination
 files before recovery. Never delete quarantine material as part of routine cleanup.
 

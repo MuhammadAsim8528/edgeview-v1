@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import initSqlJs from 'sql.js';
+import { acquireRuntimeLock } from '../shared/runtime_lock.mjs';
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-backup-'));
 const script = process.argv[2] ? path.resolve(process.argv[2]) : fileURLToPath(new URL('./backup-runtime.mjs', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, [...args, script], { cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer: 1024 * 1024 });
@@ -17,7 +18,34 @@ try {
   fs.writeFileSync(path.join(root, 'edgeview.db.lock'), String(process.pid));
   assert.notEqual(run().status, 0);
   assert.equal(fs.existsSync(path.join(root, 'backups')), false, 'live-lock refusal precedes writes');
+  assert.equal(fs.readFileSync(path.join(root, 'edgeview.db.lock'),'utf8'),String(process.pid));
   fs.unlinkSync(path.join(root, 'edgeview.db.lock'));
+  // Empty, invalid and stale-looking locks are never reclaimed by guessing.
+  for (const value of ['', 'invalid-owner', '999999999']) {
+    const lock = path.join(root, 'edgeview.db.lock');
+    fs.writeFileSync(lock,value);
+    const refused = run();
+    assert.notEqual(refused.status,0); assert.match(refused.stderr,/runtime lock already exists/);
+    assert.equal(fs.readFileSync(lock,'utf8'),value);
+    assert.equal(fs.existsSync(path.join(root,'backups')),false);
+    fs.unlinkSync(lock); // only an explicitly created synthetic test fixture
+  }
+  const unavailableFixture = new URL('./test-fixtures/backup-link-unavailable.mjs',import.meta.url).href;
+  const unavailable=run('--import',unavailableFixture);
+  assert.notEqual(unavailable.status,0); assert.match(unavailable.stderr,/atomic hard links/);
+  assert.equal(fs.existsSync(path.join(root,'edgeview.db.lock')),false);
+  assert.equal(fs.existsSync(path.join(root,'backups')),false);
+  assert.equal(fs.readdirSync(root).some(name=>name.startsWith('.edgeview-lock-')),false);
+  // A replaced lock with the very same PID spelling is not ours. The held
+  // descriptor prevents file-identity reuse; leave the replacement untouched.
+  const replacementLock=path.join(root,'edgeview.db.lock');
+  const replaced=acquireRuntimeLock(replacementLock);
+  fs.unlinkSync(replacementLock);
+  fs.writeFileSync(replacementLock,String(process.pid),{flag:'wx'});
+  assert.throws(()=>replaced.assertOwned(),/ownership changed/);
+  assert.equal(replaced.release(),false);
+  assert.equal(fs.readFileSync(replacementLock,'utf8'),String(process.pid));
+  fs.unlinkSync(replacementLock);
   assert.notEqual(run().status, 0, 'empty snapshot must fail');
   assert.ok(fs.readdirSync(path.join(root, 'backups')).every(name => name.startsWith('INCOMPLETE-')));
   // Older installations may have only pharma_db.json. It is still the
@@ -40,6 +68,20 @@ try {
   assert.deepEqual(fs.readFileSync(path.join(legacyOnly, 'pharma_db.json')), legacyBytes);
   assert.equal(fs.existsSync(path.join(legacyRestore, 'edgeview_db.json')), false, 'restore must not silently relabel legacy data');
 
+  const race = path.join(root,'race'); fs.mkdirSync(race);
+  fs.writeFileSync(path.join(race,'package.json'),JSON.stringify({name:'edgeview'}));
+  for(const file of ['edgeview.db','edgeview_db.json']) fs.writeFileSync(path.join(race,file),'fixture-generation-1');
+  const raceFixture = new URL('./test-fixtures/backup-copy-race.mjs',import.meta.url).href;
+  const guarded=spawnSync(process.execPath,['--import',raceFixture,script],{cwd:race,encoding:'utf8',timeout:15000});
+  assert.equal(guarded.status,0,guarded.stderr);
+  assert.equal(fs.readFileSync(path.join(race,'race-result.txt'),'utf8'),'blocked','interleaved cooperating mutation must be rejected');
+  const raceBackup=JSON.parse(guarded.stdout).backup;
+  for(const file of ['edgeview.db','edgeview_db.json']){
+    assert.equal(fs.readFileSync(path.join(raceBackup,file),'utf8'),'fixture-generation-1');
+    assert.equal(fs.readFileSync(path.join(race,file),'utf8'),'fixture-generation-1');
+  }
+  assert.equal(fs.existsSync(path.join(race,'edgeview.db.lock')),false);
+
   const SQL = await initSqlJs(); const db = new SQL.Database();
   db.run("CREATE TABLE fixture(value TEXT); INSERT INTO fixture VALUES ('retained');");
   fs.writeFileSync(path.join(root, 'edgeview.db'), db.export()); db.close();
@@ -52,6 +94,7 @@ try {
   const failed = run('--import', fixture);
   assert.notEqual(failed.status, 0);
   assert.match(failed.stderr, /Controlled backup copy failure/);
+  assert.equal(fs.existsSync(path.join(root,'edgeview.db.lock')),false,'failed copy releases its owned lock');
   assert.ok(fs.readdirSync(path.join(root, 'backups')).every(name => name.startsWith('INCOMPLETE-')), 'partial copy cannot publish a completed backup');
   const completed = run(); assert.equal(completed.status, 0, completed.stderr);
   const result = JSON.parse(completed.stdout);
@@ -79,5 +122,5 @@ try {
   const linked = run();
   assert.notEqual(linked.status, 0); assert.match(linked.stderr, /links are not supported/);
   assert.deepEqual(fs.readFileSync(path.join(result.backup, 'manifest.json')), priorManifest, 'later failure must not alter a completed backup');
-  console.log('PASS live-lock refusal, incomplete publication, manifest hashes and isolated SQLite/current JSON/legacy JSON/evidence restore');
+  console.log('PASS live/stale/invalid-lock refusal, unavailable hardlink filesystem, replacement ownership, cross-file mutation exclusion, incomplete publication, manifest hashes and isolated SQLite/current JSON/legacy JSON/evidence restore');
 } finally { fs.rmSync(root, { recursive: true, force: true }); }

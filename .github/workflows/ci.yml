@@ -96,6 +96,7 @@ jobs:
       - run: node scripts/build-identity-runtime.test.mjs
       - run: node scripts/telemetry-runtime.test.mjs
       - run: node scripts/history-production-runtime.test.mjs
+      - run: node scripts/runtime-lock-production.test.mjs
       - run: node scripts/release-isolation.test.mjs
       - run: npm run test:release
       - run: node scripts/file-stats-reconciliation.test.mjs

@@ -1,13 +1,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { acquireRuntimeLock } from '../shared/runtime_lock.mjs';
 
 const root = process.cwd();
 if (JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).name !== 'edgeview') throw new Error('Expected EdgeView installation.');
-const requireStopped = () => {
-  if (fs.existsSync(path.join(root, 'edgeview.db.lock'))) throw new Error('Stop EdgeView normally before backup. Backup never removes an existing backend lock.');
-};
-requireStopped();
 const stamp = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomUUID()}`;
 const destination = path.join(root, 'backups', `EdgeView-${stamp}`);
 const staging = path.join(root, 'backups', `INCOMPLETE-EdgeView-${stamp}`);
@@ -37,16 +34,34 @@ async function copyTree(source, target, relative) {
   manifest.files.push({ path: relative.replace(/\\/g, '/'), bytes: stat.size, sha256: digest });
 }
 
-const parent = path.dirname(destination);
-if (fs.existsSync(parent) && fs.lstatSync(parent).isSymbolicLink()) throw new Error('Backup destination links are not supported.');
-fs.mkdirSync(parent, { recursive: true });
-fs.mkdirSync(staging, { recursive: false });
-for (const item of included) {
-  const source = path.join(root, item);
-  if (fs.existsSync(source)) await copyTree(source, path.join(staging, item), item);
+// Hold the exact backend admission lock for the complete multi-file copy,
+// verification and publication. No backend can start midway through it.
+const lease = acquireRuntimeLock(path.join(root, 'edgeview.db.lock'));
+const releaseOnExit = () => { lease.release(); };
+const interrupt = () => process.exit(130);
+const terminate = () => process.exit(143);
+process.once('exit', releaseOnExit);
+process.once('SIGINT', interrupt);
+process.once('SIGTERM', terminate);
+try {
+  const parent = path.dirname(destination);
+  if (fs.existsSync(parent) && fs.lstatSync(parent).isSymbolicLink()) throw new Error('Backup destination links are not supported.');
+  fs.mkdirSync(parent, { recursive: true });
+  fs.mkdirSync(staging, { recursive: false });
+  for (const item of included) {
+    lease.assertOwned();
+    const source = path.join(root, item);
+    if (fs.existsSync(source)) await copyTree(source, path.join(staging, item), item);
+  }
+  if (!manifest.files.length) throw new Error('No EdgeView runtime files were found to back up.');
+  lease.assertOwned();
+  fs.writeFileSync(path.join(staging, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' });
+  lease.assertOwned();
+  fs.renameSync(staging, destination);
+} finally {
+  process.removeListener('exit', releaseOnExit);
+  process.removeListener('SIGINT', interrupt);
+  process.removeListener('SIGTERM', terminate);
+  if (!lease.release()) throw new Error('Backup runtime lock ownership changed or cleanup failed. Check the retained state; no other lock was removed.');
 }
-if (!manifest.files.length) throw new Error('No EdgeView runtime files were found to back up.');
-requireStopped();
-fs.writeFileSync(path.join(staging, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' });
-fs.renameSync(staging, destination);
 console.log(JSON.stringify({ backup: destination, files: manifest.files.length, bytes: manifest.files.reduce((sum, file) => sum + file.bytes, 0) }));

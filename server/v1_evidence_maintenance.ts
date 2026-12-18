@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { getBackendLockPath, isTestProcess } from './db_paths';
+import { acquireRuntimeLock } from '../shared/runtime_lock.mjs';
 
 function atomicJson(file: string, value: unknown): void {
   const temporary = `${file}.${crypto.randomBytes(6).toString('hex')}.tmp`;
@@ -22,7 +23,15 @@ interface InvalidRun { file: string; bytes: number; sha256: string; reason: stri
  * a separate integrity audit and is not grounds to move otherwise valid runs.
  */
 export function auditV1Evidence(directory: string, applyQuarantine = false) {
-  if (applyQuarantine && !isTestProcess() && fs.existsSync(getBackendLockPath())) throw new Error('Stop EdgeView before applying evidence quarantine or rebuilding its index.');
+  const lease = applyQuarantine && !isTestProcess() ? acquireRuntimeLock(getBackendLockPath()) : null;
+  try {
+    return auditWithLease(directory, applyQuarantine, () => lease?.assertOwned());
+  } finally {
+    if (lease && !lease.release()) throw new Error('Evidence maintenance runtime lock ownership changed or cleanup failed; no other lock was removed.');
+  }
+}
+
+function auditWithLease(directory: string, applyQuarantine: boolean, assertOwned: () => void) {
   const root = path.resolve(directory);
   const files = fs.readdirSync(root).filter(file => /^run-[a-z0-9-]+\.json$/i.test(file)).sort();
   const invalid: InvalidRun[] = [];
@@ -46,6 +55,7 @@ export function auditV1Evidence(directory: string, applyQuarantine = false) {
   }
   let quarantine: string | null = null;
   if (applyQuarantine) {
+    assertOwned();
     if (invalid.length) {
       quarantine = path.join(root, 'quarantine', `${new Date().toISOString().replace(/[:.]/g,'-')}-${crypto.randomBytes(4).toString('hex')}`);
       fs.mkdirSync(quarantine, { recursive: true });
@@ -55,6 +65,7 @@ export function auditV1Evidence(directory: string, applyQuarantine = false) {
       const manifestPath = path.join(quarantine, 'manifest.json');
       atomicJson(manifestPath, manifest);
       for (const item of invalid) {
+        assertOwned();
         const source = path.join(root, item.file);
         const current = fs.readFileSync(source);
         if (crypto.createHash('sha256').update(current).digest('hex') !== item.sha256) throw new Error('Evidence changed during audit; no further quarantine moves allowed.');
@@ -71,6 +82,7 @@ export function auditV1Evidence(directory: string, applyQuarantine = false) {
       handle = fs.openSync(temporary, 'wx');
       for (const header of headers) fs.writeSync(handle, JSON.stringify(header) + '\n');
       fs.fsyncSync(handle); fs.closeSync(handle); handle = undefined;
+      assertOwned();
       fs.renameSync(temporary, index);
     } finally {
       if (handle !== undefined) fs.closeSync(handle);
