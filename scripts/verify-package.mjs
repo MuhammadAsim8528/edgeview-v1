@@ -16,10 +16,31 @@ export function isSensitivePackagePath(relative) {
     || (/\.(?:db|sqlite3?|nvl|dbf|csv|tsv|xlsx?|xlsm|docx?|pdf|zip|7z|tar|gz|pem|pfx|key|log|bak|backup|tmp|pid|err)(?:$|\.)/i.test(file)
        && relative !== 'browser/tests/fixtures/openpyxl-standard.xlsx.base64');
 }
+// Git for Windows and Node may report different casing or slash styles for
+// the same checkout. Compare native canonical paths first, then use actual
+// directory identity on Windows only; never lowercase distinct path strings.
+export function sameCheckoutDirectory(left, right) {
+  try {
+    const leftReal = fs.realpathSync.native(left);
+    const rightReal = fs.realpathSync.native(right);
+    if (leftReal === rightReal) return fs.statSync(leftReal).isDirectory();
+    if (process.platform !== 'win32') return false;
+    const leftStat = fs.statSync(leftReal, { bigint: true });
+    const rightStat = fs.statSync(rightReal, { bigint: true });
+    return leftStat.isDirectory() && rightStat.isDirectory()
+      && leftStat.ino > 0n && rightStat.ino > 0n
+      && leftStat.dev === rightStat.dev && leftStat.ino === rightStat.ino;
+  } catch {
+    return false;
+  }
+}
 export function trackedPackageSources(root) {
   const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8' });
-  if (top.status !== 0 || fs.realpathSync(top.stdout.trim()) !== fs.realpathSync(root)) {
-    throw new Error('Package source must be an explicit Git checkout of the project.');
+  if (top.status !== 0 || !top.stdout?.trim()) {
+    throw new Error('Package source must be an explicit Git checkout of the project (Git root lookup failed).');
+  }
+  if (!sameCheckoutDirectory(top.stdout.trim(), root)) {
+    throw new Error('Package source must be an explicit Git checkout of the project (Git root identity differs).');
   }
   const listed = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   if (listed.status !== 0) throw new Error('Cannot establish tracked package source allowlist.');

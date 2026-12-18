@@ -5,28 +5,49 @@ import { Sidebar } from './components/Sidebar';
 import { UploadArea } from './components/UploadArea';
 import { FileViewer } from './components/FileViewer';
 import { Summary } from './components/Summary';
-import { CountryView } from './components/CountryView';
-import { StatsTab } from './components/StatsTab';
 import { Contacts } from './components/Contacts';
 import { Reports } from './components/Reports';
-import { SettingsTabV1 as SettingsTab } from './components/SettingsTabV1';
 import { ToastContainer } from './components/Toast';
 import { GlobalExportModal } from './components/GlobalExportModal';
-import { RefreshCw, Download, FileText, CheckCircle2 } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ResearchWorkspace } from './components/ResearchWorkspace';
+import type { ActiveTab } from './types';
+
+// Files remains eager; these independent, heavier non-default views load
+// only when selected. Vite's manifest captures their hashed lazy assets.
+const CountryView = React.lazy(() => import('./components/CountryView').then(module => ({ default: module.CountryView })));
+const StatsTab = React.lazy(() => import('./components/StatsTab').then(module => ({ default: module.StatsTab })));
+const SettingsTab = React.lazy(() => import('./components/SettingsTabV1').then(module => ({ default: module.SettingsTabV1 })));
+
+// This effect mounts inside Suspense after the selected view has committed.
+// Never overwrite the remembered scroll position with a loading placeholder.
+function RestoreTabScroll({ tab, mainRef, readyRef }: {
+  tab: ActiveTab;
+  mainRef: React.RefObject<HTMLElement | null>;
+  readyRef: React.RefObject<boolean>;
+}) {
+  React.useLayoutEffect(() => {
+    readyRef.current = false;
+    const saved = Number(localStorage.getItem(`edgeview_scroll_${tab}`)) || 0;
+    const frame = requestAnimationFrame(() => {
+      if (mainRef.current) mainRef.current.scrollTop = saved;
+      readyRef.current = true;
+    });
+    return () => { cancelAnimationFrame(frame); readyRef.current = false; };
+  }, [tab, mainRef, readyRef]);
+  return null;
+}
 
 export default function App() {
   const store = useAppStore();
   const mainRef = React.useRef<HTMLElement>(null);
 
-  React.useLayoutEffect(() => {
-    const saved = Number(localStorage.getItem(`edgeview_scroll_${store.activeTab}`)) || 0;
-    const frame = requestAnimationFrame(() => {
-      if (mainRef.current) mainRef.current.scrollTop = saved;
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [store.activeTab]);
+  const scrollReadyRef = React.useRef(false);
+  const changeTab = (tab: ActiveTab) => {
+    if (tab !== store.activeTab) scrollReadyRef.current = false;
+    store.setActiveTab(tab);
+  };
 
   return (
     <div className="h-dvh w-screen flex flex-col bg-[#0a0a0a] overflow-hidden font-sans antialiased text-white">
@@ -47,7 +68,7 @@ export default function App() {
           sidebarOpen={store.sidebarOpen}
           onToggleSidebar={store.toggleSidebar}
           activeTab={store.activeTab}
-          onTabChange={store.setActiveTab}
+          onTabChange={changeTab}
           files={store.files}
           selectedFileId={store.selectedFileId}
           onSelectFile={store.selectFile}
@@ -57,10 +78,11 @@ export default function App() {
         {/* Dark Main Area (#0a0a0a) */}
         <main
           ref={mainRef}
-          onScroll={(event) => localStorage.setItem(`edgeview_scroll_${store.activeTab}`, String(event.currentTarget.scrollTop))}
+          onScroll={(event) => { if (scrollReadyRef.current) localStorage.setItem(`edgeview_scroll_${store.activeTab}`, String(event.currentTarget.scrollTop)); }}
           className="flex-1 min-w-0 min-h-0 bg-[#0a0a0a] overflow-y-auto p-4 md:p-6 custom-scrollbar relative"
         >
           <ErrorBoundary fallbackTitle="Main Shell Error" onReset={store.refreshData}>
+            <React.Suspense fallback={<p role="status" className="mx-auto max-w-7xl p-4 text-sm text-gray-400">Loading workspace view…</p>}>
             {/* Active View Router */}
             {store.activeTab === 'files' && (
               <div className={`max-w-7xl mx-auto ${store.selectedFile ? 'space-y-3' : 'space-y-6'}`}>
@@ -163,7 +185,7 @@ export default function App() {
                     onOpenExport={store.openGlobalExport}
                     onSelectFile={(fileId) => {
                       store.selectFile(fileId);
-                      store.setActiveTab('files');
+                      changeTab('files');
                     }}
                   />
                 </ErrorBoundary>
@@ -206,6 +228,8 @@ export default function App() {
                 </ErrorBoundary>
               </div>
             )}
+            <RestoreTabScroll tab={store.activeTab} mainRef={mainRef} readyRef={scrollReadyRef} />
+            </React.Suspense>
           </ErrorBoundary>
         </main>
       </div>

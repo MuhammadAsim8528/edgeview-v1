@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { sameCheckoutDirectory, trackedPackageSources } from './verify-package.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-package-preservation-'));
 const project = path.join(root,'project','work'); fs.mkdirSync(project, { recursive: true });
@@ -71,6 +72,21 @@ try {
   const projectGit = args => spawnSync('git', args, { cwd: project, encoding: 'utf8' });
   assert.equal(projectGit(['init']).status, 0);
   assert.equal(projectGit(['add', '-f', '.']).status, 0);
+  const gitRoot = projectGit(['rev-parse', '--show-toplevel']);
+  assert.equal(gitRoot.status, 0, 'Git must resolve the synthetic checkout root');
+  assert.ok(sameCheckoutDirectory(project, gitRoot.stdout.trim()), 'Git and Node must refer to the same checkout directory');
+  const tracked = trackedPackageSources(project);
+  assert.ok(tracked.has('README.md'));
+  assert.throws(() => trackedPackageSources(path.join(project, 'src')), /root identity differs/, 'an interior directory is not a checkout root');
+  assert.equal(sameCheckoutDirectory(project, path.join(project, 'src')), false);
+  if (process.platform === 'win32') {
+    const caseVariant = path.join(path.dirname(project), 'WORK');
+    if (fs.existsSync(caseVariant)) {
+      assert.ok(sameCheckoutDirectory(project, caseVariant), 'alternate capitalization must identify the same Windows directory');
+      assert.deepEqual(trackedPackageSources(caseVariant), tracked);
+    }
+  }
+
   const extraPaths = ['docs/customer.nvl', 'docs/customer.xlsx', 'assets/config.prev.json', 'src/unknown-private.json', 'docs/customer.db-wal', 'docs/customer.sqlite-wal', 'docs/v1-coverage-audit.json', 'docs/customer.lock', 'docs/.edgeview-build-backup-fixture/customer.json', 'docs/Data/customer.dbf'];
   for (const relative of extraPaths) {
     fs.mkdirSync(path.dirname(path.join(project, relative)), { recursive: true });

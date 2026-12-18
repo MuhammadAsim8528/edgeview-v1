@@ -19,12 +19,22 @@ const installed = path.join(root, 'EdgeView-V1-Windows');
 let server, browser, page, phase = 'extract';
 let serverTail = '';
 let serverError;
-const errors = [], httpFailures = [], blocked = [];
+const errors = [], httpFailures = [], blocked = [], assetRequests = [], providerActions = [];
 try {
   const tar = spawnSync('tar', ['-xf', zip, '-C', root], { encoding: 'utf8', timeout: 120000 });
   assert.equal(tar.status, 0, tar.stderr || tar.error?.message);
   verifyPackage(installed, { rejectUnexpected: true });
   const build = JSON.parse(fs.readFileSync(path.join(installed,'dist/build-info.json'), 'utf8'));
+  const viteManifest = JSON.parse(fs.readFileSync(path.join(installed,'dist/.vite/manifest.json'),'utf8'));
+  const packageManifest = JSON.parse(fs.readFileSync(path.join(installed,'PACKAGE_MANIFEST.json'),'utf8'));
+  const routeAssets = Object.fromEntries(['CountryView','StatsTab','SettingsTabV1'].map(name => {
+    const key = 'src/components/' + name + '.tsx';
+    const entry = viteManifest[key];
+    assert.equal(entry?.isDynamicEntry,true,name + ' must be a lazy route entry');
+    assert.ok(viteManifest['index.html'].dynamicImports.includes(key));
+    assert.ok(packageManifest.files.some(file=>file.path==='dist/'+entry.file),'lazy route packaged with checksum');
+    return [name,'/'+entry.file];
+  }));
   const port = await unusedTestPort();
   const base = 'http://127.0.0.1:' + port;
   // No credentials, test-data overrides, custom proxies or inherited NODE_OPTIONS.
@@ -56,7 +66,7 @@ try {
   assert.deepEqual(await (await fetch(base + '/api/files', { signal: AbortSignal.timeout(5000) })).json(), []);
 
   phase = 'launch headless browser';
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, serviceWorkers: 'block' });
   await context.route('**/*', route => {
     const url = route.request().url();
@@ -65,6 +75,12 @@ try {
   });
   page = await context.newPage();
   page.setDefaultTimeout(15000);
+  page.on('request',request => {
+    const url=new URL(request.url());
+    if (url.origin !== base) return;
+    if (url.pathname.startsWith('/assets/')) assetRequests.push(url.pathname);
+    if (request.method() !== 'GET' && /^\/api\/(?:settings\/test|enrich|jobs(?:\/|$))/.test(url.pathname)) providerActions.push(url.pathname);
+  });
   page.on('pageerror', error => errors.push('uncaught: ' + error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push('console: ' + message.text()); });
   page.on('response', response => {
@@ -89,6 +105,7 @@ try {
   await visible(page.getByText('No File Loaded in File Viewer', { exact: true }));
   await present(page.locator('#file-upload-input'));
   await visibleInViewport(page.locator('#toggle-sidebar-btn'));
+  assert.ok(Object.values(routeAssets).every(asset=>!assetRequests.includes(asset)), 'default Files start must not fetch lazy routes');
 
   phase = 'synthetic upload and source review';
   const longFilename = 'edgeview-browser-qa-' + 'MonthlyTradeRecords'.repeat(5) + '.csv';
@@ -119,6 +136,7 @@ try {
   const importer = page.locator('select').filter({ has: page.locator('option[value="QA Alpha"]') });
   await importer.selectOption('QA Alpha');
   await visible(page.getByText('Stats for: QA Alpha',{ exact: true }));
+  assert.ok(assetRequests.includes(routeAssets.StatsTab),'Stats route loaded only when selected');
   const exactAmount = page.locator('[title="$200.000003"]').first();
   await visible(exactAmount);
   await page.getByRole('button',{ name: 'Export Selected Scope & Invoices' }).click();
@@ -134,6 +152,45 @@ try {
   assert.match(csv, /"200\.000003"/);
   assert.doesNotMatch(csv, /Nigeria|QA Product Three/);
   await proceed.waitFor({ state: 'hidden' });
+
+  phase = 'lazy Country loading fallback and unchanged Settings workspace';
+  assert.ok(!assetRequests.includes(routeAssets.CountryView) && !assetRequests.includes(routeAssets.SettingsTabV1));
+  let releaseCountry;
+  const countryReady = new Promise(resolve => { releaseCountry=resolve; });
+  const countryAsset = base + routeAssets.CountryView;
+  await page.route(countryAsset, async route => { await countryReady; await route.continue(); });
+  await page.evaluate(() => localStorage.setItem('edgeview_scroll_country','100'));
+  try {
+    await page.locator('#nav-tab-country').click();
+    await visible(page.getByRole('status').filter({hasText:'Loading workspace view'}));
+    assert.equal(await page.evaluate(()=>localStorage.getItem('edgeview_scroll_country')),'100','placeholder cannot erase saved scroll');
+  } finally { releaseCountry(); }
+  await visible(page.getByText('Country Trade Analytics',{exact:true}));
+  await page.unroute(countryAsset);
+  assert.ok(assetRequests.includes(routeAssets.CountryView));
+  await page.locator('#nav-tab-settings').click();
+  await visible(page.getByRole('heading',{name:'EdgeView V1 status'}));
+  await visible(page.getByRole('heading',{name:'V1 provider configuration'}));
+  await visible(page.getByRole('button',{name:'Save configuration'})); // wait for local settings load, no action
+  assert.ok(assetRequests.includes(routeAssets.SettingsTabV1));
+  const settingsMain=page.locator('main');
+  assert.ok(await settingsMain.evaluate(el=>el.scrollHeight-el.clientHeight>=100),'Settings is scrollable');
+  await settingsMain.evaluate(el=>{el.scrollTop=100;});
+  await page.waitForFunction(()=>localStorage.getItem('edgeview_scroll_settings')==='100');
+  await page.locator('#nav-tab-files').click();
+  await visible(panel());
+  await page.locator('#nav-tab-settings').click();
+  await visible(page.getByRole('heading',{name:'V1 provider configuration'}));
+  await page.waitForFunction(()=>document.querySelector('main').scrollTop===100);
+  await page.locator('#nav-tab-files').click();
+  await visible(panel());
+  // Resume a saved nondefault route in a fresh page, still using the exact
+  // packaged lazy asset and its section error boundary.
+  await page.evaluate(()=>localStorage.setItem('edgeview_activeTab','settings'));
+  await page.reload({waitUntil:'domcontentloaded'});
+  await visible(page.getByRole('heading',{name:'V1 provider configuration'}));
+  await page.locator('#nav-tab-files').click();
+  await visible(panel());
 
   phase = 'narrow workspace sanity';
   await page.setViewportSize({ width: 390, height: 844 });
@@ -188,9 +245,10 @@ try {
   assert.deepEqual(errors, [], 'uncaught browser errors');
   assert.deepEqual(httpFailures, [], 'local HTTP failures');
   assert.deepEqual(blocked, [], 'unexpected non-loopback requests were blocked');
+  assert.deepEqual(providerActions, [], 'lazy local views must not start provider actions');
   console.log(JSON.stringify({ passed: true, zipSha256, buildId: build.buildId,
     browser: browser.version(), platform: process.platform,
-    evidence: 'Fresh production package; desktop empty start; real upload; confirmed source mapping; exact grouped row, selected country Stats and browser CSV with original invoice; narrow default rail, contained toggle, truncated long filename, and independently scrolling main view; no browser errors. Uses preinstalled checkout dependencies; separate cold package tests prove clean locked install.' }));
+    evidence: 'Fresh production package; desktop empty start; real upload; confirmed source mapping; exact grouped row, selected country Stats and browser CSV with original invoice; narrow default rail, contained toggle, truncated long filename, independently scrolling main view, lazy route admission in the package manifest, Files-only initial load, delayed Country fallback preserving saved scroll, Settings scroll restore and saved-tab reload; no browser errors or provider actions. Uses preinstalled checkout dependencies; separate cold package tests prove clean locked install.' }));
 } catch (error) {
   console.error('Failed stage: ' + phase);
   console.error('Browser diagnostics', JSON.stringify({ errors, httpFailures, blocked }));
