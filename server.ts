@@ -1,17 +1,14 @@
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
-import multer from 'multer';
 import compression from 'compression';
 import { createServer as createViteServer } from 'vite';
 import { db } from './server/db';
-import { parseFile } from './server/parsers';
 import { normalizeRow } from './server/grouping';
 import { selectDatasetView, resolveFileExportSource, validateFileExportSource } from './server/file_view';
 import { fileAmountMapping, reviewAmountMapping, AmountMappingError } from './server/amount_mapping';
 import { projectShipmentRows, STATS_COLUMNS } from './server/stats_projection';
 import { scopedTradeRows, scopedOverview, countryTotal, buckets, distinct, reviewHistoryAmount, SCOPED_TRADE_COLUMNS } from './server/scoped_trade_projection';
-import { computeSummary } from './server/summary';
 import { statsRouter } from './server/stats_router';
 import { uploadRouter } from './server/routes/upload';
 import {
@@ -20,9 +17,9 @@ import {
   loadAllFilesFromDb,
   getHistoryFilesFromDb,
   computeFileHash,
-  findFileByHash,
   deleteFileFromHistory,
   persistenceDatabaseExists,
+  getDatasetPersistenceStatus,
   isTestRecord,
 } from './server/sqlite_persistence';
 import {
@@ -189,6 +186,15 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+// A failed authoritative dataset load must not look like an empty workspace.
+app.use((req, res, next) => {
+  const state = getDatasetPersistenceStatus();
+  if (state.status === 'degraded' && req.path !== '/api/health' && /^\/(api|upload|files)(?:\/|$)/i.test(req.path)) {
+    return res.status(503).json({ success: false, code: state.code, error: state.message, recoverable: true });
+  }
+  next();
+});
+
 // Temp storage for uploads
 app.use((req, res, next) => {
   if (requiresOperationalDatabase(req.method, req.path) && getOperationalDatabaseStatus().status !== 'ok') {
@@ -206,12 +212,6 @@ const uploadDir = path.join(process.cwd(), 'uploads');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
-
-const storage = multer.memoryStorage();
-const upload = multer({
-  storage,
-  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB limit
-});
 
 // ==========================================
 // REST API ROUTES (EDGEVIEW V1)
@@ -235,6 +235,8 @@ app.get('/api/health', (req, res) => {
     database.status = 'degraded';
     database.message = err?.message || 'Database status check failed';
   }
+  database.datasets = getDatasetPersistenceStatus();
+  if (database.datasets.status !== 'ok') database.status = 'degraded';
   database.operational = getOperationalDatabaseStatus();
   if (database.operational.status !== 'ok') database.status = 'degraded';
 
@@ -254,8 +256,6 @@ app.get('/api/health', (req, res) => {
     reachable: null,
     status: !enabled ? 'disabled' : !configured ? 'not_configured' : 'configured_unverified',
   });
-
-  const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY?.trim());
 
   res.json({
     status: 'ok',
@@ -505,21 +505,13 @@ app.post('/api/sample-data/seed', (req, res) => {
 });
 
 // 2. Contacts Endpoints
-async function hydrateContactsFromCache(): Promise<void> {
-  // V1 results are immutable run records, not projections from the retired
-  // autonomous contact-cache engine. Kept as a no-op for stable API callers.
-}
-
 app.get('/api/companies', async (req, res) => {
-  await hydrateContactsFromCache();
-
   const contactsList = Array.from(db.contacts.values());
   res.json(contactsList);
 });
 
 // Canonical International Importer Directory (concise projection, excl. Pakistan, A→Z)
 app.get('/api/international-importer-directory', async (req, res) => {
-  await hydrateContactsFromCache();
   const { getInternationalImporterDirectory } = await import('./server/international_importer_directory');
   const contactsList = Array.from(db.contacts.values());
   const directory = await getInternationalImporterDirectory(contactsList as any);
@@ -527,7 +519,6 @@ app.get('/api/international-importer-directory', async (req, res) => {
 });
 
 app.get('/api/companies/:id', async (req, res) => {
-  await hydrateContactsFromCache();
   const contact = Array.from(db.contacts.values()).find((c) => c.id === req.params.id);
   if (!contact) {
     return res.status(404).json({ error: 'Company contact not found' });
@@ -538,7 +529,6 @@ app.get('/api/companies/:id', async (req, res) => {
 // Read-only, canonical trusted-intelligence projection. Opening this endpoint
 // never starts research and never creates a second company-data store.
 app.get('/api/companies/:id/intelligence', async (req, res) => {
-  await hydrateContactsFromCache();
   const contact = Array.from(db.contacts.values()).find((c) => c.id === req.params.id);
   if (!contact) return res.status(404).json({ error: 'Company contact not found' });
   return res.json({
@@ -789,7 +779,7 @@ app.post('/api/settings/test', async (req, res) => {
 // provider retrieval, immutable raw capture, normalization and display.
 app.post('/api/enrich/company', async (req, res) => {
   try {
-    const { company_name, id, forceFetch, country, entity_key } = req.body;
+    const { company_name, id, country, entity_key } = req.body;
     let cleanCompany: string;
     let cleanCountry: string | undefined;
     let cleanId: string | undefined;
@@ -867,129 +857,15 @@ app.get('/api/v1/runs/:id', (req, res) => {
   res.json({ success: true, run });
 });
 
-app.post('/api/enrich/batch', async (req, res) => {
-  try {
-    const { company_ids, forceFetch } = req.body;
-    if (!Array.isArray(company_ids) || company_ids.length === 0) {
-      return res.status(400).json({ success: false, error: 'Please select at least one company.' });
-    }
-
-    const capability = buildV1Capabilities().batch_enrichment;
-    if (!capability.available) return unavailableCapabilityResponse(res, capability);
-
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Connection', 'keep-alive');
-    res.flushHeaders();
-
-    const sendEvent = (type: string, data: any) => {
-      res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
-    };
-
-    let processedCount = 0;
-    const totalCount = company_ids.length;
-
-    let summaryStats = {
-      completed: 0,
-      partial: 0,
-      not_found: 0,
-      failed: 0,
-    };
-
-    const executeWithLimit = async (limit: number, items: string[]) => {
-      let index = 0;
-      const executeNext = async (): Promise<void> => {
-        if (index >= items.length) return;
-        const currentId = items[index++];
-        const contact = db.getContactById(currentId);
-
-        if (!contact) {
-          processedCount++;
-          summaryStats.failed++;
-          sendEvent('progress', {
-            processed: processedCount,
-            total: totalCount,
-            status: `❌ ID ${currentId} not found`,
-            id: currentId,
-            company_name: `ID ${currentId}`,
-            quality: 'FAILED',
-            success: false,
-          });
-          return executeNext();
-        }
-
-        sendEvent('progress', {
-          processed: processedCount,
-          total: totalCount,
-          status: `⏳ Searching for ${contact.company_name}...`,
-          id: currentId,
-          company_name: contact.company_name,
-          stage: 'Searching',
-        });
-
-        try {
-          const country = String(contact.country || '').trim();
-          if (!country) throw new Error('Exact country is required for V1 enrichment');
-          const run = await runV1Enrichment(String(contact.company_name || '').trim(), country);
-          contact.last_updated = new Date().toISOString();
-
-          processedCount++;
-
-          const qStatus = run.status === 'COMPLETED' ? 'COMPLETE' : run.status === 'PARTIAL' ? 'PARTIAL' : 'FAILED';
-          if (qStatus === 'COMPLETE') summaryStats.completed++;
-          else if (qStatus === 'PARTIAL') summaryStats.partial++;
-          else summaryStats.failed++;
-
-          const statusBadge = qStatus === 'COMPLETE' ? '✅ Complete' : qStatus === 'PARTIAL' ? '⚡ Partial' : '⚠️ Not Found';
-          const statusText = `${statusBadge}: ${contact.company_name}`;
-
-          sendEvent('progress', {
-            processed: processedCount,
-            total: totalCount,
-            status: statusText,
-            id: currentId,
-            company_name: contact.company_name,
-            quality: qStatus,
-            success: true,
-            details: { edgeview_v1_run_id: run.id, queries: run.queries.length, results: run.results.length, raw_records: run.raw_records.length },
-            summary: summaryStats,
-          });
-        } catch (err: any) {
-          processedCount++;
-          summaryStats.failed++;
-          sendEvent('progress', {
-            processed: processedCount,
-            total: totalCount,
-            status: `❌ ${contact.company_name} → Error: ${err.message}`,
-            id: currentId,
-            company_name: contact.company_name,
-            quality: 'FAILED',
-            success: false,
-            error: err.message,
-            summary: summaryStats,
-          });
-        }
-
-        await new Promise((resolve) => setTimeout(resolve, 300));
-        return executeNext();
-      };
-
-      const workers = Array.from({ length: Math.min(limit, items.length) }, () => executeNext());
-      await Promise.all(workers);
-    };
-
-    await executeWithLimit(3, company_ids);
-    sendEvent('done', { message: 'Batch enrichment complete', summary: summaryStats });
-    res.end();
-  } catch (err: any) {
-    console.error('Error in /api/enrich/batch:', err);
-    if (!res.headersSent) {
-      res.status(500).json({ error: err?.message || 'Failed to start batch enrichment' });
-    } else {
-      res.write(`event: error\ndata: ${JSON.stringify({ error: err?.message })}\n\n`);
-      res.end();
-    }
-  }
+// Retired SSE path bypassed durable job ownership and country validation.
+// Keep an explicit migration response for old local clients.
+app.post('/api/enrich/batch', (_req, res) => {
+  return res.status(410).json({
+    success: false,
+    code: 'LEGACY_BATCH_RETIRED',
+    error: 'Use the durable research job workflow instead of legacy streaming batch enrichment.',
+    replacement: '/api/enrich/jobs',
+  });
 });
 
 // --- NEW RESEARCH JOB & RESOURCE GOVERNOR ENDPOINTS ---
@@ -1498,7 +1374,6 @@ app.get('/api/runtime/state', async (req, res) => {
       return res.json(runtimeStateCache.payload);
     }
     const { getJobsCountByStatus, getLatestActiveJob } = await import('./server/job_manager');
-    const { getAppSettings } = await import('./server/settings');
     const { db: pharmaDb } = await import('./server/db');
 
     // 1. Resources
@@ -1538,9 +1413,7 @@ app.get('/api/runtime/state', async (req, res) => {
       totalCompanies = activeJob.total_companies || 0;
     }
 
-    // Quality stats across database (hydrated from persisted contact_cache so
-    // these counts match the Contacts tab / /api/summary).
-    await hydrateContactsFromCache();
+    // Read the same active V1 contact projection as Contacts and /api/summary.
     const contactsList = Array.from(pharmaDb.contacts.values());
     const quality = { complete: 0, partial: 0, notFound: 0, failed: 0, pending: 0 };
     for (const c of contactsList) {
@@ -1627,10 +1500,7 @@ app.post('/api/logs/sync/clear', async (req, res) => {
 
 // 2. Summary Endpoint
 app.get('/api/summary', async (req, res) => {
-  // Hydrate from the persisted contact_cache first so summary counts match the
-  // Contacts tab (which hydrates the same way). Without this, /api/summary
-  // under-reported persisted enrichment and disagreed with the Contacts UI.
-  await hydrateContactsFromCache();
+  // Read the same active V1 contact projection as Contacts.
 
   const contacts = Array.from(db.contacts.values());
   const total = contacts.length;
@@ -1912,7 +1782,7 @@ app.all(['/api/export/report', '/api/export/docx', '/api/export/pdf'], async (re
       INTERNATIONAL_IMPORTER_COLUMNS,
     } = await import('./server/international_importer_directory');
     const { getDb } = await import('./server/sqlite');
-    const sqliteDb = await getDb();
+    await getDb();
 
     let companyIds: string[] = [];
     let format: 'docx' | 'pdf' | 'xlsx' | 'csv' | 'all' = 'docx';
@@ -1989,14 +1859,6 @@ app.all(['/api/export/report', '/api/export/docx', '/api/export/pdf'], async (re
     // Build the trade index ONCE (single pass over the dataset) so that every
     // importer/exporter below resolves its history in O(1).
     const tradeIndex = await TradeRelationshipResolver.buildTradeIndex();
-
-    const cleanMarkdown = (text: string | null | undefined): string => {
-      if (!text) return '';
-      let s = String(text).trim();
-      s = s.replace(/\[([^\]]+)\]\((?:mailto:)?(?:https?:\/\/[^\)]+|[^\)]+)\)/gi, '$1');
-      s = s.replace(/[\*_`~]/g, '');
-      return s.trim();
-    };
 
     // Build normalized reports (once each) from the pre-built trade index so that
     // CSV/XLSX/PDF/DOCX all share the exact same logical directory structure.

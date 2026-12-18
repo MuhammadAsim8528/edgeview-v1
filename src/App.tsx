@@ -41,7 +41,7 @@ export default function App() {
       />
 
       {/* Main Body with Sidebar + Main Area */}
-      <div className="flex-1 flex overflow-hidden relative">
+      <div className="flex-1 min-h-0 flex overflow-hidden relative">
         {/* Black Sidebar */}
         <Sidebar
           sidebarOpen={store.sidebarOpen}
@@ -58,7 +58,7 @@ export default function App() {
         <main
           ref={mainRef}
           onScroll={(event) => localStorage.setItem(`edgeview_scroll_${store.activeTab}`, String(event.currentTarget.scrollTop))}
-          className="flex-1 bg-[#0a0a0a] overflow-y-auto p-4 md:p-6 custom-scrollbar relative"
+          className="flex-1 min-w-0 min-h-0 bg-[#0a0a0a] overflow-y-auto p-4 md:p-6 custom-scrollbar relative"
         >
           <ErrorBoundary fallbackTitle="Main Shell Error" onReset={store.refreshData}>
             {/* Active View Router */}

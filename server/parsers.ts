@@ -410,152 +410,6 @@ export function standardizeDate(input: any): string {
   }
 }
 
-function deduplicateAndAggregateRows(rows: Record<string, any>[]): Record<string, any>[] {
-  if (!Array.isArray(rows) || rows.length === 0) return [];
-
-  const groups: Record<string, Record<string, any>[]> = {};
-
-  const getCleanVal = (row: Record<string, any>, ...keys: string[]): string => {
-    for (const k of keys) {
-      if (row[k] !== undefined && row[k] !== null) {
-        const str = String(row[k]).trim();
-        if (str && str !== 'undefined' && str !== 'null' && str !== '—') {
-          return str;
-        }
-      }
-    }
-    return '';
-  };
-
-  for (const row of rows) {
-    // 1. shipment ID
-    let identity = getCleanVal(row, 'shipment_id', 'SHIPMENT_ID', 'Shipment ID', 'shipment_no', 'SHIPMENT_NO', 'Shipment No');
-    let idType = 'shipment_id';
-
-    // 2. invoice number
-    if (!identity) {
-      identity = getCleanVal(row, 'invoice_no', 'INVOICE_NO', 'Invoice No', 'invoice_num', 'INVOICE_NUM', 'Invoice Number', 'INV_NO', 'inv_no');
-      idType = 'invoice_no';
-    }
-
-    // 3. BE number
-    if (!identity) {
-      identity = getCleanVal(row, 'be_no', 'BE_NO', 'Be_No', 'BE Number', 'be_number', 'Be_Number');
-      idType = 'be_no';
-    }
-
-    // 4. BE link
-    if (!identity) {
-      identity = getCleanVal(row, 'be_link', 'BE_LINK', 'Be_Link', 'BE_LINK_1', 'BE Link');
-      idType = 'be_link';
-    }
-
-    // 5. LC number
-    if (!identity) {
-      identity = getCleanVal(row, 'lc_no', 'LC_NO', 'Lc_No', 'LC Number', 'lc_num', 'LC_NUM');
-      idType = 'lc_no';
-    }
-
-    // 6. deterministic composite fallback
-    if (!identity) {
-      const beDate = getCleanVal(row, 'BE_DATE', 'Date', 'be_date');
-      const importer = getCleanVal(row, 'IMPORTER', 'Importer', 'importer').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const exporter = getCleanVal(row, 'EXPORTER', 'Exporter', 'exporter').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const totFc = getCleanVal(row, 'TOT_FC', 'Total Value (USD)', 'Total FC (USD)');
-      const item = getCleanVal(row, 'ITEM', 'Item', 'item').toLowerCase().replace(/[^a-z0-9]/g, '');
-      identity = `${beDate}_${importer}_${exporter}_${totFc}_${item}`;
-      idType = 'composite';
-    }
-
-    const groupKey = `${idType}:${identity}`;
-    if (!groups[groupKey]) {
-      groups[groupKey] = [];
-    }
-    groups[groupKey].push(row);
-  }
-
-  const result: Record<string, any>[] = [];
-
-  for (const groupKey of Object.keys(groups)) {
-    const groupRows = groups[groupKey];
-    if (groupRows.length === 1) {
-      result.push(groupRows[0]);
-      continue;
-    }
-
-    // Merge multiple rows
-    const baseRow = { ...groupRows[0] };
-
-    // Aggregate items
-    const uniqueItems = Array.from(
-      new Set(
-        groupRows
-          .map(r => getCleanVal(r, 'ITEM', 'Item', 'item'))
-          .filter(Boolean)
-      )
-    );
-    const mergedItem = uniqueItems.join('; ');
-    if (mergedItem) {
-      baseRow['ITEM'] = mergedItem;
-      baseRow['Item'] = mergedItem;
-    }
-
-    // Aggregate HS Codes
-    const uniqueHs = Array.from(
-      new Set(
-        groupRows
-          .map(r => getCleanVal(r, 'HS_CODE', 'hs_code', 'HS Code'))
-          .filter(Boolean)
-      )
-    );
-    const mergedHs = uniqueHs.join(', ');
-    if (mergedHs) {
-      baseRow['HS_CODE'] = mergedHs;
-      baseRow['HS Code'] = mergedHs;
-    }
-
-    // Aggregate Quantities
-    let totalQty = 0;
-    let hasQty = false;
-    for (const r of groupRows) {
-      const qVal = r.Qty !== undefined ? r.Qty : (r.QTY !== undefined ? r.QTY : r.qty);
-      if (qVal !== undefined && qVal !== null) {
-        const num = Number(String(qVal).replace(/[^0-9.-]/g, ''));
-        if (!isNaN(num)) {
-          totalQty += num;
-          hasQty = true;
-        }
-      }
-    }
-    if (hasQty) {
-      baseRow['Qty'] = totalQty;
-      baseRow['QTY'] = totalQty;
-      baseRow['qty'] = totalQty;
-    }
-
-    // Total FC (USD) / Value: count once, do not multiply!
-    // Since baseRow already has the first row's value, we keep it as is, which prevents multiplying/summing.
-
-    // Merge remaining fields by choosing the first non-empty value
-    const fieldsToFill = ['agent_name', 'AGENT_NAME', 'Agent Name', 'Agent', 'COUNTRY', 'Country', 'country', 'unit', 'Unit', 'UNIT', 'be_link', 'BE_LINK', 'be_date', 'BE_DATE', 'Date'];
-    for (const f of fieldsToFill) {
-      if (!baseRow[f]) {
-        for (const r of groupRows) {
-          const val = r[f];
-          if (val !== undefined && val !== null && String(val).trim() !== '') {
-            baseRow[f] = val;
-            break;
-          }
-        }
-      }
-    }
-
-    result.push(baseRow);
-  }
-
-  return result;
-}
-
 /**
  * Universal Parser based on File Extension / Content
  */
@@ -747,8 +601,10 @@ export async function parseFile(
         columns.push(headerRow.getCell(index).text.trim() || `Column_${index}`);
       }
       const rows: Record<string, any>[] = [];
-      for (let rowIndex = 2; rowIndex <= sheet.actualRowCount; rowIndex += 1) {
-        const source = sheet.getRow(rowIndex);
+      // actualRowCount counts populated rows, not their last physical index.
+      // Iterate existing valued rows in worksheet order without creating rows in gaps.
+      sheet.eachRow({ includeEmpty: false }, (source, rowIndex) => {
+        if (rowIndex === 1) return;
         const record: Record<string, any> = {};
         let populated = false;
         columns.forEach((column, offset) => {
@@ -759,7 +615,7 @@ export async function parseFile(
           if (value !== '') populated = true;
         });
         if (populated) rows.push(record);
-      }
+      });
       return {
         file_type: 'Excel',
         columns,
@@ -772,54 +628,101 @@ export async function parseFile(
     }
   }
 
-  // 4. CSV Files
+  // 4. Delimited text files: detect separators in the first logical header only.
   if (ext === 'csv' || ext === 'tsv' || ext === 'txt') {
     const text = buffer.toString('utf-8');
-    const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
-    if (lines.length === 0) return { file_type: 'CSV', columns: [], rows: [] };
-
-    // Direct fast line parser for high row counts (>100 rows) or fallback
-    const delimiter = text.includes('\t') ? '\t' : text.includes(';') ? ';' : ',';
-    const splitCSVLine = (lineStr: string): string[] => {
-      const result: string[] = [];
-      let cur = '';
-      let inQuotes = false;
-      for (let cIdx = 0; cIdx < lineStr.length; cIdx++) {
-        const char = lineStr[cIdx];
-        if (char === '"') {
-          inQuotes = !inQuotes;
-        } else if (char === delimiter && !inQuotes) {
-          result.push(cur.trim().replace(/^"|"$/g, ''));
-          checkTextColumnCount(result.length + 1);
-          cur = '';
-        } else {
-          cur += char;
-        }
-      }
-      result.push(cur.trim().replace(/^"|"$/g, ''));
-      checkTextColumnCount(result.length);
-      return result;
-    };
-
-    const headers = splitCSVLine(lines[0]);
+    const input = text.replace(/^\uFEFF/, '');
+    const preferred = ext === 'tsv' ? '\t' : ',';
+    const separators = [preferred, ...[',', '\t', ';'].filter(ch => ch !== preferred)];
+    const counts = new Map(separators.map(ch => [ch, 0]));
+    let headerQuoted = false;
+    let headerTouched = false;
+    for (let i = 0; i < input.length; i++) {
+      const ch = input[i];
+      if (ch === '"') {
+        headerTouched = true;
+        if (headerQuoted && input[i + 1] === '"') i++;
+        else headerQuoted = !headerQuoted;
+      } else if (!headerQuoted && counts.has(ch)) {
+        counts.set(ch, counts.get(ch)! + 1);
+        headerTouched = true;
+      } else if (!headerQuoted && (ch === '\r' || ch === '\n')) {
+        if (headerTouched) break;
+      } else if (ch.trim()) headerTouched = true;
+    }
+    const delimiter = separators.reduce((best, ch) => counts.get(ch)! > counts.get(best)! ? ch : best, preferred);
     const rows: Record<string, any>[] = [];
     const budget = new TextParseBudget();
-
-    for (let i = 1; i < lines.length; i++) {
-      const cells = splitCSVLine(lines[i]);
-      if (cells.length === 0 || (cells.length === 1 && !cells[0])) continue;
-      budget.addRow(headers.length);
-      const row: Record<string, any> = {};
-      headers.forEach((h, colIdx) => {
-        row[h || `Column_${colIdx + 1}`] = cells[colIdx] ?? '';
-      });
-      rows.push(row);
+    let headers: string[] | undefined;
+    let fields: string[] = [];
+    let cell = '';
+    let state: 'start' | 'unquoted' | 'quoted' | 'afterQuote' = 'start';
+    let rowTouched = false;
+    let recordNo = 0;
+    const fail = (message: string): never => {
+      throw new Error('Invalid delimited file at record ' + (recordNo + 1) + ': ' + message);
+    };
+    const finishField = () => {
+      checkTextColumnCount(fields.length + 1);
+      fields.push(state === 'afterQuote' ? cell : cell.trim());
+      cell = '';
+      state = 'start';
+    };
+    const finishRecord = () => {
+      if (rowTouched) {
+        finishField();
+        if (!headers) {
+          const names = fields.map(value => value.trim());
+          const reserved = names.some(name => ['__proto__', 'constructor', 'prototype'].includes(name) || /^_edgeview_/i.test(name));
+          if (reserved || names.some(name => !name) || new Set(names).size !== names.length) fail('header names must be non-empty, unique, and not reserved.');
+          headers = names;
+        } else {
+          if (fields.length !== headers.length) fail('expected ' + headers.length + ' columns, got ' + fields.length + '.');
+          budget.addRow(headers.length);
+          rows.push(Object.fromEntries(headers.map((name, index) => [name, fields[index]])));
+        }
+        recordNo++;
+      }
+      fields = [];
+      cell = '';
+      state = 'start';
+      rowTouched = false;
+    };
+    for (let i = 0; i < input.length; i++) {
+      const ch = input[i];
+      if (state === 'quoted') {
+        if (ch === '"') {
+          if (input[i + 1] === '"') { cell += '"'; i++; }
+          else state = 'afterQuote';
+        } else cell += ch;
+        continue;
+      }
+      if (ch === delimiter) {
+        rowTouched = true;
+        finishField();
+      } else if (ch === '\r' || ch === '\n') {
+        finishRecord();
+        if (ch === '\r' && input[i + 1] === '\n') i++;
+      } else if (state === 'afterQuote') {
+        if (ch.trim()) fail('unexpected characters after a closing quote.');
+      } else if (ch === '"') {
+        if (cell.trim()) fail('quote in an unquoted field.');
+        cell = '';
+        rowTouched = true;
+        state = 'quoted';
+      } else {
+        cell += ch;
+        if (ch.trim()) rowTouched = true;
+        state = 'unquoted';
+      }
     }
+    if ((state as string) === 'quoted') fail('unterminated quoted field.');
+    finishRecord();
 
     return {
       file_type: 'CSV',
-      columns: headers,
-      source_columns: [...headers],
+      columns: headers ?? [],
+      source_columns: headers ?? [],
       rows: normalizeRowsList(rows),
       raw_text: text,
     };

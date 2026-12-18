@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { WorkerRequest, WorkerResponse } from '../src/protocol';
+
+test('worker protocol pins mapping and filtered download revision, retains only local session', async () => {
+  const output: WorkerResponse[] = [];
+  const port: {
+    onmessage: null | ((message: {data: WorkerRequest}) => Promise<void>);
+    postMessage: (message: WorkerResponse) => void;
+  } = { onmessage: null, postMessage: response => output.push(response) };
+  Object.defineProperty(globalThis, 'self', { value: port, configurable: true });
+  try {
+    await import('../src/local.worker');
+    const send = async (request: WorkerRequest) => {
+      assert.ok(port.onmessage);
+      await port.onmessage!({data:request});
+      const result = output.shift();
+      assert.ok(result);
+      assert.equal(result.id,request.id);
+      assert.equal(output.length,0);
+      return result;
+    };
+    const original = 'Shipment ID,Date,Country,Importer,Exporter,Item,TOT_FC\nS1,2026-09-01,Kenya,Buyer,Seller,A,100\nS1,2026-09-01,Kenya,Buyer,Seller,B,100\n';
+    const imported = await send({id:1,kind:'import',file:new File([original],'fixture.csv')});
+    assert.ok(imported.kind === 'imported');
+    const initial = await send({id:2,kind:'view',filters:{country:'Kenya',importer:'',product:''},page:1});
+    assert.ok(initial.kind === 'viewed');
+    assert.equal(initial.unresolved,1);
+    assert.equal(initial.rows[0].amount,null);
+    const staleMapping = await send({id:3,kind:'mapping',expectedRevision:0,mapping:null});
+    assert.ok(staleMapping.kind === 'error');
+    const mapped = await send({id:4,kind:'mapping',expectedRevision:imported.revision,mapping:{column:'TOT_FC',currency:'USD',semantics:'line',reviewed:true}});
+    assert.ok(mapped.kind === 'mapped');
+    assert.ok((await send({id:5,kind:'export',expectedView:initial.view})).kind === 'error');
+    const nextView = await send({id:6,kind:'view',filters:{country:'Kenya',importer:'Buyer',product:'B'},page:1});
+    assert.ok(nextView.kind === 'viewed');
+    assert.equal(nextView.rows[0].amount,'200');
+    assert.equal(nextView.revision,mapped.revision);
+    const exported = await send({id:7,kind:'export',expectedView:nextView.view});
+    assert.ok(exported.kind === 'exported');
+    assert.ok((await exported.csv.text()).includes('"200"'));
+    assert.ok((await send({id:8,kind:'import',file:new File([original],'other.csv')})).kind === 'error');
+  } finally { Reflect.deleteProperty(globalThis,'self'); }
+});

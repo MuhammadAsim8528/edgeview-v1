@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { getAppSettings } from './settings';
 import { getProjectRoot } from './db_paths';
-import { isSafeExternalUrl, safeFetchOutboundText } from './url_safety';
+import { safeFetchOutboundText } from './url_safety';
 import { resolveOfficialDomain, type DomainResolution, sameDomainOrSubdomain } from './v1_identity';
 import { externalizeV1RunForStorage, hydrateV1RunFromStorage } from './v1_blob_store';
 import { readProviderResponse, validateProviderEnvelope, providerSchemaError } from './provider_response';
@@ -360,7 +360,7 @@ function orderAiProviders<T extends { name: string }>(providers: T[], primary: '
   return [...providers].sort((a, b) => Number(b.name.startsWith(preferred)) - Number(a.name.startsWith(preferred)));
 }
 
-async function generateQueries(run: V1Run, profile: 'interactive' | 'bulk'): Promise<string[]> {
+async function generateQueries(run: V1Run): Promise<string[]> {
   const settings = getAppSettings();
   const request = {
     company_name: run.company_name,
@@ -450,79 +450,6 @@ async function searchSerper(run: V1Run, query: string): Promise<V1Result[]> {
   }
 }
 
-async function searchTavily(run: V1Run, query: string): Promise<V1Result[]> {
-  const settings = getAppSettings(); const provider = 'tavily';
-  if (!settings.tavily_enabled || !settings.tavily_api_key) return [];
-  if (!providerAvailable(run, provider, query)) return [];
-  const request = { api_key: settings.tavily_api_key, query, max_results: run.limits.max_results_per_query, search_depth: 'advanced', include_raw_content: true, include_images: false };
-  const persistedRequest = { ...request, api_key: '[configured]' };
-  const started = Date.now(); const requestedAt = now();
-  try {
-    const response = await boundedFetch('https://api.tavily.com/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) });
-    const body = await response.json().catch(() => ({}));
-    const raw: V1RawRecord = { id: id('raw'), run_id: run.id, kind: 'search', provider, request: persistedRequest, ...(response.ok ? { response: body } : { failure: safeError(new Error(`HTTP ${response.status}`), response.status), response: body }), requested_at: requestedAt, completed_at: now(), latency_ms: Date.now() - started, sha256: sha(body) };
-    run.raw_records.push(raw);
-    if (!response.ok) rememberHardProviderFailure(provider, response.status);
-    if (!response.ok) throw new Error(`Tavily returned HTTP ${response.status}`);
-    const items = Array.isArray((body as any).results) ? (body as any).results : [];
-    run.timeline.push({ at: now(), stage: 'search', status: 'success', provider, query, latency_ms: raw.latency_ms, message: `Captured ${items.length} search results with requested raw content` });
-    return items.slice(0, run.limits.max_results_per_query).map((item: any, index: number) => ({ id: id('result'), run_id: run.id, raw_record_id: raw.id, query, provider, rank: index + 1, title: cleanText(item.title), url: cleanText(item.url), snippet: cleanText(item.content), text: cleanText(item.raw_content), markdown: cleanText(item.raw_content), links: [], metadata: Object.fromEntries(Object.entries(item).filter(([key]) => !['title', 'url', 'content', 'raw_content'].includes(key))), search_latency_ms: raw.latency_ms, status: 'success' as const }));
-  } catch (error) {
-    const failure = safeError(error);
-    if (!run.raw_records.some(r => r.kind === 'search' && r.provider === provider && (r.request as any).query === query)) run.raw_records.push({ id: id('raw'), run_id: run.id, kind: 'search', provider, request: persistedRequest, failure, requested_at: requestedAt, completed_at: now(), latency_ms: Date.now() - started, sha256: sha(failure) });
-    run.timeline.push({ at: now(), stage: 'search', status: 'failed', provider, query, latency_ms: Date.now() - started, message: 'Search request failed', error: failure.message });
-    return [];
-  }
-}
-
-async function searchExa(run: V1Run, query: string): Promise<V1Result[]> {
-  const settings = getAppSettings(); const provider = 'exa';
-  if (!settings.exa_enabled || !settings.exa_api_key) return [];
-  if (!providerAvailable(run, provider, query)) return [];
-  const request = { query, numResults: run.limits.max_results_per_query, contents: { text: { maxCharacters: 12000 } } };
-  const started = Date.now(); const requestedAt = now();
-  try {
-    const response = await boundedFetch('https://api.exa.ai/search', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': settings.exa_api_key }, body: JSON.stringify(request) });
-    const body = await response.json().catch(() => ({}));
-    const raw: V1RawRecord = { id: id('raw'), run_id: run.id, kind: 'search', provider, request, ...(response.ok ? { response: body } : { response: body, failure: safeError(new Error(`HTTP ${response.status}`), response.status) }), requested_at: requestedAt, completed_at: now(), latency_ms: Date.now() - started, sha256: sha(body) };
-    run.raw_records.push(raw);
-    if (!response.ok) rememberHardProviderFailure(provider, response.status);
-    if (!response.ok) throw new Error(`Exa returned HTTP ${response.status}`);
-    const items = Array.isArray((body as any).results) ? (body as any).results : [];
-    run.timeline.push({ at: now(), stage: 'search', status: 'success', provider, query, latency_ms: raw.latency_ms, message: `Captured ${items.length} search results` });
-    return items.slice(0, run.limits.max_results_per_query).map((item: any, index: number) => ({ id: id('result'), run_id: run.id, raw_record_id: raw.id, query, provider, rank: index + 1, title: cleanText(item.title), url: cleanText(item.url), snippet: cleanText(item.highlights?.join(' ') || item.text), text: cleanText(item.text), links: [], metadata: Object.fromEntries(Object.entries(item).filter(([key]) => !['title', 'url', 'text', 'highlights'].includes(key))), search_latency_ms: raw.latency_ms, status: 'success' as const }));
-  } catch (error) {
-    const failure = safeError(error);
-    if (!run.raw_records.some(r => r.kind === 'search' && r.provider === provider && (r.request as any).query === query)) run.raw_records.push({ id: id('raw'), run_id: run.id, kind: 'search', provider, request, failure, requested_at: requestedAt, completed_at: now(), latency_ms: Date.now() - started, sha256: sha(failure) });
-    run.timeline.push({ at: now(), stage: 'search', status: 'failed', provider, query, latency_ms: Date.now() - started, message: 'Search request failed', error: failure.message });
-    return [];
-  }
-}
-
-async function searchLinkup(run: V1Run, query: string): Promise<V1Result[]> {
-  const settings = getAppSettings(); const provider = 'linkup';
-  if (!settings.linkup_enabled || !settings.linkup_api_key) return [];
-  if (!providerAvailable(run, provider, query)) return [];
-  const request = { q: query, depth: 'fast', outputType: 'searchResults' };
-  const started = Date.now(); const requestedAt = now();
-  try {
-    const response = await boundedFetch('https://api.linkup.so/v1/search', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${settings.linkup_api_key}` }, body: JSON.stringify(request) });
-    const body = await response.json().catch(() => ({}));
-    const raw: V1RawRecord = { id: id('raw'), run_id: run.id, kind: 'search', provider, request, ...(response.ok ? { response: body } : { response: body, failure: safeError(new Error(`HTTP ${response.status}`), response.status) }), requested_at: requestedAt, completed_at: now(), latency_ms: Date.now() - started, sha256: sha(body) };
-    run.raw_records.push(raw);
-    if (!response.ok) rememberHardProviderFailure(provider, response.status);
-    if (!response.ok) throw new Error(`Linkup returned HTTP ${response.status}`);
-    const items = Array.isArray((body as any).results) ? (body as any).results : [];
-    run.timeline.push({ at: now(), stage: 'search', status: 'success', provider, query, latency_ms: raw.latency_ms, message: `Captured ${items.length} search results` });
-    return items.slice(0, run.limits.max_results_per_query).map((item: any, index: number) => ({ id: id('result'), run_id: run.id, raw_record_id: raw.id, query, provider, rank: index + 1, title: cleanText(item.title), url: cleanText(item.url), snippet: cleanText(item.content || item.snippet), text: cleanText(item.content), links: [], metadata: Object.fromEntries(Object.entries(item).filter(([key]) => !['title', 'url', 'content', 'snippet'].includes(key))), search_latency_ms: raw.latency_ms, status: 'success' as const }));
-  } catch (error) {
-    const failure = safeError(error);
-    if (!run.raw_records.some(r => r.kind === 'search' && r.provider === provider && (r.request as any).q === query)) run.raw_records.push({ id: id('raw'), run_id: run.id, kind: 'search', provider, request, failure, requested_at: requestedAt, completed_at: now(), latency_ms: Date.now() - started, sha256: sha(failure) });
-    run.timeline.push({ at: now(), stage: 'search', status: 'failed', provider, query, latency_ms: Date.now() - started, message: 'Search request failed', error: failure.message });
-    return [];
-  }
-}
-
 async function enrichHunter(run: V1Run, domain: string): Promise<V1Result[]> {
   const settings = getAppSettings(); const provider = 'hunter';
   if (!settings.hunter_enabled || !settings.hunter_api_key || !domain) return [];
@@ -556,72 +483,6 @@ async function enrichHunter(run: V1Run, domain: string): Promise<V1Result[]> {
     attachOperationFailure(run, provider, request, failure);
     run.timeline.push({ at: now(), stage: 'search', status: 'failed', provider, query: domain, latency_ms: Date.now() - started, message: 'Domain enrichment request failed', error: failure.message });
     return [];
-  }
-}
-
-async function scrapeFirecrawl(run: V1Run, result: V1Result): Promise<void> {
-  const settings = getAppSettings(); const provider = 'firecrawl';
-  const request = { url: result.url, formats: ['markdown', 'html', 'links'] };
-  const started = Date.now(); const requestedAt = now();
-  try {
-    if (!result.url || !isSafeExternalUrl(result.url)) throw new Error('Unsafe or invalid external URL');
-    if (!settings.firecrawl_enabled || !settings.firecrawl_api_key) throw new Error('Firecrawl is not configured and enabled');
-    if (!providerAvailable(run, provider, result.url)) throw new Error(`Firecrawl unavailable: ${hardUnavailableProviders.get(provider)}`);
-    const response = await boundedFetch('https://api.firecrawl.dev/v1/scrape', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${settings.firecrawl_api_key}` }, body: JSON.stringify(request) });
-    const body = await response.json().catch(() => ({}));
-    const raw: V1RawRecord = { id: id('raw'), run_id: run.id, kind: 'scrape', provider, request, ...(response.ok ? { response: body } : { failure: safeError(new Error(`HTTP ${response.status}`), response.status), response: body }), requested_at: requestedAt, completed_at: now(), latency_ms: Date.now() - started, sha256: sha(body) };
-    run.raw_records.push(raw);
-    if (!response.ok) rememberHardProviderFailure(provider, response.status);
-    result.scrape_latency_ms = raw.latency_ms;
-    result.raw_record_id = `${result.raw_record_id},${raw.id}`;
-    if (!response.ok || (body as any)?.success === false) throw new Error(`Firecrawl returned HTTP ${response.status}: ${cleanText((body as any)?.error)}`);
-    const data = (body as any)?.data || body;
-    result.markdown = cleanText(data?.markdown);
-    result.html = cleanText(data?.html || data?.rawHtml);
-    result.text = cleanText(data?.text || data?.content || data?.markdown);
-    result.links = Array.isArray(data?.links) ? data.links.map(cleanText).filter(Boolean) : [];
-    result.metadata = { ...result.metadata, ...(data?.metadata && typeof data.metadata === 'object' ? data.metadata : {}) };
-    run.timeline.push({ at: now(), stage: 'scrape', status: 'success', provider, query: result.query, latency_ms: raw.latency_ms, message: `Captured page content for ${result.url}` });
-  } catch (error) {
-    const failure = safeError(error); result.error = failure.message; result.scrape_latency_ms = Date.now() - started;
-    result.metadata = { ...result.metadata, scrape_status: 'failed' };
-    if (!run.raw_records.some(r => r.kind === 'scrape' && (r.request as any).url === result.url)) run.raw_records.push({ id: id('raw'), run_id: run.id, kind: 'scrape', provider, request, failure, requested_at: requestedAt, completed_at: now(), latency_ms: Date.now() - started, sha256: sha(failure) });
-    run.timeline.push({ at: now(), stage: 'scrape', status: 'failed', provider, query: result.query, latency_ms: Date.now() - started, message: `Scrape failed for ${result.url}`, error: failure.message });
-    const apifyCaptured = await scrapeApifyFallback(run, result);
-    if (!apifyCaptured) await scrapeDirectFallback(run, result);
-  }
-}
-
-async function scrapeApifyFallback(run: V1Run, result: V1Result): Promise<boolean> {
-  const settings = getAppSettings(); const provider = 'apify';
-  if (!settings.apify_enabled || !settings.apify_api_key) return false;
-  if (!providerAvailable(run, provider, result.url)) return false;
-  const request = { actor: 'apify/website-content-crawler', startUrls: [{ url: result.url }], maxCrawlPages: 1 };
-  const started = Date.now(); const requestedAt = now();
-  try {
-    if (!result.url || !isSafeExternalUrl(result.url)) throw new Error('Unsafe or invalid external URL');
-    const endpoint = `https://api.apify.com/v2/acts/apify~website-content-crawler/run-sync-get-dataset-items?token=${encodeURIComponent(settings.apify_api_key)}&timeout=60`;
-    const response = await boundedFetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ startUrls: request.startUrls, maxCrawlPages: 1, crawlerType: 'playwright:adaptive', saveHtml: true }) }, 65_000);
-    const body = await response.json().catch(() => ({}));
-    const raw: V1RawRecord = { id: id('raw'), run_id: run.id, kind: 'scrape', provider, request, ...(response.ok ? { response: body } : { response: body, failure: safeError(new Error(`HTTP ${response.status}`), response.status) }), requested_at: requestedAt, completed_at: now(), latency_ms: Date.now() - started, sha256: sha(body) };
-    run.raw_records.push(raw); result.raw_record_id = `${result.raw_record_id},${raw.id}`;
-    if (!response.ok) rememberHardProviderFailure(provider, response.status);
-    if (!response.ok) throw new Error(`Apify returned HTTP ${response.status}`);
-    const item = Array.isArray(body) ? body[0] : body;
-    result.markdown = cleanText((item as any)?.markdown);
-    result.html = cleanText((item as any)?.html);
-    result.text = cleanText((item as any)?.text || (item as any)?.markdown);
-    result.links = Array.isArray((item as any)?.links) ? (item as any).links.map((link: any) => cleanText(link?.url || link)).filter(Boolean) : [];
-    result.metadata = { ...result.metadata, apify: Object.fromEntries(Object.entries((item as any)?.metadata || {}).slice(0, 100)) };
-    if (!result.text && !result.markdown && !result.html) throw new Error('Apify returned no page content');
-    result.status = 'success'; result.error = undefined; result.scrape_latency_ms = raw.latency_ms;
-    run.timeline.push({ at: now(), stage: 'scrape', status: 'success', provider, query: result.query, latency_ms: raw.latency_ms, message: `Captured page content for ${result.url}` });
-    return true;
-  } catch (error) {
-    const failure = safeError(error);
-    if (!run.raw_records.some(r => r.kind === 'scrape' && r.provider === provider && (r.request as any).startUrls?.[0]?.url === result.url)) run.raw_records.push({ id: id('raw'), run_id: run.id, kind: 'scrape', provider, request, failure, requested_at: requestedAt, completed_at: now(), latency_ms: Date.now() - started, sha256: sha(failure) });
-    run.timeline.push({ at: now(), stage: 'scrape', status: 'failed', provider, query: result.query, latency_ms: Date.now() - started, message: `Apify fallback failed for ${result.url}`, error: failure.message });
-    return false;
   }
 }
 
@@ -803,7 +664,7 @@ async function execute(companyName: string, country: string, profile: 'interacti
     : { max_queries: MAX_QUERIES, max_results_per_query: MAX_RESULTS, max_scrapes: MAX_SCRAPES, timeout_ms: RUN_TIMEOUT_MS } };
   run.timeline.push({ at: now(), stage: 'run', status: 'pending', message: `Started bounded V1 enrichment for ${run.company_name} in ${run.country}` });
   try {
-    run.queries = await generateQueries(run, profile);
+    run.queries = await generateQueries(run);
     // V1's supported retrieval path is intentionally narrow: Serper discovers
     // candidates, Hunter enriches the resolved company domain, and bounded
     // deterministic HTTP capture reads the official site. Other experimental

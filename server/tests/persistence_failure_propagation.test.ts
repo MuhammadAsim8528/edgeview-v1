@@ -35,7 +35,7 @@ async function run() {
         summary: {} as any,
       } as any, 'durability-json-test-hash', 'test');
     } catch (error) {
-      jsonRejected = error instanceof PersistenceWriteError || ['DISK_FULL', 'PERSISTENCE_WRITE_FAILED'].includes(String((error as any)?.code || ''));
+      jsonRejected = error instanceof PersistenceWriteError || ['DISK_FULL', 'PERSISTENCE_WRITE_FAILED', 'DATASET_DATABASE_UNAVAILABLE'].includes(String((error as any)?.code || ''));
     }
     assert(jsonRejected, 'saveFileToDb must reject when its durable JSON write fails');
 

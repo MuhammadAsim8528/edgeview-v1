@@ -11,7 +11,8 @@ requireStopped();
 const stamp = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomUUID()}`;
 const destination = path.join(root, 'backups', `EdgeView-${stamp}`);
 const staging = path.join(root, 'backups', `INCOMPLETE-EdgeView-${stamp}`);
-const included = ['edgeview.db', 'edgeview_db.json', 'config.json', 'data', 'uploads'];
+// Keep the legacy read fallback as a separate file, even when current JSON also exists.
+const included = ['edgeview.db', 'edgeview_db.json', 'pharma_db.json', 'config.json', 'data', 'uploads'];
 const manifest = { format: 1, created_at: new Date().toISOString(), files: [] };
 
 async function sha256File(file) {

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'none'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:,">
+  <title>EdgeView · Local browser worksheet</title>
+</head>
+<body>
+  <header><strong>EDGEVIEW</strong><span class="badge">Browser worksheet · session only</span></header>
+  <main>
+    <h1>Review trade data locally</h1>
+    <p class="sub">CSV/TSV slice, no account or server processing. Files stay in this browser tab's dedicated worker memory. Reload or clear discards the working dataset and mapping. This is not a replacement for the desktop workflow.</p>
+    <section>
+      <h2>1. Open an original UTF-8 file</h2>
+      <p>Up to 10 MiB, 20,000 rows, 160 columns and 500,000 cells. The initial worksheet and worker scripts must load; durable offline storage is not included.</p>
+      <label for="source">Choose original CSV or TSV</label>
+      <input id="source" type="file" accept=".csv,.tsv">
+      <button id="clear">Cancel / clear local session</button>
+      <p id="status" role="status" aria-live="polite">No local dataset loaded.</p>
+    </section>
+    <section>
+      <h2>2. Review source amounts</h2>
+      <p>Confirm the column using original schema or source documentation. Equal numbers alone do not prove a repeated shipment total. Non-USD values are never converted automatically.</p>
+      <div class="controls">
+      <label>Source column<select id="column" disabled><option value="">Choose original column</option></select></label>
+      <label>Currency<select id="currency" disabled><option value="">Choose currency</option><option value="USD">USD (documented)</option><option value="non-USD">Non-USD</option><option value="unknown">Unknown</option></select></label>
+      <label>Amount meaning<select id="semantics" disabled><option value="">Choose meaning</option><option value="line">Each product line amount</option><option value="repeated-header">Repeated document total</option><option value="unknown">Unknown</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="confirmed" disabled> I reviewed the source interpretation (or marked it unknown).</label>
+      <button id="save" disabled>Apply reviewed mapping</button>
+      <button id="unmap" disabled>Clear mapping</button>
+      <p id="mapping-status">Unreviewed; amounts require review.</p>
+    </section>
+    <section>
+      <h2>3. Group and filter the local worksheet</h2>
+      <div class="controls">
+        <label>Country (exact)<input id="country" maxlength="500" disabled></label>
+        <label>Importer (exact)<input id="importer" maxlength="500" disabled></label>
+        <label>Product (contains)<input id="product" maxlength="500" disabled></label>
+      </div>
+      <button id="filter" disabled>Apply filters</button>
+      <span id="counts" aria-live="polite"></span>
+      <div class="scroll"><table><thead><tr><th>Date</th><th>Country</th><th>Importer</th><th>Exporter</th><th>Products</th><th>Exact USD amount</th><th>Review reason</th><th>Grouping</th><th>Source row indices</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="controls"><button id="prev" disabled>Previous</button><span id="page"></span><button id="next" disabled>Next</button></div>
+      <button id="export" disabled>Download filtered grouped CSV</button>
+      <button id="original" disabled>Download original bytes</button>
+      <p>Original download preserves every source byte, including potentially active spreadsheet formulas. Open as text if the source is untrusted. The grouped download escapes formula-like cells.</p>
+    </section>
+  </main>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

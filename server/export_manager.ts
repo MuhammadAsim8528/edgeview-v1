@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import PDFDocument from 'pdfkit';
 import fs from 'fs';
-import { selectExportRecords, validateExportRequest, validateExportFilenamePart } from './export_validation';
+import { selectExportRecords, validateExportRequest, validateExportFilenamePart, ExportValidationError } from './export_validation';
 import { ExportTemporaryFiles } from './export_temp';
 import {
   Document,
@@ -308,6 +308,18 @@ export function generateCsvData(columns: ColumnDef[], records: any[]): string {
 
 // 2. XLSX Workbook Generator
 export async function generateXlsxWorkbook(title: string, columns: ColumnDef[], records: any[]): Promise<Buffer> {
+  if (records.length + 1 > 1_048_576 || columns.length > 16_384) {
+    throw new ExportValidationError('Excel sheet exceeds its row/column limits. Split the export or choose CSV.');
+  }
+  for (const col of columns) {
+    if (col.header.length > 32_767) throw new ExportValidationError('An Excel header exceeds 32,767 characters. Choose CSV or DOCX.');
+  }
+  for (const record of records) for (const col of columns) {
+    const value = sanitizeCell(record[col.key] ?? record[col.header] ?? '');
+    if (value.length + (/^[=+\-@\t\r]/.test(value) ? 1 : 0) > 32_767) {
+      throw new ExportValidationError('A cell exceeds Excel’s 32,767-character limit. Choose CSV or DOCX to preserve it.');
+    }
+  }
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'EdgeView';
   workbook.created = new Date();
@@ -494,129 +506,120 @@ export async function generateGenericDocxReport(
   return Packer.toBuffer(doc);
 }
 
-// 4. Generic PDF Generator for Tabular Datasets (Landscape 8-Column)
+// 4. Generic PDF generator. PDFKit table dimensions are measured exactly;
+// long cells and wide schemas use a paginated record layout rather than clipping.
 export async function generateGenericPdfReport(
-  title: string,
-  columns: ColumnDef[],
-  records: any[]
+  title: string, columns: ColumnDef[], records: any[],
 ): Promise<Buffer> {
+  const PDF_MAX_CELLS = 250_000;
+  const PDF_MAX_CHARACTERS = 24_000_000;
+  if (records.length * columns.length > PDF_MAX_CELLS) {
+    throw new ExportValidationError('PDF report is too large to render safely. Filter the records or export CSV/XLSX.');
+  }
+  // Standard PDFKit Helvetica only supports WinAnsi text. Refuse unsupported
+  // glyphs rather than returning a visually corrupted document as successful.
+  const supported = /^[\x09\x0A\x0D\x20-\x7E\u00A0-\u00FF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018-\u201A\u201C-\u201E\u2020-\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]*$/u;
+  let characters = 0;
+  let useRecordLayout = columns.length > 12;
+  const inspect = (value: string) => {
+    characters += value.length;
+    if (!supported.test(value)) throw new ExportValidationError('PDF contains characters unsupported by the portable report font. Choose CSV, XLSX or DOCX to preserve the original text.');
+    if (characters > PDF_MAX_CHARACTERS) throw new ExportValidationError('PDF report is too large to render safely. Filter the records or export CSV/XLSX.');
+  };
+  inspect(title);
+  for (const col of columns) inspect(col.header);
+  for (const record of records) for (const col of columns) {
+    const value = sanitizeCell(record[col.key] ?? record[col.header] ?? '');
+    inspect(value);
+    if (value.length > 320) useRecordLayout = true;
+  }
   return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ layout: 'landscape', size: 'LETTER', margin: 36, autoFirstPage: true });
+    const buffers: Buffer[] = [];
+    doc.on('data', chunk => buffers.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(buffers)));
+    doc.on('error', reject);
+    const margin = 36;
+    const contentWidth = doc.page.width - margin * 2;
+    const bottom = () => doc.page.height - margin;
+    const pad = 4;
     try {
-      const doc = new PDFDocument({
-        layout: 'landscape',
-        size: 'LETTER',
-        margin: 36,
-        autoFirstPage: true,
-      });
+      doc.font('Helvetica-Bold').fontSize(12).fillColor('#0F172A')
+        .text('EdgeView — ' + title, margin, margin, { width: contentWidth });
+      doc.moveDown(0.5);
 
-      const buffers: Buffer[] = [];
-      doc.on('data', (chunk) => buffers.push(chunk));
-      doc.on('end', () => resolve(Buffer.concat(buffers)));
-      doc.on('error', (err) => reject(err));
-
-      const MARGIN = 36;
-      const PAGE_WIDTH = doc.page.width; // 792
-      const PAGE_HEIGHT = doc.page.height; // 612
-      const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2; // 720
-
-      // Title Banner
-      const titleBannerHeight = 32;
-      const startY = doc.y;
-
-      doc.rect(MARGIN, startY, CONTENT_WIDTH, titleBannerHeight).fillAndStroke('#0284C7', '#000000');
-
-      doc
-        .fillColor('#FFFFFF')
-        .font('Helvetica-Bold')
-        .fontSize(12)
-        .text(`EdgeView — ${title}`, MARGIN, startY + 9, {
-          width: CONTENT_WIDTH,
-          align: 'center',
-        });
-
-      doc.y = startY + titleBannerHeight + 12;
-
-      // Proportional widths for 8 columns on 720pt page width
-      const colWidthsMap: Record<string, number> = {
-        'Date': 60,
-        'Importer': 110,
-        'Country': 65,
-        'Exporter': 110,
-        'Item': 185,
-        'Total FC': 80,
-        'NTN': 55,
-        'HS Code': 55,
-      };
-
-      const displayCols = columns;
-      const getColWidth = (colHeader: string) => {
-        if (colWidthsMap[colHeader]) return colWidthsMap[colHeader];
-        return CONTENT_WIDTH / Math.max(displayCols.length, 1);
-      };
-
-      const drawTableHeader = (yPos: number) => {
-        doc.rect(MARGIN, yPos, CONTENT_WIDTH, 20).fillAndStroke('#E5E7EB', '#000000');
-        doc.fillColor('#111827').font('Helvetica-Bold').fontSize(8);
-
-        let curX = MARGIN;
-        displayCols.forEach((col) => {
-          const w = getColWidth(col.header);
-          doc.text(col.header, curX + 3, yPos + 5, {
-            width: w - 6,
-            align: 'left',
-          });
-          curX += w;
-        });
-
-        return yPos + 20;
-      };
-
-      let currentY = drawTableHeader(doc.y);
-
-      records.forEach((rec) => {
-        // Estimate row height based on cell text lengths
-        let maxLines = 1;
-        displayCols.forEach((col) => {
-          const val = sanitizeCell(rec[col.key] ?? rec[col.header] ?? '');
-          const w = getColWidth(col.header);
-          const lines = Math.ceil(val.length / Math.max(Math.floor((w - 6) / 5), 4));
-          if (lines > maxLines) maxLines = lines;
-        });
-
-        const rowHeight = Math.min(Math.max(maxLines * 11 + 6, 18), 90);
-
-        if (currentY + rowHeight > PAGE_HEIGHT - MARGIN - 20) {
-          doc.addPage();
-          currentY = drawTableHeader(MARGIN);
+      const renderRecord = (record: any, index: number) => {
+        if (doc.y > bottom() - 35) doc.addPage();
+        doc.font('Helvetica-Bold').fontSize(9).fillColor('#0F172A')
+          .text('Record ' + (index + 1), margin, doc.y, { width: contentWidth });
+        for (const col of columns) {
+          const value = sanitizeCell(record[col.key] ?? record[col.header] ?? '');
+          // PDFKit owns text wrapping and page flow. No height cap or ellipsis
+          // means long source values can continue onto subsequent pages.
+          doc.font('Helvetica').fontSize(8).fillColor('#374151')
+            .text(col.header + ': ' + value, margin, doc.y, { width: contentWidth, lineGap: 1 });
         }
+        doc.moveDown(0.45);
+      };
+      if (useRecordLayout) {
+        records.forEach(renderRecord);
+        doc.end(); return;
+      }
 
-        const rowStartY = currentY;
-
-        doc.rect(MARGIN, rowStartY, CONTENT_WIDTH, rowHeight).stroke('#E5E7EB');
-
-        let curX = MARGIN;
-        displayCols.forEach((col) => {
-          const val = sanitizeCell(rec[col.key] ?? rec[col.header] ?? '') || '—';
-          const w = getColWidth(col.header);
-
-          doc
-            .fillColor('#374151')
-            .font('Helvetica')
-            .fontSize(7.5)
-            .text(val, curX + 3, rowStartY + 4, {
-              width: w - 6,
-              height: rowHeight - 6,
-              align: 'left',
-            });
-          curX += w;
-        });
-
-        currentY += rowHeight;
+      const weights = columns.map(col => {
+        const sample = records.slice(0, 50).map(row => sanitizeCell(row[col.key] ?? row[col.header] ?? '').length);
+        const ideal = Math.max(col.header.length, ...sample, 8);
+        return Math.min(ideal, 40);
       });
-
+      const minimum = 40;
+      const availableExtra = contentWidth - columns.length * minimum;
+      const weightSum = weights.reduce((a,b) => a+b, 0);
+      const widths = weights.map(w => minimum + availableExtra * w / weightSum);
+      const height = (texts: string[], font: string, size: number) => {
+        doc.font(font).fontSize(size);
+        return Math.max(18, ...texts.map((value,index) => doc.heightOfString(value || '—',
+          { width: widths[index] - 2 * pad, lineGap: 1 }) + 2 * pad));
+      };
+      const header = columns.map(c => c.header);
+      const headerHeight = height(header, 'Helvetica-Bold', 8);
+      let y = doc.y;
+      const row = (texts: string[], rowHeight: number, isHeader = false) => {
+        doc.rect(margin, y, contentWidth, rowHeight)[isHeader ? 'fillAndStroke' : 'stroke'](isHeader ? '#E5E7EB' : '#E5E7EB');
+        let x = margin;
+        doc.font(isHeader ? 'Helvetica-Bold' : 'Helvetica').fontSize(isHeader ? 8 : 7.5).fillColor('#374151');
+        texts.forEach((value, i) => {
+          doc.text(value || '—', x + pad, y + pad, { width: widths[i] - 2 * pad, lineGap: 1, height: rowHeight - 2 * pad });
+          x += widths[i];
+        });
+        y += rowHeight;
+      };
+      if (headerHeight > bottom() - margin - 25) {
+        records.forEach(renderRecord); doc.end(); return;
+      }
+      const tableHeader = () => {
+        if (y + headerHeight > bottom()) { doc.addPage(); y = margin; }
+        row(header, headerHeight, true);
+      };
+      let headerNeeded = true;
+      records.forEach((record, index) => {
+        const values = columns.map(col => sanitizeCell(record[col.key] ?? record[col.header] ?? ''));
+        const rowHeight = height(values, 'Helvetica', 7.5);
+        if (rowHeight + headerHeight > bottom() - margin) {
+          // A single measured row exceeds a whole page; continue the record in
+          // a readable full-width form, then resume the table on a new page.
+          doc.y = y; renderRecord(record, index);
+          y = doc.y; headerNeeded = true; return;
+        }
+        if (y + rowHeight + (headerNeeded ? headerHeight : 0) > bottom()) {
+          doc.addPage(); y = margin; headerNeeded = true;
+        }
+        if (headerNeeded) { tableHeader(); headerNeeded = false; }
+        row(values, rowHeight);
+      });
       doc.end();
     } catch (err) {
       reject(err);
+      doc.destroy();
     }
   });
 }

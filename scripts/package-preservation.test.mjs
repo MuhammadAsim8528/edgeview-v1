@@ -23,6 +23,22 @@ try {
   assert.ok(fs.existsSync(path.join(stage,'config.json')));
   assert.equal(fs.readFileSync(zip,'utf8'), original);
   fs.unlinkSync(path.join(stage,'config.json'));
+  // A previously produced manifest may have mistakenly listed runtime data.
+  // Even a matching hash must not authorize replacing that folder.
+  const originalManifest = fs.readFileSync(path.join(stage, 'PACKAGE_MANIFEST.json'));
+  const legacyBytes = Buffer.from('{"synthetic":"private legacy dataset"}');
+  fs.writeFileSync(path.join(stage, 'pharma_db.json'), legacyBytes);
+  const legacyManifest = JSON.parse(originalManifest);
+  legacyManifest.files.push({ path: 'pharma_db.json', bytes: legacyBytes.length,
+    sha256: crypto.createHash('sha256').update(legacyBytes).digest('hex') });
+  fs.writeFileSync(path.join(stage,'PACKAGE_MANIFEST.json'), JSON.stringify(legacyManifest));
+  const legacyStage = run();
+  assert.notEqual(legacyStage.status, 0);
+  assert.match(legacyStage.stderr, /runtime dataset state/i, 'even a valid legacy-data manifest must be refused before build');
+  assert.deepEqual(fs.readFileSync(path.join(stage, 'pharma_db.json')), legacyBytes);
+  assert.equal(fs.readFileSync(zip,'utf8'), original);
+  fs.unlinkSync(path.join(stage, 'pharma_db.json'));
+  fs.writeFileSync(path.join(stage, 'PACKAGE_MANIFEST.json'), originalManifest);
   fs.writeFileSync(path.join(stage,'README.md'), 'operator edited this file');
   const edited = run();
   assert.notEqual(edited.status, 0); assert.match(edited.stderr, /integrity mismatch/);
@@ -49,6 +65,9 @@ try {
   ]) fs.writeFileSync(path.join(project, file), 'synthetic');
   const license = fs.readFileSync('LICENSE');
   fs.writeFileSync(path.join(project, 'LICENSE'), license);
+  // Legacy data in the source tree is local runtime state, not product source.
+  const legacySourcePaths = ['pharma_db.json', 'docs/pharma_db.json', 'docs/pharma_db.json.corrupt.123', 'docs/edgeview_db.json.corrupt.123'];
+  for (const relative of legacySourcePaths) fs.writeFileSync(path.join(project, relative), legacyBytes);
   const completeBuild = run();
   assert.equal(completeBuild.status, 0, completeBuild.stderr);
   assert.ok(fs.existsSync(path.join(stage, 'LICENSE')), 'the staged distribution must include LICENSE');
@@ -60,5 +79,36 @@ try {
   const unpack = spawnSync('tar', ['-xf', zip, '-C', extracted], { encoding: 'utf8' });
   assert.equal(unpack.status, 0, unpack.stderr);
   assert.deepEqual(fs.readFileSync(path.join(extracted,'EdgeView-V1-Windows','LICENSE')), license);
-  console.log('PASS packaging preserves runtime data, operator edits and previous artifacts on build failure, and includes the license in the staged and archived release.');
+  for (const relative of legacySourcePaths) {
+    assert.equal(fs.existsSync(path.join(stage,relative)), false, relative + ' must not enter the staged package');
+    assert.equal(fs.existsSync(path.join(extracted,'EdgeView-V1-Windows',relative)), false, relative + ' must not enter the ZIP');
+    assert.deepEqual(fs.readFileSync(path.join(project,relative)), legacyBytes, relative + ' must not be modified');
+  }
+
+  const safeSource = path.resolve('scripts/package-safe-source.mjs');
+  const safe = spawnSync(process.execPath, [safeSource], { cwd: project, encoding: 'utf8', timeout: 30000 });
+  assert.equal(safe.status, 0, safe.stderr);
+  const safeZip = safe.stdout.trim();
+  const safeList = spawnSync('tar', ['-tf', safeZip], { encoding: 'utf8' });
+  assert.equal(safeList.status, 0, safeList.stderr);
+  assert.doesNotMatch(safeList.stdout, /(?:^|\/)(?:pharma_db|edgeview_db)\.json(?:\.|$)/im);
+  for (const relative of legacySourcePaths) assert.deepEqual(fs.readFileSync(path.join(project,relative)), legacyBytes);
+
+  // Local Git fixture: normal add must ignore runtime JSON, even when nested,
+  // and the existing history gate must reject a deliberately forced add.
+  const gitFixture = path.join(root, 'git-fixture'); fs.mkdirSync(gitFixture);
+  fs.copyFileSync('.gitignore', path.join(gitFixture, '.gitignore'));
+  fs.mkdirSync(path.join(gitFixture, 'nested'));
+  for (const relative of ['pharma_db.json','nested/pharma_db.json.corrupt.123']) fs.writeFileSync(path.join(gitFixture, relative), legacyBytes);
+  const git = args => spawnSync('git', args, { cwd: gitFixture, encoding: 'utf8', timeout: 15000 });
+  assert.equal(git(['init','-q']).status, 0);
+  assert.equal(git(['check-ignore','-q','pharma_db.json']).status, 0);
+  assert.equal(git(['check-ignore','-q','nested/pharma_db.json.corrupt.123']).status, 0);
+  assert.equal(git(['add','-f','pharma_db.json','nested/pharma_db.json.corrupt.123']).status, 0);
+  const committed = git(['-c','user.name=Synthetic Fixture','-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false','commit','-qm','Synthetic forced runtime state']);
+  assert.equal(committed.status, 0, committed.stderr);
+  const audit = spawnSync(process.execPath, [path.resolve('scripts/audit-git-secrets.mjs')], { cwd: gitFixture, encoding: 'utf8', timeout: 15000 });
+  assert.notEqual(audit.status, 0, 'historical legacy state must fail audit even if forced into Git');
+  assert.deepEqual(JSON.parse(audit.stdout).prohibitedPaths.sort(), ['nested/pharma_db.json.corrupt.123','pharma_db.json']);
+  console.log('PASS packaging preserves runtime data, operator edits and previous artifacts on build failure, and includes the license, excludes legacy runtime state from both archives and Git, and refuses replacement of data-bearing prior packages.');
 } finally { fs.rmSync(root, { recursive: true, force: true }); }

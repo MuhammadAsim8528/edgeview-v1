@@ -91,7 +91,8 @@ try {
   await visibleInViewport(page.locator('#toggle-sidebar-btn'));
 
   phase = 'synthetic upload and source review';
-  await page.locator('#file-upload-input').setInputFiles({ name: 'edgeview-browser-qa.csv', mimeType: 'text/csv',
+  const longFilename = 'edgeview-browser-qa-' + 'MonthlyTradeRecords'.repeat(5) + '.csv';
+  await page.locator('#file-upload-input').setInputFiles({ name: longFilename, mimeType: 'text/csv',
     buffer: Buffer.from('Date,Importer,Exporter,Country,Item,Invoice_No,TOT_FC\n' +
       '2026-01-01,QA Alpha,QA Supplier,Niger,QA Product One,QA-01,100.000001\n' +
       '2026-01-01,QA Alpha,QA Supplier,Niger,QA Product Two,QA-01,100.000002\n' +
@@ -138,21 +139,58 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await visibleInViewport(page.locator('#toggle-sidebar-btn'));
   // Existing UI uses a collapsible navigation rail; collapse it on small viewports.
-  await page.locator('#toggle-sidebar-btn').click();
+  const toggle = page.locator('#toggle-sidebar-btn');
+  await toggle.click();
+  const rail = page.locator('#edgeview-sidebar');
+  await page.waitForFunction(() =>
+    document.querySelector('#edgeview-sidebar').getBoundingClientRect().width <= 65);
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  const railToggle = rail.getByRole('button', { name: 'Expand Sidebar' });
+  const railBox = await rail.boundingBox();
+  const arrowBox = await railToggle.boundingBox();
+  assert.ok(arrowBox.x >= railBox.x && arrowBox.x + arrowBox.width <= railBox.x + railBox.width,
+    'collapsed rail toggle must not overlap the main workspace');
   await page.locator('#nav-tab-files').click();
+  const headerTitle = page.locator('header h2');
+  await visible(headerTitle);
+  assert.equal(await headerTitle.getAttribute('title'), longFilename);
+  const titleMetrics = await headerTitle.evaluate(el => ({
+    clientWidth: el.clientWidth, scrollWidth: el.scrollWidth, right: el.getBoundingClientRect().right,
+    overflow: getComputedStyle(el).textOverflow
+  }));
+  assert.ok(titleMetrics.right <= 390 && titleMetrics.scrollWidth > titleMetrics.clientWidth
+    && titleMetrics.overflow === 'ellipsis', 'long filename must truncate inside the viewport');
   await panel().getByRole('button',{ name: 'Change mapping' }).click();
   await visibleInViewport(panel().getByLabel('Original amount column'));
   await visibleInViewport(panel().getByLabel('Currency of this column'));
   await visibleInViewport(panel().getByLabel('Meaning of the amount'));
   assert.equal(await panel().getByRole('button',{ name: 'Save reviewed mapping' }).isEnabled(), false);
+  const headerY = (await page.locator('header').boundingBox()).y;
+  const railY = (await rail.boundingBox()).y;
+  const navScroll = await rail.locator('nav').evaluate(el => el.scrollTop);
+  const main = page.locator('main');
+  await main.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  assert.ok(await main.evaluate(el => el.scrollTop) > 0, 'main view should scroll independently at narrow width');
+  assert.equal((await page.locator('header').boundingBox()).y, headerY);
+  assert.equal((await rail.boundingBox()).y, railY);
+  assert.equal(await rail.locator('nav').evaluate(el => el.scrollTop), navScroll);
   await page.getByRole('button',{ name: 'Close review' }).click();
+
+  phase = 'fresh narrow start defaults to rail';
+  await page.evaluate(() => localStorage.setItem('edgeview_sidebarOpen', 'true'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() =>
+    document.querySelector('#edgeview-sidebar')?.getBoundingClientRect().width <= 65);
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  await visible(panel());
+  await visibleInViewport(toggle);
 
   assert.deepEqual(errors, [], 'uncaught browser errors');
   assert.deepEqual(httpFailures, [], 'local HTTP failures');
   assert.deepEqual(blocked, [], 'unexpected non-loopback requests were blocked');
   console.log(JSON.stringify({ passed: true, zipSha256, buildId: build.buildId,
     browser: browser.version(), platform: process.platform,
-    evidence: 'Fresh production package; desktop empty start; real upload; confirmed source mapping; exact grouped row, selected country Stats and browser CSV with original invoice; narrow view with collapsed navigation rail; no browser errors. Uses preinstalled checkout dependencies; separate cold package tests prove clean locked install.' }));
+    evidence: 'Fresh production package; desktop empty start; real upload; confirmed source mapping; exact grouped row, selected country Stats and browser CSV with original invoice; narrow default rail, contained toggle, truncated long filename, and independently scrolling main view; no browser errors. Uses preinstalled checkout dependencies; separate cold package tests prove clean locked install.' }));
 } catch (error) {
   console.error('Failed stage: ' + phase);
   console.error('Browser diagnostics', JSON.stringify({ errors, httpFailures, blocked }));

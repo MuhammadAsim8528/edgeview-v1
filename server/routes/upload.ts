@@ -127,7 +127,10 @@ async function handleUpload(req: express.Request, res: express.Response) {
           ...current,
         });
       }
-    } catch (hashErr) {
+    } catch (hashErr: any) {
+      if (hashErr?.code === 'DATASET_DATABASE_UNAVAILABLE') {
+        return res.status(503).json({ success: false, code: hashErr.code, error: hashErr.message, recoverable: true });
+      }
       console.warn('Duplicate check warning:', hashErr);
     }
 
@@ -235,6 +238,9 @@ async function handleUpload(req: express.Request, res: express.Response) {
         } catch (cleanupErr) {
           console.error('Failed to clean partial history_data upload state:', cleanupErr);
         }
+      }
+      if (dbErr?.code === 'DATASET_DATABASE_UNAVAILABLE') {
+        return res.status(503).json({ success: false, code: dbErr.code, error: dbErr.message, recoverable: true });
       }
       const code = dbErr?.code === 'DISK_FULL' ? 'DISK_FULL' : 'PERSISTENCE_WRITE_FAILED';
       return res.status(507).json({

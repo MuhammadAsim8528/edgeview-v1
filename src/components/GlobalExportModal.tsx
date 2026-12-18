@@ -95,7 +95,7 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
       setExportProgress(85);
       setExportStep('Validating & finalizing download payload...');
 
-      const { blob, filename } = await processAndValidateExportResponse(response, selectedFormat);
+      const { blob, filename, failedFormats } = await processAndValidateExportResponse(response, selectedFormat);
 
       // Trigger automatic browser download
       const downloadUrl = window.URL.createObjectURL(blob);
@@ -107,6 +107,10 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
       document.body.removeChild(link);
       window.URL.revokeObjectURL(downloadUrl);
 
+      if (failedFormats?.length) {
+        setExportError('Partial ZIP downloaded. Missing formats: ' + failedFormats.join(', ') + '. Select an individual format to retry.');
+        setExportProgress(0); setIsExporting(false); return;
+      }
       setExportProgress(100);
       setExportStep('Export completed successfully!');
       setExportSuccess(true);

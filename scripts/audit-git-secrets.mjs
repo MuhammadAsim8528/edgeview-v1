@@ -8,7 +8,7 @@ function git(args, allowed = [0]) {
 const commits = git(['rev-list', '--all']).split(/\r?\n/).filter(Boolean);
 if (!commits.length) throw new Error('No committed history available for audit.');
 const paths = [...new Set(git(['log','--all','--format=','--name-only']).split(/\r?\n/).filter(Boolean))];
-const prohibited = paths.filter(file => /(^|\/)(?:config(?:\.prev)?\.json|edgeview_db\.json|[^/]+\.db(?:[-.].*)?|\.env(?:\..*)?)$/i.test(file)
+const prohibited = paths.filter(file => /(^|\/)(?:config(?:\.prev)?\.json|(?:edgeview_db|pharma_db)\.json(?:\..*)?|[^/]+\.db(?:[-.].*)?|\.env(?:\..*)?)$/i.test(file)
   && !/(^|\/)\.env\.example$/i.test(file));
 // Only filenames are requested from git grep; matched credential text is never
 // returned to this process or printed. This is a pattern gate, not an entropy scan.

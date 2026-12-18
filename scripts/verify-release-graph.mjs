@@ -11,16 +11,27 @@ const retired = [...manifest.matchAll(/^\| `([^`]+)` \|[^|]+\|\s*(\d+)\s*\| `([a
   .map(match => ({ path: match[1], bytes: Number(match[2]), sha256: match[3] }));
 if (!retired.length) throw new Error('Legacy manifest has no parseable file inventory.');
 const graphs = {};
+const retiredProviderHosts = ['api.apify.com','api.firecrawl.dev','api.tavily.com','api.exa.ai','api.linkup.so'];
 for (const [name, entry, platform] of [['backend','server.ts','node'], ['frontend','src/main.tsx','browser']]) {
   const result = await build({ entryPoints: [entry], bundle: true, platform, packages: 'external',
     write: false, metafile: true, logLevel: 'silent', format: 'esm', loader: { '.css': 'empty' } });
-  for (const host of ['api.apify.com','api.firecrawl.dev','api.tavily.com','api.exa.ai','api.linkup.so']) {
+  for (const host of retiredProviderHosts) {
     if (result.outputFiles.some(file => file.text.includes(host))) throw new Error(`Retired provider transport remains in ${name}: ${host}`);
   }
   const inputs = Object.keys(result.metafile.inputs).map(file => file.replace(/\\/g, '/')).sort();
   for (const file of inputs.filter(file => /\.[cm]?[jt]sx?$/.test(file))) {
-    const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    const rawSource = fs.readFileSync(file, 'utf8');
+    const source = ts.createSourceFile(file, rawSource, ts.ScriptTarget.Latest, true);
+    // Bundler tree-shaking can hide dead transports while they still sit in
+    // active source. Detect retired endpoints before tree-shaking as well.
+    // Restrict to executable string/template literals (historical docs and
+    // evidence records can legitimately cite retired providers).
     const visit = node => {
+      if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
+        for (const host of retiredProviderHosts) {
+          if (node.text.includes(host)) throw new Error(`Retired provider endpoint remains in active source: ${file}: ${host}`);
+        }
+      }
       if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
         && (!node.arguments[0] || !ts.isStringLiteralLike(node.arguments[0]))) {
         throw new Error(`Computed dynamic import requires explicit dependency review: ${file}`);

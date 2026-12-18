@@ -122,12 +122,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside
+      id="edgeview-sidebar"
       className={`bg-[#1a1a1a] text-white flex flex-col transition-all duration-200 ease-in-out border-r border-[#262626] shrink-0 z-20 ${
         sidebarOpen ? 'w-64' : 'w-16'
       }`}
     >
       {/* Sidebar Header Brand Logo */}
-      <div className="p-5 flex items-center justify-between border-b border-[#333333]">
+      <div className={`flex items-center border-b border-[#333333] ${sidebarOpen ? 'p-5 justify-between' : 'p-2 flex-col gap-2 justify-center'}`}>
         <div className="flex items-center gap-3 min-w-0">
           <img
             src="/edgeview-mark.png"
@@ -147,7 +148,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
         <button
           onClick={onToggleSidebar}
-          className="p-1 rounded text-gray-400 hover:text-white hover:bg-[#333333] transition-colors"
+          className="shrink-0 p-1 rounded text-gray-400 hover:text-white hover:bg-[#333333] transition-colors"
+          aria-expanded={sidebarOpen}
           title={sidebarOpen ? 'Collapse Sidebar' : 'Expand Sidebar'}
         >
           {sidebarOpen ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}

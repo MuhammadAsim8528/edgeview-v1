@@ -78,19 +78,58 @@ export function persistenceDatabaseExists(): boolean {
   return fs.existsSync(main) || (legacy ? fs.existsSync(legacy) : false);
 }
 
+export class PersistenceReadError extends Error {
+  readonly code = 'DATASET_DATABASE_UNAVAILABLE';
+  constructor(cause?: unknown) {
+    super('Dataset storage could not be read safely. Existing data was retained. Restore a valid backup or check storage permissions, then restart EdgeView.', { cause });
+    this.name = 'PersistenceReadError';
+  }
+}
+
+let datasetDatabaseStatus: 'uninitialized' | 'ok' | 'degraded' = 'uninitialized';
+export function getDatasetPersistenceStatus() {
+  return { status: datasetDatabaseStatus, ...(datasetDatabaseStatus === 'degraded' ? {
+    code: 'DATASET_DATABASE_UNAVAILABLE',
+    message: 'Dataset storage is unavailable. Existing data was retained; check storage permissions or restore a valid backup, then restart.',
+  } : {}) };
+}
+
+function readOptional(pathname: string): string | undefined {
+  if (!pathname) return undefined;
+  try { return fs.readFileSync(pathname, 'utf-8'); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
 function readRecordsFromDisk(): UploadedFileRecord[] {
-  const { main, legacy } = getJsonPaths();
   try {
-    const targetPath = fs.existsSync(main) ? main : legacy && fs.existsSync(legacy) ? legacy : null;
+    const { main, legacy } = getJsonPaths();
+    // Only ENOENT is absence. An unreadable primary must not fall back to a
+    // possibly stale legacy file or be treated as a new empty database.
+    const raw = readOptional(main) ?? readOptional(legacy);
+    if (raw === undefined) {
+      datasetDatabaseStatus = 'ok';
+      return [];
+    }
+    if (!raw.trim()) throw new Error('Existing dataset database is empty.');
+    const items: unknown = JSON.parse(raw);
+    if (!Array.isArray(items)) throw new Error('Dataset database must contain an array of records.');
+    for (const record of items) {
+      if (!record || typeof record !== 'object' || Array.isArray(record)) throw new Error('Invalid dataset record.');
+      const payload = record.file_data;
+      if (payload !== undefined && (payload === null || typeof payload !== 'object' || Array.isArray(payload))) throw new Error('Invalid dataset content.');
+      for (const rows of [payload?.rows, record.rows]) {
+        if (rows !== undefined && (!Array.isArray(rows) || rows.some(row => !row || typeof row !== 'object' || Array.isArray(row)))) throw new Error('Invalid dataset rows.');
+      }
+      for (const columns of [payload?.columns, payload?.source_columns, record.columns]) {
+        if (columns !== undefined && !Array.isArray(columns)) throw new Error('Invalid dataset column headings.');
+      }
+      if (!record.id && !record.file_id && !record.fileId && !record.file_name && !record.filename && !record.name && !payload && !record.rows) throw new Error('Unrecognized dataset record.');
+    }
 
-    if (!targetPath) return [];
-    const raw = fs.readFileSync(targetPath, 'utf-8');
-    if (!raw.trim()) return [];
-
-    const items = JSON.parse(raw);
-    if (!Array.isArray(items)) return [];
-
-    return items.map((r: any, idx: number) => {
+    const normalized = items.map((r: any, idx: number) => {
       const fName = r.file_name || r.filename || r.name || 'uploaded_file';
       const fId = r.id || r.file_id || r.fileId || `file-persisted-${idx + 1}`;
       const recordSource = resolveDatasetSource({ id: fId, file_name: fName, source: r.source, provenance_version: r.provenance_version });
@@ -123,22 +162,12 @@ function readRecordsFromDisk(): UploadedFileRecord[] {
         },
       };
     });
+    datasetDatabaseStatus = 'ok';
+    return normalized;
   } catch (err) {
-    console.error('Failed to read persistence DB from disk:', err);
-    // Back up the unreadable file instead of silently returning [] and later
-    // overwriting the only copy of the data. Mirrors the sqlite.ts corrupt-DB
-    // backup pattern so a corrupt JSON DB is never lost.
-    try {
-      const targetPath = fs.existsSync(main) ? main : legacy && fs.existsSync(legacy) ? legacy : null;
-      if (targetPath) {
-        const backupPath = `${targetPath}.corrupt.${Date.now()}`;
-        fs.renameSync(targetPath, backupPath);
-        console.warn(`Corrupted persistence DB backed up to ${backupPath}`);
-      }
-    } catch (backupErr) {
-      console.error('Failed to back up corrupted persistence DB file:', backupErr);
-    }
-    return [];
+    datasetDatabaseStatus = 'degraded';
+    // Read failure must never rename, discard, or replace existing bytes.
+    throw new PersistenceReadError(err);
   }
 }
 

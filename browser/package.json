@@ -1,0 +1,23 @@
+{
+  "name": "edgeview-browser-local",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:browser": "node tests/browser_smoke.mjs"
+  },
+  "dependencies": {
+    "papaparse": "5.7.2"
+  },
+  "devDependencies": {
+    "@types/node": "22.14.0",
+    "@types/papaparse": "5.5.3",
+    "playwright": "1.62.1",
+    "tsx": "4.21.0",
+    "typescript": "5.8.2",
+    "vite": "6.4.6"
+  }
+}

@@ -68,10 +68,13 @@ jobs:
       - run: node --import tsx server/tests/provider_metrics_order.test.ts
       - run: node --import tsx server/tests/provider_response.test.ts
       - run: node --import tsx server/tests/export_selection_validation.test.ts
+      - run: node --import tsx server/tests/export_lossless_reports.test.ts
       - run: node --import tsx server/tests/export_path_boundary.test.ts
       - run: node --import tsx server/tests/text_parse_budget.test.ts
       - run: node --import tsx --test server/tests/source_amount_preservation.test.ts
       - run: node --import tsx server/tests/amount_mapping_integration.test.ts
+      - run: node --import tsx server/tests/dataset_persistence_read_safety.test.ts
+      - run: node --import tsx server/tests/public_trade_aggregate.test.ts
       - run: node --import tsx server/tests/demo_data_boundary.test.ts
       - run: node --import tsx server/tests/shipment_grouping_accuracy.test.ts
       - run: node --import tsx server/tests/deduplication_regression.test.ts
@@ -94,6 +97,8 @@ jobs:
       - run: node scripts/release-isolation.test.mjs
       - run: npm run test:release
       - run: node scripts/file-stats-reconciliation.test.mjs
+      - run: node scripts/export-heavy-reconciliation.test.mjs
+      - run: node scripts/dataset-storage-degraded.test.mjs
       - run: npm run package:windows
       - run: npm run verify:package
       - run: node scripts/backup-runtime.test.mjs ../../outputs/EdgeView-V1-Windows/scripts/backup-runtime.mjs

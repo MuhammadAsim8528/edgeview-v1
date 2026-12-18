@@ -5,7 +5,9 @@ import { safeFetchJson, fetchAllFileRows } from '../utils/safeFetch';
 import { GlobalExportPayload } from '../components/GlobalExportModal';
 
 export function useAppStore() {
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => localStorage.getItem('edgeview_sidebarOpen') !== 'false');
+  // A fresh narrow workspace needs room for the data, not a 256px navigation panel.
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
+    window.matchMedia('(min-width: 768px)').matches && localStorage.getItem('edgeview_sidebarOpen') !== 'false');
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
   const [exportPayload, setExportPayload] = useState<GlobalExportPayload | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {

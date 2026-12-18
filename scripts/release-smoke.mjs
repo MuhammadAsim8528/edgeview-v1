@@ -264,6 +264,9 @@ try {
     assert.equal(Object.hasOwn(runtimeState.resources, legacy), false, `legacy resource appeared in V1 runtime state: ${legacy}`);
   }
 
+  const retiredBatch = await fetch(`${base}/api/enrich/batch`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company_ids:['synthetic']})});
+  assert.equal(retiredBatch.status,410);
+  assert.equal((await retiredBatch.json()).code,'LEGACY_BATCH_RETIRED');
   const unavailableResearch = await fetch(`${base}/api/enrich/company`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ company_name: 'Release Smoke Company', country: 'Kenya' }),
   });

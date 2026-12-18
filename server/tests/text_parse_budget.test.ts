@@ -33,11 +33,19 @@ assert.equal(normal.error, undefined);
 assert.equal(normal.rows.length, 17432);
 assert.equal(normal.rows[0].ITEM, 'Product, quoted');
 assert.equal(normal.rows[17431].IMPORTER, 'Buyer');
-const duplicate = await parseFile('duplicate.csv', Buffer.from('A,,A\none,two,three\nx'));
-assert.equal(duplicate.error, undefined);
-assert.equal(duplicate.rows[0].A, 'three');
-assert.equal(duplicate.rows[0].Column_2, 'two');
-assert.equal(duplicate.rows[1].Column_2, '');
+for (const input of ['A,,A\none,two,three\nx', 'A,A\none,two', 'A,\none,two', 'A,B\nx', 'A,B\nx,y,z', 'A,B\n"unterminated,x', 'A,B\nfoo"bar,x', 'A,B\n"a"junk,b']) {
+  const parsed = await parseFile('malformed.csv', Buffer.from(input));
+  assert.match(parsed.error || '', /Invalid delimited file/);
+  assert.deepEqual(parsed.rows, []);
+}
+for (const [ext, delim] of [['csv', ','], ['tsv', '\t'], ['csv', ';']]) {
+  const input = ['A' + delim + 'B', 'foo' + delim + '"a;\tb ""quote""\r\nnext"', 'bar' + delim + '""'].join('\r\n');
+  const parsed = await parseFile('fixture.' + ext, Buffer.from('\uFEFF' + input));
+  assert.equal(parsed.error, undefined);
+  assert.deepEqual(parsed.rows, [{ A: 'foo', B: 'a;\tb "quote"\r\nnext' }, { A: 'bar', B: '' }]);
+}
+const emptyLine = await parseFile('one.csv', Buffer.from('A\n\n""\n\n'));
+assert.deepEqual(emptyLine.rows, [{ A: '' }]);
 const normalNvl = parseNVL('BE_DATE,ITEM,IMPORTER,EXPORTER,TOT_FC,AGENT_NAME\n2026-01-01,Product,Buyer,Seller,100,Agent');
 assert.equal(normalNvl.rows.length, 1);
 assert.equal(normalNvl.rows[0].Importer, 'Buyer');

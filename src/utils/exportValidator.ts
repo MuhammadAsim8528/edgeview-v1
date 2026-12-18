@@ -7,6 +7,7 @@
 export interface ValidatedExportResult {
   blob: Blob;
   filename: string;
+  failedFormats?: string[];
 }
 
 export function parseContentDispositionFilename(header: string | null, fallbackExtension: string = 'export'): string {
@@ -81,16 +82,10 @@ export async function processAndValidateExportResponse(
   const headerStr = Array.from(headerBytes).map((b) => String.fromCharCode(b)).join('');
   const lowerHeader = headerStr.toLowerCase();
 
-  // Reject HTML error signatures in body
-  if (
-    lowerHeader.includes('<!doctype') ||
-    lowerHeader.includes('<html') ||
-    lowerHeader.includes('<head') ||
-    lowerHeader.includes('<style') ||
-    lowerHeader.includes('<script') ||
-    lowerHeader.includes('__aistudio_warmup_failed') ||
-    lowerHeader.includes('your application failed to start')
-  ) {
+  // The body must start like an HTML envelope, not merely contain a literal
+  // string such as '<script>' inside a legitimate CSV field.
+  const envelope = lowerHeader.replace(/^\xef\xbb\xbf/, '').trimStart();
+  if (/^(?:<!doctype\s+html|<html\b|<head\b|<body\b|<script\b|<style\b|__aistudio_warmup_failed|your application failed to start)/.test(envelope)) {
     throw new Error('Export failed. Server returned HTML error page instead of valid export file content.');
   }
 
@@ -115,7 +110,8 @@ export async function processAndValidateExportResponse(
   const blobMime = contentType || getMimeForFormat(format);
   const blob = new Blob([arrayBuffer], { type: blobMime });
 
-  return { blob, filename };
+  const failedFormats = expectedFormat === 'all' ? (response.headers.get('X-Export-Failed-Formats') || '').split(',').map(value => value.trim()).filter(Boolean) : [];
+  return { blob, filename, ...(failedFormats.length ? { failedFormats } : {}) };
 }
 
 function getMimeForFormat(format: string): string {

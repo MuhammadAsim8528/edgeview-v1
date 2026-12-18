@@ -25,5 +25,9 @@
 **/.env*
 **/config.json
 **/config.prev.json
+**/edgeview_db.json
+**/edgeview_db.json.*
+**/pharma_db.json
+**/pharma_db.json.*
 **/.test-cache/**
 **/node_modules/**

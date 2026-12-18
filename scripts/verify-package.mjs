@@ -14,6 +14,11 @@ if (manifest?.format !== 1 || !Array.isArray(manifest.files)) throw new Error('U
 const expected = new Set(['PACKAGE_MANIFEST.json']);
 for (const entry of manifest.files) {
   if (!entry || typeof entry.path !== 'string' || entry.path.includes('..') || path.isAbsolute(entry.path)) throw new Error('Unsafe package manifest path.');
+  // A valid checksum proves identity, not that runtime state is safe to
+  // overwrite. Reject manifests that accidentally included a dataset file.
+  if (/(^|[\/\\])(?:edgeview_db|pharma_db)\.json(?:\..*)?$/i.test(entry.path)) {
+    throw new Error('Package manifest includes runtime dataset state. Preserve this runnable folder before rebuilding.');
+  }
   const file = path.resolve(root, entry.path);
   if (!file.startsWith(`${root}${path.sep}`) || !fs.existsSync(file)) throw new Error(`Missing package file: ${entry.path}`);
   if (!fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink()) throw new Error(`Package entry must be a regular file: ${entry.path}`);

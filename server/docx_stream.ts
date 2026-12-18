@@ -532,25 +532,21 @@ export async function generateGenericDocxReportStream(
   columns: StreamColumnDef[],
   records: any[]
 ): Promise<Buffer> {
+  if (columns.length > 63) throw new Error('Word tables support at most 63 columns. Choose CSV/XLSX or narrow the export.');
   const TOTAL_DXA = 14400;
-  const colWidthMap: Record<string, number> = {
-    'Date': 1200,
-    'Importer': 2200,
-    'Country': 1200,
-    'Exporter': 2200,
-    'Item': 3800,
-    'Total FC': 1500,
-    'NTN': 1150,
-    'HS Code': 1150,
-  };
-  const getColDxa = (colHeader: string) =>
-    colWidthMap[colHeader] ?? Math.floor(TOTAL_DXA / Math.max(columns.length, 1));
-
+  const weights = columns.map(col => Math.min(Math.max(col.header.length, 8), 30));
+  const sum = weights.reduce((a,b) => a+b, 0);
+  let widthUsed = 0;
+  const widths = weights.map((weight, i) => {
+    const width = i === weights.length - 1 ? TOTAL_DXA - widthUsed : Math.floor(TOTAL_DXA * weight / sum);
+    widthUsed += width; return width;
+  });
+  const getColDxa = (colHeader: string) => widths[columns.findIndex(c => c.header === colHeader)] ?? Math.floor(TOTAL_DXA / Math.max(columns.length, 1));
   const parts: string[] = [];
 
   // Blue title banner (single-cell table).
   const banner = borderCell(
-    paragraph(run(`EdgeView — ${escXml(title)}`, { size: 52, bold: true, color: 'FFFFFF' }), { after: 0, center: true }),
+    paragraph(run(`EdgeView — ${title}`, { size: 52, bold: true, color: 'FFFFFF' }), { after: 0, center: true }),
     { width: TOTAL_DXA, fill: '0284C7', margins: [180, 180, 180, 180] }
   );
   parts.push(
@@ -562,7 +558,7 @@ export async function generateGenericDocxReportStream(
   const headerCells = columns
     .map((col) =>
       borderCell(
-        paragraph(run(escXml(col.header), { size: 32, bold: true, color: '111827' }), { after: 0 }),
+        paragraph(run(col.header, { size: 32, bold: true, color: '111827' }), { after: 0 }),
         { width: getColDxa(col.header), fill: 'E5E7EB', margins: [120, 120, 100, 100] }
       )
     )
@@ -574,7 +570,7 @@ export async function generateGenericDocxReportStream(
       .map((col) => {
         const val = sanitizeCellStr(rec[col.key] ?? rec[col.header] ?? '');
         return borderCell(
-          paragraph(run(escXml(val || '\u2014'), { size: 28, color: '374151' }), { after: 0 }),
+          paragraph(run(val || '\u2014', { size: 28, color: '374151' }), { after: 0 }),
           { width: getColDxa(col.header), margins: [100, 100, 100, 100] }
         );
       })

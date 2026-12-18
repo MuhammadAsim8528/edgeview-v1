@@ -20,10 +20,31 @@ try {
   fs.unlinkSync(path.join(root, 'edgeview.db.lock'));
   assert.notEqual(run().status, 0, 'empty snapshot must fail');
   assert.ok(fs.readdirSync(path.join(root, 'backups')).every(name => name.startsWith('INCOMPLETE-')));
+  // Older installations may have only pharma_db.json. It is still the
+  // runtime fallback when edgeview_db.json does not exist.
+  const legacyOnly = path.join(root, 'legacy-only');
+  fs.mkdirSync(legacyOnly);
+  fs.writeFileSync(path.join(legacyOnly, 'package.json'), JSON.stringify({ name: 'edgeview' }));
+  const legacyBytes = Buffer.from(JSON.stringify([{ id: 'legacy-fixture', file_name: 'synthetic.csv', rows: [{ importer: 'Legacy Importer' }] }]));
+  fs.writeFileSync(path.join(legacyOnly, 'pharma_db.json'), legacyBytes);
+  fs.writeFileSync(path.join(legacyOnly, '.env'), 'SYNTHETIC_PRIVATE=not-in-backup');
+  fs.writeFileSync(path.join(legacyOnly, 'unrelated.json'), '{"synthetic":"not-in-backup"}');
+  const legacyBackup = spawnSync(process.execPath, [script], { cwd: legacyOnly, encoding: 'utf8', timeout: 15000 });
+  assert.equal(legacyBackup.status, 0, 'legacy-only snapshot must succeed: ' + legacyBackup.stderr);
+  const legacyResult = JSON.parse(legacyBackup.stdout);
+  const legacyManifest = JSON.parse(fs.readFileSync(path.join(legacyResult.backup, 'manifest.json')));
+  assert.deepEqual(legacyManifest.files, [{ path: 'pharma_db.json', bytes: legacyBytes.length, sha256: crypto.createHash('sha256').update(legacyBytes).digest('hex') }]);
+  const legacyRestore = path.join(root, 'legacy-restore'); fs.mkdirSync(legacyRestore);
+  fs.copyFileSync(path.join(legacyResult.backup, 'pharma_db.json'), path.join(legacyRestore, 'pharma_db.json'), fs.constants.COPYFILE_EXCL);
+  assert.deepEqual(fs.readFileSync(path.join(legacyRestore, 'pharma_db.json')), legacyBytes);
+  assert.deepEqual(fs.readFileSync(path.join(legacyOnly, 'pharma_db.json')), legacyBytes);
+  assert.equal(fs.existsSync(path.join(legacyRestore, 'edgeview_db.json')), false, 'restore must not silently relabel legacy data');
+
   const SQL = await initSqlJs(); const db = new SQL.Database();
   db.run("CREATE TABLE fixture(value TEXT); INSERT INTO fixture VALUES ('retained');");
   fs.writeFileSync(path.join(root, 'edgeview.db'), db.export()); db.close();
   fs.writeFileSync(path.join(root, 'edgeview_db.json'), JSON.stringify({ rows: [{ importer: 'Synthetic Importer' }] }));
+  fs.writeFileSync(path.join(root, 'pharma_db.json'), legacyBytes);
   fs.mkdirSync(path.join(root, 'data', 'v1-runs'), { recursive: true });
   fs.writeFileSync(path.join(root, 'data', 'v1-runs', 'fixture.json'), '{"immutable":"evidence"}');
   fs.writeFileSync(path.join(root, 'config.json'), '{"synthetic":"local-only"}');
@@ -48,6 +69,7 @@ try {
   assert.equal(restored.exec('PRAGMA integrity_check')[0].values[0][0], 'ok');
   assert.equal(restored.exec('SELECT value FROM fixture')[0].values[0][0], 'retained'); restored.close();
   assert.equal(JSON.parse(fs.readFileSync(path.join(restore, 'edgeview_db.json'))).rows[0].importer, 'Synthetic Importer');
+  assert.deepEqual(fs.readFileSync(path.join(restore, 'pharma_db.json')), legacyBytes, 'coexisting legacy evidence must remain distinct');
   assert.equal(fs.readFileSync(path.join(restore, 'data/v1-runs/fixture.json'), 'utf8'), '{"immutable":"evidence"}');
   assert.equal(fs.readFileSync(path.join(restore, 'config.json'), 'utf8'), '{"synthetic":"local-only"}');
   const priorManifest = fs.readFileSync(path.join(result.backup, 'manifest.json'));
@@ -57,5 +79,5 @@ try {
   const linked = run();
   assert.notEqual(linked.status, 0); assert.match(linked.stderr, /links are not supported/);
   assert.deepEqual(fs.readFileSync(path.join(result.backup, 'manifest.json')), priorManifest, 'later failure must not alter a completed backup');
-  console.log('PASS live-lock refusal, incomplete publication, manifest hashes and isolated SQLite/JSON/evidence restore');
+  console.log('PASS live-lock refusal, incomplete publication, manifest hashes and isolated SQLite/current JSON/legacy JSON/evidence restore');
 } finally { fs.rmSync(root, { recursive: true, force: true }); }

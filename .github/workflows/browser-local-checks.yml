@@ -1,0 +1,38 @@
+name: EdgeView browser-local worksheet checks
+on:
+  pull_request:
+    paths:
+      - 'browser/**'
+      - 'server/grouping.ts'
+      - '.github/workflows/browser-local-checks.yml'
+  push:
+    paths:
+      - 'browser/**'
+      - 'server/grouping.ts'
+      - '.github/workflows/browser-local-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: browser
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: browser/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium --only-shell
+      # Only synthetic data. Smoke server accepts static GET assets and the
+      # browser blocks all other requests; no package publication or deployment.
+      - run: npm run test:browser
