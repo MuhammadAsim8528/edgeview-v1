@@ -129,6 +129,37 @@ try {
   assert.equal(await groupedRow.count(), 1);
   await visible(groupedRow.getByText('2 items grouped (identified)', { exact: true }));
 
+  phase = 'pending search cannot export previous scope';
+  const keyword=page.getByRole('textbox',{name:'Global keyword search'});
+  const filteredExport=page.locator('#export-filtered-btn');
+  // Pause virtual time so the debounce cannot race the draft assertions.
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now()+1500));
+  await keyword.fill('QA Product Three');
+  assert.equal(await filteredExport.isEnabled(),false,'draft search must immediately block export');
+  await visible(page.locator('#search-apply-status').filter({hasText:'Applying search'}));
+  await keyword.fill('QA Product One');
+  assert.equal(await filteredExport.isEnabled(),false,'rapid search changes cannot export old scope');
+  await page.clock.resume();
+  await page.locator('tr').filter({hasText:'QA Product Three'}).waitFor({state:'hidden'});
+  await visible(groupedRow);
+  await filteredExport.click();
+  const filteredDownload=page.waitForEvent('download',{timeout:30000});
+  await page.getByRole('button',{name:'Proceed / Export',exact:true}).click();
+  const filteredCsv=fs.readFileSync(await (await filteredDownload).path(),'utf8');
+  assert.match(filteredCsv,/QA Product One/);
+  assert.doesNotMatch(filteredCsv,/QA Product Three/);
+  await page.getByRole('button',{name:'Close export dialog'}).waitFor({state:'hidden'});
+  await page.clock.pauseAt(new Date(Date.now()+1500));
+  await keyword.fill('QA Product Three');
+  assert.equal(await filteredExport.isEnabled(),false);
+  await page.getByRole('button',{name:'Clear keyword search'}).click();
+  assert.equal(await keyword.inputValue(),'');
+  assert.equal(await filteredExport.isEnabled(),false,'clear is also an unapplied search change');
+  await page.clock.resume();
+  await visible(page.locator('tr').filter({hasText:'QA Product Three'}));
+  assert.equal(await filteredExport.isEnabled(),true,'current cleared view can export');
+
   phase = 'country-scoped Stats and real CSV download';
   await page.locator('#nav-tab-stats').click();
   const country = page.locator('select').filter({ has: page.locator('option[value="Niger"]') });
@@ -248,7 +279,7 @@ try {
   assert.deepEqual(providerActions, [], 'lazy local views must not start provider actions');
   console.log(JSON.stringify({ passed: true, zipSha256, buildId: build.buildId,
     browser: browser.version(), platform: process.platform,
-    evidence: 'Fresh production package; desktop empty start; real upload; confirmed source mapping; exact grouped row, selected country Stats and browser CSV with original invoice; narrow default rail, contained toggle, truncated long filename, independently scrolling main view, lazy route admission in the package manifest, Files-only initial load, delayed Country fallback preserving saved scroll, Settings scroll restore and saved-tab reload; no browser errors or provider actions. Uses preinstalled checkout dependencies; separate cold package tests prove clean locked install.' }));
+    evidence: 'Fresh production package; desktop empty start; real upload; confirmed source mapping; exact grouped row, draft search protection and immutable filtered CSV, selected country Stats and browser CSV with original invoice; narrow default rail, contained toggle, truncated long filename, independently scrolling main view, lazy route admission in the package manifest, Files-only initial load, delayed Country fallback preserving saved scroll, Settings scroll restore and saved-tab reload; no browser errors or provider actions. Uses preinstalled checkout dependencies; separate cold package tests prove clean locked install.' }));
 } catch (error) {
   console.error('Failed stage: ' + phase);
   console.error('Browser diagnostics', JSON.stringify({ errors, httpFailures, blocked }));

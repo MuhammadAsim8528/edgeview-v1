@@ -53,6 +53,10 @@ const countryBuckets = element('country-buckets');
 const countryPageStatus = element('country-page');
 const countryPrev = element<HTMLButtonElement>('country-prev');
 const countryNext = element<HTMLButtonElement>('country-next');
+const printCountries = element<HTMLButtonElement>('print-countries');
+const printRows = element('print-country-rows');
+const printOverall = element('print-overall');
+const printScope = element('print-scope');
 const COUNTRY_PAGE_SIZE = 20;
 let countries: CountrySummary[] = [], countryPage = 1, countryView = '';
 
@@ -167,6 +171,8 @@ function controls() {
 
   const canCountries = !!view && countryView === view && !filterDraft && !mappingDraft;
   countryBreakdown.hidden = !canCountries;
+  printCountries.disabled = working || !canCountries || !total || countries.length > 300;
+  if (printCountries.disabled) clearPrintCountryReport();
   countryPrev.disabled = working || !canCountries || countryPage <= 1;
   countryNext.disabled = working || !canCountries || countryPage * COUNTRY_PAGE_SIZE >= countries.length;
   renderViewStatus(); restoreControlFocus(working);
@@ -206,8 +212,7 @@ function clearCountries() {
   countryBuckets.replaceChildren(); countryPageStatus.textContent = '';
   countryBreakdown.hidden = true;
 }
-function renderCountries() {
-  countryBuckets.replaceChildren(...countries.slice((countryPage-1)*COUNTRY_PAGE_SIZE,countryPage*COUNTRY_PAGE_SIZE).map(bucket=>{
+function countryRow(bucket: CountrySummary) {
     const tr = document.createElement('tr');
     const values = [bucket.country ?? 'Unknown or ambiguous',String(bucket.groups),bucket.sourceRows === null ? 'Unavailable' : String(bucket.sourceRows),
       String(bucket.knownGroups),String(bucket.unresolvedGroups),bucket.knownUsdSubtotal ?? 'Unavailable',
@@ -215,10 +220,33 @@ function renderCountries() {
       bucket.coverage === 'unreviewed' ? 'No known USD amount' : 'All group amounts resolved'];
     for (const value of values) { const cell=document.createElement('td'); cell.textContent=value; tr.append(cell); }
     return tr;
-  }));
+}
+function renderCountries() {
+  countryBuckets.replaceChildren(...countries.slice((countryPage-1)*COUNTRY_PAGE_SIZE,countryPage*COUNTRY_PAGE_SIZE).map(countryRow));
   countryPageStatus.textContent = countries.length ? 'Countries '+((countryPage-1)*COUNTRY_PAGE_SIZE+1)+'–'+Math.min(countryPage*COUNTRY_PAGE_SIZE,countries.length)+' of '+countries.length : 'No country buckets match';
   controls();
 }
+function clearPrintCountryReport() {
+  printRows.replaceChildren();
+  printOverall.textContent = 'No current applied country summary.';
+  printScope.textContent = '';
+}
+function preparePrintCountryReport() {
+  clearPrintCountryReport();
+  if (printCountries.disabled || countryView !== view || filterDraft || mappingDraft || busy) return;
+  // Report only the worker's canonical country aggregates and exact summary.
+  // Never include original labels, source names/paths, filter text or evidence.
+  printOverall.textContent = element('view-summary').textContent;
+  printScope.textContent = Object.values(appliedFilters).some(value=>value.trim()) ? 'Filters are applied (details omitted).' : 'No filters applied.';
+  printRows.replaceChildren(...countries.map(countryRow));
+}
+printCountries.addEventListener('click', () => {
+  if (printCountries.disabled) return;
+  preparePrintCountryReport();
+  window.print();
+});
+window.addEventListener('beforeprint', preparePrintCountryReport);
+window.addEventListener('afterprint', clearPrintCountryReport);
 countryPrev.addEventListener('click',()=>{if (!countryPrev.disabled) { countryPage--; renderCountries(); if (countryPrev.disabled) countryNext.focus(); }});
 countryNext.addEventListener('click',()=>{if (!countryNext.disabled) { countryPage++; renderCountries(); if (countryNext.disabled) countryPrev.focus(); }});
 function refresh(newPage = 1) {

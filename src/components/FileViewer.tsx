@@ -531,6 +531,8 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
   };
   const viewKey = JSON.stringify([file?.id, currentPage, pageSize, viewFilters, mappingEpoch]);
   const viewIsCurrent = serverView?.key === viewKey;
+  // The input reflects user intent immediately; the debounced view does not.
+  const searchPending = searchInput !== debouncedSearch;
 
   useEffect(() => {
     if (!file?.id || !isServerSide) return;
@@ -700,7 +702,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
     Boolean(importerFilter),
     Boolean(startDate),
     Boolean(endDate),
-    Boolean(debouncedSearch.trim()),
+    Boolean(searchInput.trim()),
   ].filter(Boolean).length;
 
   const handleResetFilters = () => {
@@ -717,7 +719,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
   // Export Filtered View via Global Export Manager
   const [isExportingFiltered, setIsExportingFiltered] = useState(false);
   const handleExportFilteredCSV = async () => {
-    if (isExportingFiltered || effectiveTotalCount === 0) return;
+    if (searchPending || isDataLoading || isExportingFiltered || effectiveTotalCount === 0) return;
     if (!file || !viewIsCurrent || !serverView?.revision) return;
     const baseName = file.name.replace(/\.[^/.]+$/, '');
     if (onOpenExport) {
@@ -926,7 +928,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
           <button
             onClick={handleExportFilteredCSV}
             id="export-filtered-btn"
-            disabled={isExportingFiltered || isDataLoading || !viewIsCurrent || effectiveTotalCount === 0}
+            disabled={searchPending || isExportingFiltered || isDataLoading || !viewIsCurrent || effectiveTotalCount === 0}
             className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-[#10b981] hover:bg-[#10b981]/80 disabled:opacity-50 text-white font-semibold text-xs shadow-xs transition-colors"
             title="Export currently filtered and grouped view to UTF-8 CSV"
           >
@@ -1167,6 +1169,8 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
                 <input
                   type="text"
                   placeholder="Global keyword search across Date, Item, Importer, Cost..."
+                  aria-label="Global keyword search"
+                  aria-describedby="search-apply-status"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   className="w-full pl-9 pr-8 py-1.5 bg-[#1a1a1a] border border-[#333333] text-white rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#10b981] focus:border-[#10b981]"
@@ -1174,6 +1178,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
                 {searchInput && (
                   <button
                     onClick={() => setSearchInput('')}
+                    aria-label="Clear keyword search"
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9ca3af] hover:text-white"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1207,6 +1212,11 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
                 </span>
               </div>
             </div>
+            <p id="search-apply-status" role="status" aria-live="polite" className="text-xs text-amber-200">
+              {searchPending
+                ? (viewIsCurrent ? 'Applying search… Showing the previous applied rows; filtered export is paused.' : 'Applying search… Filtered export is paused until the new view is ready.')
+                : (isDataLoading || !viewIsCurrent ? 'Updating filtered view… Filtered export is paused.' : '')}
+            </p>
           </div>
 
           {/* Table Container */}

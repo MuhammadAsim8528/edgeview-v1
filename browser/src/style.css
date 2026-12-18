@@ -83,3 +83,23 @@ td.grouping { min-width: 8rem; }
 .country-scroll table { min-width: 760px; }
 .country-scroll caption { text-align:left; padding:.6rem; color:var(--muted); }
 .country-scroll td:nth-child(6) { white-space:nowrap; max-width:none; font-variant-numeric:tabular-nums; }
+
+#country-print-report { display:none; }
+@media print {
+  @page { size:A4 landscape; margin:12mm; }
+  body > :not(#country-print-report) { display:none !important; }
+  html, body { color-scheme:light; background:white !important; color:black !important; margin:0 !important; padding:0 !important; }
+  #country-print-report { display:block !important; font:10pt sans-serif; color:black; overflow-wrap:anywhere; }
+  #country-print-report h1 { font-size:17pt; margin:0 0 8pt; color:black; }
+  #country-print-report p { margin:5pt 0; color:black; }
+  #country-print-report table { width:100%; min-width:0; table-layout:fixed; border-collapse:collapse; }
+  #country-print-report thead { display:table-header-group; }
+  #country-print-report th:nth-child(1) { width:19%; }
+  #country-print-report th:nth-child(2) { width:7%; }
+  #country-print-report th:nth-child(3) { width:10%; }
+  #country-print-report th:nth-child(4), #country-print-report th:nth-child(5) { width:9%; }
+  #country-print-report th:nth-child(6) { width:26%; }
+  #country-print-report th:nth-child(7) { width:20%; }
+  #country-print-report th, #country-print-report td { color:black !important; background:white !important; border:1px solid #aaa; padding:4pt; max-width:none; min-width:0; white-space:normal; overflow-wrap:anywhere; position:static; }
+  #country-print-report tr { break-inside:avoid; background:white !important; }
+}
