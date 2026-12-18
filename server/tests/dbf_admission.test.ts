@@ -7,7 +7,7 @@ import { once } from 'node:events';
 import express from 'express';
 import { parseDBFBuffer, parseFile } from '../parsers';
 import { groupShipmentRows } from '../grouping';
-import { makeDbfFixture, dbfRecordOffset, dbfRecordLength, dbfFields, dbfFieldOffset } from '../../browser/tests/dbf_fixture';
+import { makeDbfFixture, dbfRecordOffset, dbfRecordLength, dbfFields, dbfFieldOffset } from './fixtures/dbf_fixture';
 
 const mapping={amountColumn:'TOT_FC',amountCurrency:'USD',amountSemantics:'line'} as const;
 function malformedFixtures(): [string,Buffer,RegExp][] {

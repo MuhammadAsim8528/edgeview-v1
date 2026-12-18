@@ -4,11 +4,15 @@ on:
     paths:
       - 'browser/**'
       - 'server/grouping.ts'
+      - 'server/tests/fixtures/dbf_fixture.ts'
+      - 'src/utils/countryNormalizer.ts'
       - '.github/workflows/browser-local-checks.yml'
   push:
     paths:
       - 'browser/**'
       - 'server/grouping.ts'
+      - 'server/tests/fixtures/dbf_fixture.ts'
+      - 'src/utils/countryNormalizer.ts'
       - '.github/workflows/browser-local-checks.yml'
   workflow_dispatch:
 permissions:

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import Papa from 'papaparse';
 import { parseLocalFile, projectLocalDataset, summarizeLocalView, exportReviewedCsv, type Mapping } from '../src/local_projection';
 import { exportReviewedXlsx } from '../src/xlsx_export';
-import { makeDbfFixture, dbfFieldOffset, dbfFields, dbfHeaderLength, dbfRecordLength, dbfRecordOffset } from './dbf_fixture';
+import { makeDbfFixture, dbfFieldOffset, dbfFields, dbfHeaderLength, dbfRecordLength, dbfRecordOffset } from '../../server/tests/fixtures/dbf_fixture';
 
 const mapping: Mapping={column:'TOT_FC',currency:'USD',semantics:'line',reviewed:true};
 const file=(buffer:Buffer,name='synthetic.dbf')=>new File([buffer as unknown as Uint8Array<ArrayBuffer>],name);

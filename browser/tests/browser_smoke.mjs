@@ -6,7 +6,7 @@ import os from 'node:os';
 import { chromium } from 'playwright';
 import { fileURLToPath } from 'node:url';
 import { parseLocalFile } from '../src/local_projection.ts';
-import { makeDbfFixture } from './dbf_fixture.ts';
+import { makeDbfFixture } from '../../server/tests/fixtures/dbf_fixture.ts';
 import { DOC_REL, normalWorksheet, xlsxParts, zipParts } from './xlsx_fixture.ts';
 
 import { headersFor } from '../scripts/static-policy.mjs';

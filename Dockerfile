@@ -13,5 +13,5 @@ COPY --chown=node:node assets ./assets
 COPY --chown=node:node scripts ./scripts
 RUN chown node:node /app
 USER node
-RUN npm run check && npm run build && npm run test:release
+RUN npm run check && node --import tsx --test server/tests/dbf_admission.test.ts && npm run build && npm run test:release
 CMD ["npm", "run", "test:release"]
