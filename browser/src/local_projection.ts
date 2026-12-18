@@ -1,4 +1,5 @@
 import Papa from 'papaparse';
+import { canonicalCountryNames, countryAliasEntries, countryAliasKey } from '../../src/utils/countryNormalizer';
 import { groupShipmentRows, sumGroupedDecimalTexts, type ShipmentGroupingOptions } from '../../server/grouping';
 
 import { LIMITS, supportedLocalFileName } from './limits';
@@ -127,6 +128,47 @@ export function summarizeLocalView(rows: DisplayRow[]): ViewSummary {
     unresolvedGroups: rows.length - amounts.length, knownUsdSubtotal: consistent ? subtotal : null,
     coverage: !consistent ? 'inconsistent' : !rows.length ? 'empty' : !amounts.length ? 'unreviewed' :
       amounts.length !== rows.length ? 'partial' : 'resolved' };
+}
+
+export type CountrySummary = ViewSummary & { country: string | null };
+
+// Use the existing exact alias/ISO normalization only; never extract a
+// country fragment from arbitrary source text. Unknown values are not exposed.
+const canonicalCountries = new Map([...canonicalCountryNames(),'Somaliland','Kosovo'].map(country=>[country.toLowerCase(),country]));
+const countryAliases = new Map<string,string|null>();
+for (const [alias,name] of [...countryAliasEntries(),['Somaliland','Somaliland']]) {
+  const key = countryAliasKey(alias);
+  const canonical = canonicalCountries.get(name.toLowerCase()) ?? null;
+  if (!key) continue;
+  // Ambiguous aliases and collisions with missing-value labels are not
+  // resolved by insertion order, even when a valid ISO code also exists.
+  if (countryAliases.has(key) && countryAliases.get(key) !== canonical) countryAliases.set(key,null);
+  else if (!countryAliases.has(key)) countryAliases.set(key,canonical);
+}
+const ambiguousCountryKeys = new Set(['na','congo','korea','unknown','notspecified','unspecified','null','undefined','nan']);
+function aggregateCountry(row: DisplayRow): string | null {
+  // A review group may contain contradictory destination evidence. Avoid
+  // attributing any of it to a named market even when one alias is present.
+  const key = countryAliasKey(row.country);
+  if (row.grouping === 'review' || !key || ambiguousCountryKeys.has(key)) return null;
+  return countryAliases.get(key) ?? null;
+}
+
+export function summarizeCountries(rows: DisplayRow[], overall = summarizeLocalView(rows)): CountrySummary[] {
+  const buckets = new Map<string|null,DisplayRow[]>();
+  for (const row of rows) {
+    const key = aggregateCountry(row), bucket = buckets.get(key);
+    if (bucket) bucket.push(row); else buckets.set(key,[row]);
+  }
+  // All buckets must agree on the same source-row partition. Withhold every
+  // subtotal/count when the complete view fails consistency (including
+  // cross-bucket overlap), rather than display a misleading partition.
+  return [...buckets].map(([country,values])=>{
+    const result = summarizeLocalView(values);
+    return {country,...result,...(overall.coverage === 'inconsistent' ? {
+      sourceRows:null,knownUsdSubtotal:null,coverage:'inconsistent' as const,
+    } : {})};
+  }).sort((a,b)=>a.country === null ? (b.country === null ? 0 : 1) : b.country === null ? -1 : a.country.localeCompare(b.country,'en'));
 }
 
 const folded = (value: string) => value.trim().toLowerCase();

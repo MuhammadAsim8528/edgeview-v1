@@ -78,7 +78,7 @@ try {
   assert.equal(new URL(page.url()).pathname,mount);
   await page.getByRole('region',{name:'Grouped worksheet records'}).waitFor();
   assert.equal(await page.locator('#worksheet-scroll').getAttribute('tabindex'),'0');
-  assert.equal(await page.locator('table th[scope="col"]').count(),10);
+  assert.equal(await page.locator('#worksheet-scroll table th[scope="col"]').count(),10);
   assert.match(await page.locator('#view-status').textContent(),/Open a local file/);
   assert.equal(await page.locator('#page').textContent(),'No pages');
   assert.ok(!(await page.evaluate(async()=>await indexedDB.databases())).some(db=>db.name==='edgeview-local-workspace'), 'no workspace database is opened by default');
@@ -150,6 +150,9 @@ try {
   assert.equal(await page.evaluate(()=>document.activeElement?.id),'save','keyboard focus survives chained mapping and view updates');
   assert.equal(await page.locator('#rows tr').first().locator('td').nth(5).textContent(),'200');
   assert.match(await page.locator('#view-summary').textContent(),/Known USD subtotal: 225 /);
+  await page.locator('#country-breakdown summary').click();
+  assert.deepEqual(await page.locator('#country-buckets tr').first().locator('td').allTextContents(),['Kenya','1','2','1','0','200','All group amounts resolved']);
+  assert.deepEqual(await page.locator('#country-buckets tr').last().locator('td').allTextContents(),['Uganda','1','1','1','0','25','All group amounts resolved']);
   await page.locator('#semantics').selectOption('repeated-header');
   await page.locator('#confirmed').check();
   await page.locator('#save').click();
@@ -169,6 +172,8 @@ try {
   const groupedPath = path.join(downloadDir,'grouped.csv'); await grouped.saveAs(groupedPath);
   const groupedCsv = await fs.readFile(groupedPath,'utf8');
   assert.match(await page.locator('#view-summary').textContent(),/1 group.*2 distinct source rows.*Known USD subtotal: 100 /);
+  assert.equal(await page.locator('#country-buckets tr').count(),1);
+  assert.deepEqual(await page.locator('#country-buckets tr').first().locator('td').allTextContents(),['Kenya','1','2','1','0','100','All group amounts resolved']);
   assert.ok(groupedCsv.includes('"Kenya"') && groupedCsv.includes('"100"') && !groupedCsv.includes('Uganda'));
   const [original] = await Promise.all([page.waitForEvent('download'),page.locator('#original').click()]);
   const originalPath = path.join(downloadDir,'original.csv'); await original.saveAs(originalPath);
@@ -582,11 +587,44 @@ try {
   await page.locator('#confirmed').check();
   await page.locator('#save').click();
   await page.locator('#view-summary').filter({hasText:'Known USD subtotal: 55652700000'}).waitFor();
+  assert.deepEqual(await page.locator('#country-buckets tr').first().locator('td').allTextContents(),['Canada','2','2','2','0','55652700000','All group amounts resolved']);
   await page.locator('#country').fill('Mexico');
   await page.locator('#filter').click();
   await page.locator('#view-summary').filter({hasText:'No matching records; no subtotal'}).waitFor();
   await page.locator('#clear').click();
   assert.equal(await page.locator('#view-summary').textContent(),'No applied view summary yet.');
+  await page.locator('#clear').click();
+  const ambiguousCountries=Buffer.from('Date,Country,Item,USD\n2025-01-01,Congo.,A,11\n2025-01-01,C O N G O,B,12\n2025-01-01,CG,C,2\n2025-01-01,Republic of the Congo,D,3\n2025-01-01,Congo,E,5\n');
+  await page.locator('#source').setInputFiles({name:'synthetic-ambiguous-countries.csv',mimeType:'text/csv',buffer:ambiguousCountries});
+  await page.locator('#counts').filter({hasText:'5 grouped records · 5 amounts need review'}).waitFor();
+  await page.locator('#column').selectOption('USD'); await page.locator('#currency').selectOption('USD'); await page.locator('#semantics').selectOption('line');
+  await page.locator('#confirmed').check(); await page.locator('#save').click();
+  await page.locator('#counts').filter({hasText:'5 grouped records · 0 amounts need review'}).waitFor();
+  if (!(await page.locator('#country-breakdown').evaluate(el=>el.open))) await page.locator('#country-breakdown summary').click();
+  assert.deepEqual(await page.locator('#country-buckets tr').first().locator('td').allTextContents(),['Congo','2','2','2','0','5','All group amounts resolved']);
+  assert.deepEqual(await page.locator('#country-buckets tr').last().locator('td').allTextContents(),['Unknown or ambiguous','3','3','3','0','28','All group amounts resolved']);
+  assert.match(await page.locator('#view-summary').textContent(),/Known USD subtotal: 33 /);
+  await page.locator('#clear').click();
+  const fixtureCountries=['CA','Canada','CAN','Mexico','NA','Afghanistan','Albania','Algeria','Andorra','Angola','Argentina','Armenia','Australia','Austria','Azerbaijan','Bahamas','Bahrain','Bangladesh','Barbados','Belarus','Belgium','Belize','Benin','Bhutan','Bolivia'];
+  const countryWide=Buffer.from('Date,Country,Item,USD\n'+fixtureCountries.map((value,index)=>'2025-01-01,'+value+',Monthly exports,'+(index===2?'':index===0?'9007199254740993.000003':index===1?'-0.000002':'1')).join('\n'));
+  await page.setViewportSize({width:320,height:568});
+  await page.locator('#source').setInputFiles({name:'synthetic-countries.csv',mimeType:'text/csv',buffer:countryWide});
+  await page.locator('#counts').filter({hasText:'25 grouped records'}).waitFor();
+  await page.locator('#column').selectOption('USD'); await page.locator('#currency').selectOption('USD'); await page.locator('#semantics').selectOption('line');
+  await page.locator('#confirmed').check(); await page.locator('#save').click();
+  await page.locator('#country-page').filter({hasText:'Countries 1–20 of 23'}).waitFor({state:'attached'});
+  if (!(await page.locator('#country-breakdown').evaluate(el=>el.open))) await page.locator('#country-breakdown summary').click();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true,'country table does not overflow phone viewport');
+  assert.equal(await page.locator('#country-buckets tr').count(),20);
+  await page.locator('#country-next').click();
+  await page.locator('#country-page').filter({hasText:'Countries 21–23 of 23'}).waitFor();
+  assert.ok((await page.locator('#country-buckets tr').last().locator('td').allTextContents()).includes('Unknown or ambiguous'));
+  await page.locator('#country').fill('CA');
+  assert.equal(await page.locator('#country-breakdown').isVisible(),false);
+  await page.locator('#filter').click();
+  await page.locator('#country-page').filter({hasText:'Countries 1–1 of 1'}).waitFor();
+  assert.deepEqual(await page.locator('#country-buckets tr').first().locator('td').allTextContents(),['Canada','1','1','1','0','9007199254740993.000003','All group amounts resolved']);
+  await page.locator('#clear').click();
   assert.deepEqual(external,[]);
   assert.deepEqual(unexpected,[]);
   assert.ok(requests.every(request=>request.method==='GET' && staticPaths.has(request.url)), 'static GET assets only; no source data requests');
@@ -600,7 +638,7 @@ try {
       await response.arrayBuffer();
     }
   }
-  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, exact filtered subtotal and public monthly aggregate, source-bound mapping draft recovery and cancellation, explicit bounded source evidence with sparse physical indices and keyboard/mobile controls, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, desktop and 390/320 px independent scroll, keyboard focus, exact amount and provenance readability, draft/empty/error states, bounded DBF lazy import, exact physical positions and totals, CP1252, byte backup, snapshot restore, CSV/XLSX export, unknown NVL and unmarked encoding refusal, explicit sanitized diagnostic report with no source strings, worker/import/export/storage failure categories, unknown capability and coarse durations, diagnostic clear/reload reset, CSP fetch blocked, and no data/network requests.');
+  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, exact filtered subtotal, country breakdown/pagination and public monthly aggregate, source-bound mapping draft recovery and cancellation, explicit bounded source evidence with sparse physical indices and keyboard/mobile controls, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, desktop and 390/320 px independent scroll, keyboard focus, exact amount and provenance readability, draft/empty/error states, bounded DBF lazy import, exact physical positions and totals, CP1252, byte backup, snapshot restore, CSV/XLSX export, unknown NVL and unmarked encoding refusal, explicit sanitized diagnostic report with no source strings, worker/import/export/storage failure categories, unknown capability and coarse durations, diagnostic clear/reload reset, CSP fetch blocked, and no data/network requests.');
 } finally {
   await browser?.close();
   await fs.rm(downloadDir,{recursive:true,force:true});

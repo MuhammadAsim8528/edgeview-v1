@@ -1,7 +1,7 @@
 import './style.css';
 import { LocalDiagnostics, type DiagnosticOperation } from './diagnostics';
 import { LIMITS, XLSX_EXPORT_LIMITS, supportedLocalFileName } from './limits';
-import type { Mapping, Filters } from './local_projection';
+import type { Mapping, Filters, CountrySummary } from './local_projection';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 import { createMappingMetadata, recoverMappingDraft, sourceBindingAvailable } from './mapping_recovery';
 import { deleteSavedWorkspace, metadataFor, originalFile, readSavedWorkspace, saveWorkspace, snapshotFor, validateSnapshot, type Snapshot } from './workspace_store';
@@ -48,6 +48,14 @@ const worksheetScroll = element('worksheet-scroll');
 const sourceName = element('source-name');
 const sourceInfo = element('source-info');
 const tableProvenance = element('table-provenance');
+const countryBreakdown = element<HTMLDetailsElement>('country-breakdown');
+const countryBuckets = element('country-buckets');
+const countryPageStatus = element('country-page');
+const countryPrev = element<HTMLButtonElement>('country-prev');
+const countryNext = element<HTMLButtonElement>('country-next');
+const COUNTRY_PAGE_SIZE = 20;
+let countries: CountrySummary[] = [], countryPage = 1, countryView = '';
+
 const evidencePanel = element('evidence-panel');
 const evidenceFields = element('evidence-fields');
 const evidenceStatus = element('evidence-status');
@@ -157,6 +165,10 @@ function controls() {
   evidenceNextField.disabled = !canEvidence || !evidence || evidence.fieldPage + 1 >= evidence.fieldPages;
   evidenceClose.disabled = working;
 
+  const canCountries = !!view && countryView === view && !filterDraft && !mappingDraft;
+  countryBreakdown.hidden = !canCountries;
+  countryPrev.disabled = working || !canCountries || countryPage <= 1;
+  countryNext.disabled = working || !canCountries || countryPage * COUNTRY_PAGE_SIZE >= countries.length;
   renderViewStatus(); restoreControlFocus(working);
 }
 function message(value: string, tone: NoticeTone = 'normal') { notice(status, value, tone); }
@@ -189,9 +201,29 @@ evidencePrevRow.addEventListener('click',()=>{if (evidence && !evidencePrevRow.d
 evidenceNextRow.addEventListener('click',()=>{if (evidence && !evidenceNextRow.disabled) inspectEvidence(evidence.group,evidence.row+1,0);});
 evidencePrevField.addEventListener('click',()=>{if (evidence && !evidencePrevField.disabled) inspectEvidence(evidence.group,evidence.row,evidence.fieldPage-1);});
 evidenceNextField.addEventListener('click',()=>{if (evidence && !evidenceNextField.disabled) inspectEvidence(evidence.group,evidence.row,evidence.fieldPage+1);});
+function clearCountries() {
+  countries = []; countryPage = 1; countryView = '';
+  countryBuckets.replaceChildren(); countryPageStatus.textContent = '';
+  countryBreakdown.hidden = true;
+}
+function renderCountries() {
+  countryBuckets.replaceChildren(...countries.slice((countryPage-1)*COUNTRY_PAGE_SIZE,countryPage*COUNTRY_PAGE_SIZE).map(bucket=>{
+    const tr = document.createElement('tr');
+    const values = [bucket.country ?? 'Unknown or ambiguous',String(bucket.groups),bucket.sourceRows === null ? 'Unavailable' : String(bucket.sourceRows),
+      String(bucket.knownGroups),String(bucket.unresolvedGroups),bucket.knownUsdSubtotal ?? 'Unavailable',
+      bucket.coverage === 'inconsistent' ? 'Withheld: view inconsistent' : bucket.coverage === 'partial' ? 'Partial: unresolved excluded' :
+      bucket.coverage === 'unreviewed' ? 'No known USD amount' : 'All group amounts resolved'];
+    for (const value of values) { const cell=document.createElement('td'); cell.textContent=value; tr.append(cell); }
+    return tr;
+  }));
+  countryPageStatus.textContent = countries.length ? 'Countries '+((countryPage-1)*COUNTRY_PAGE_SIZE+1)+'–'+Math.min(countryPage*COUNTRY_PAGE_SIZE,countries.length)+' of '+countries.length : 'No country buckets match';
+  controls();
+}
+countryPrev.addEventListener('click',()=>{if (!countryPrev.disabled) { countryPage--; renderCountries(); if (countryPrev.disabled) countryNext.focus(); }});
+countryNext.addEventListener('click',()=>{if (!countryNext.disabled) { countryPage++; renderCountries(); if (countryNext.disabled) countryPrev.focus(); }});
 function refresh(newPage = 1) {
   if (!loaded || !worker) return;
-  clearEvidence(); view = '';
+  clearCountries(); clearEvidence(); view = '';
   element('view-summary').textContent = 'Applied view summary updating…';
   request({id: ++counter, kind:'view', filters: appliedFilters, page:newPage});
 }
@@ -199,7 +231,7 @@ function clearSession(label = 'Local session cleared. No working dataset remains
   mappingIoEpoch++; mappingIo = false; recoverMapping.value = ''; recoveryStatus.textContent = 'Open an original file first. A source-bound metadata file can suggest a draft; you must review and apply it.';
   const category = diagnosticCategory(pendingKind);
   if (category) diagnostics.finish(category,'cancelled');
-  clearEvidence(); worker?.terminate(); worker = null; pending = 0; pendingKind = null; viewError = null; file = null; loaded = false; busy = false;
+  clearCountries(); clearEvidence(); worker?.terminate(); worker = null; pending = 0; pendingKind = null; viewError = null; file = null; loaded = false; busy = false;
   revision = 0; view = ''; page = 1; total = 0; mappingApplied = false; selectedMapping = null;
   pendingMapping = null; restoring = null; persistConfirm.checked = false;
   filterDraft = false; mappingDraft = false; appliedFilters = { country:'', importer:'', product:'' };
@@ -326,7 +358,7 @@ function receive(response: WorkerResponse) {
           (summary.coverage === 'partial' ? 'Partial known USD subtotal: ' : 'Known USD subtotal: ') + summary.knownUsdSubtotal
           + (summary.coverage === 'partial' ? ' (unresolved amounts excluded; not a complete total).' : ' (all displayed group amounts resolved; not an audit of original shipments).'));
       element('page').textContent = total ? 'Page ' + page + ' of ' + Math.ceil(total/LIMITS.page) : 'No pages';
-      controls(); break;
+      countries = response.countries; countryView = response.view; countryPage = 1; renderCountries(); break;
     case 'evidence':
       if (response.view !== view || response.revision !== revision || filterDraft || mappingDraft) { clearEvidence(); controls(); break; }
       evidence = response; evidencePanel.hidden = false;
@@ -387,7 +419,7 @@ clear.addEventListener('click', () => {
   workspaceMessage('Current tab cleared. A previously saved copy remains until explicitly deleted.');
 });
 for (const el of [column,currency,semantics]) el.addEventListener('change', () => {
-  clearEvidence(); confirmed.checked = false; mappingDraft = true; persistConfirm.checked = false; viewError = null;
+  clearCountries(); clearEvidence(); confirmed.checked = false; mappingDraft = true; persistConfirm.checked = false; viewError = null;
   notice(element('mapping-status'), 'Draft changed; apply or clear before downloading grouped records.', 'warning'); controls();
 });
 confirmed.addEventListener('change',controls);
@@ -401,7 +433,7 @@ unmap.addEventListener('click', () => {
   pendingMapping = { value: null }; clearEvidence(); view = ''; column.value = ''; currency.value = ''; semantics.value = ''; confirmed.checked = false;
   request({id:++counter,kind:'mapping',mapping:null,expectedRevision:revision});
 });
-for (const el of [country,importer,product]) el.addEventListener('input', () => {clearEvidence(); filterDraft = true; viewError = null; controls();});
+for (const el of [country,importer,product]) el.addEventListener('input', () => {clearCountries(); clearEvidence(); filterDraft = true; viewError = null; controls();});
 filter.addEventListener('click', () => {
   appliedFilters = {country:country.value,importer:importer.value,product:product.value};
   filterDraft = false; refresh();
@@ -446,7 +478,7 @@ recoverMapping.addEventListener('change', () => {
   void runMappingIo(async(source,active)=>{
     const mapping = await recoverMappingDraft(metadata,source,headings);
     if (!active()) return;
-    clearEvidence(); column.value = mapping.column; currency.value = mapping.currency; semantics.value = mapping.semantics;
+    clearCountries(); clearEvidence(); column.value = mapping.column; currency.value = mapping.currency; semantics.value = mapping.semantics;
     confirmed.checked = false; mappingDraft = true; persistConfirm.checked = false; viewError = null;
     notice(element('mapping-status'),'Recovered draft only; review and apply before downloading grouped records.','warning');
     notice(recoveryStatus,'Original bytes and format match. Review the proposed fields, confirm and apply. No mapping has been applied or saved.');

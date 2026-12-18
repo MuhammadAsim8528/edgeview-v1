@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseLocalFile, parseLocalText, projectLocalDataset, filterLocalRows, summarizeLocalView, exportReviewedCsv, LIMITS } from '../src/local_projection';
+import { parseLocalFile, parseLocalText, projectLocalDataset, filterLocalRows, summarizeLocalView, summarizeCountries, exportReviewedCsv, LIMITS } from '../src/local_projection';
 const text = 'Shipment ID,Date,Country,Importer,Exporter,Item,TOT_FC\r\n' +
   'S1,2026-09-01,Kenya,Buyer,Seller,"Product A, detail",100.000001\r\n' +
   'S1,2026-09-01,Kenya,Buyer,Seller,"Product B\nextra",100.000002\r\n' +
@@ -86,4 +86,50 @@ test('canonical summary supports simultaneous extreme integer and fractional gro
     assert.equal(rows.length,id==='A'?1:2);
     assert.equal(summarizeLocalView(rows).knownUsdSubtotal,expected);
   }
+});
+
+test('country breakdown exact known aliases, unknown/conflict bucket, partial coverage and cross-bucket overlap refusal',()=>{
+  const input='Shipment ID,Date,Country,country_name,Item,TOT_FC\nA,2025-01-01,CA,,A,9007199254740993.000003\nB,2025-01-02,Canada,,B,-0.000002\nC,2025-01-03,CAN,,C,\nD,2025-01-04,Mexico,,D,2\nE,2025-01-05,Canada,Uganda,E,3\nF,2025-01-06,N/A,,F,4\nG,2025-01-07,constructor,,G,5\nH,2025-01-08,NA,,H,6\n';
+  const dataset=parseLocalText(input,',');
+  const mapping={column:'TOT_FC',currency:'USD',semantics:'line',reviewed:true} as const;
+  const projected=projectLocalDataset(dataset,mapping);
+  const buckets=summarizeCountries(projected);
+  assert.deepEqual(buckets.map(bucket=>bucket.country),['Canada','Mexico',null]);
+  assert.deepEqual(buckets[0],{country:'Canada',groups:3,sourceRows:3,knownGroups:2,unresolvedGroups:1,knownUsdSubtotal:'9007199254740993.000001',coverage:'partial'});
+  assert.equal(buckets[1].knownUsdSubtotal,'2');
+  assert.equal(buckets[2].groups,4);
+  assert.equal(buckets[2].knownUsdSubtotal,'18');
+  const filtered=filterLocalRows(projected,{country:'CA',importer:'',product:''});
+  assert.deepEqual(summarizeCountries(filtered).map(bucket=>[bucket.country,bucket.knownUsdSubtotal]),[['Canada','9007199254740993.000003']]);
+  const overlap=summarizeCountries([...projected,{...projected[0],country:'Mexico'}]);
+  assert.ok(overlap.every(bucket=>bucket.knownUsdSubtotal===null && bucket.sourceRows===null && bucket.coverage==='inconsistent'));
+  assert.ok(summarizeCountries(projectLocalDataset(dataset,{...mapping,currency:'non-USD'})).every(bucket=>bucket.knownUsdSubtotal===null && bucket.coverage==='unreviewed'));
+  assert.deepEqual(summarizeCountries([]),[]);
+});
+test('country breakdown reproduces public non-personal U.S. Census monthly export aggregates',()=>{
+  // January and February 2025 Canadian exports and January Mexican exports,
+  // reported in millions of nominal USD, converted exactly to USD.
+  // https://www.census.gov/foreign-trade/balance/c1220.html
+  // https://www.census.gov/foreign-trade/balance/c2010.html
+  const data=parseLocalText('Date,Country,Item,USD\n2025-01-01,Canada,Monthly exports,27246200000\n2025-02-01,Canada,Monthly exports,28406500000\n2025-01-01,Mexico,Monthly exports,28000900000\n',',');
+  const rows=projectLocalDataset(data,{column:'USD',currency:'USD',semantics:'line',reviewed:true});
+  assert.deepEqual(summarizeCountries(rows).map(row=>[row.country,row.knownUsdSubtotal]),[['Canada','55652700000'],['Mexico','28000900000']]);
+  assert.equal(summarizeLocalView(rows).knownUsdSubtotal,'83653600000');
+});
+
+test('ambiguous country labels are not attributed to either similarly named country',()=>{
+  const input='Date,Country,Item,USD\n2025-01-01,Congo,A,1\n2025-01-01,Korea,B,1\n2025-01-01,CG,C,2\n2025-01-01,CD,D,3\n2025-01-01,KR,E,4\n2025-01-01,KP,F,5\n';
+  const rows=projectLocalDataset(parseLocalText(input,','),{column:'USD',currency:'USD',semantics:'line',reviewed:true});
+  const buckets=summarizeCountries(rows);
+  assert.deepEqual(buckets.map(row=>[row.country,row.knownUsdSubtotal]),[['Congo','2'],['Congo (Democratic Republic of the)','3'],['North Korea','5'],['South Korea','4'],[null,'2']]);
+});
+
+test('collapsed ambiguous labels are withheld before exact alias lookup and explicit multiword aliases resolve',()=>{
+  const input='Date,Country,Item,USD\n2025-01-01,Congo.,A,11\n2025-01-01,C O N G O,B,12\n2025-01-01,CG,C,2\n2025-01-01,Republic of the Congo,D,3\n2025-01-01,Congo,E,5\n';
+  const mapping={column:'USD',currency:'USD',semantics:'line',reviewed:true} as const;
+  const rows=projectLocalDataset(parseLocalText(input,','),mapping);
+  assert.deepEqual(summarizeCountries(rows).map(row=>[row.country,row.knownUsdSubtotal]),[['Congo','5'],[null,'28']]);
+  const aliases='Date,Country,Item,USD\n2025-01-01,K.O.R.E.A.,A,1\n2025-01-01,N / A,B,1\n2025-01-01,N.A.,C,1\n2025-01-01,N A,D,1\n2025-01-01,Namibia,E,5\n2025-01-01,CD,F,2\n2025-01-01,Democratic Republic of the Congo,G,3\n2025-01-01,KP,H,4\n2025-01-01,North Korea,I,5\n2025-01-01,KR,J,6\n2025-01-01,Republic of Korea,K,7\n2025-01-01,United States of America,L,8\n2025-01-01,USA,M,9\n2025-01-01,Great Britain,N,10\n2025-01-01,GB,O,11\n';
+  assert.deepEqual(summarizeCountries(projectLocalDataset(parseLocalText(aliases,','),mapping)).map(row=>[row.country,row.knownUsdSubtotal]),
+    [['Congo (Democratic Republic of the)','5'],['Namibia','5'],['North Korea','9'],['South Korea','13'],['United Kingdom','21'],['United States','17'],[null,'4']]);
 });

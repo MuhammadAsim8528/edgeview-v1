@@ -26,6 +26,7 @@ test('worker protocol pins mapping and filtered download revision, retains only 
     const initial = await send({id:2,kind:'view',filters:{country:'Kenya',importer:'',product:''},page:1});
     assert.ok(initial.kind === 'viewed');
     assert.equal(initial.unresolved,1);
+    assert.deepEqual(initial.countries.map(bucket=>[bucket.country,bucket.coverage]),[['Kenya','unreviewed']]);
     assert.deepEqual(initial.summary,{groups:1,sourceRows:2,knownGroups:0,unresolvedGroups:1,knownUsdSubtotal:null,coverage:"unreviewed"});
     assert.equal(initial.rows[0].amount,null);
     const firstEvidence=await send({id:20,kind:'evidence',expectedView:initial.view,group:0,row:0,fieldPage:0});
@@ -51,6 +52,7 @@ test('worker protocol pins mapping and filtered download revision, retains only 
     const nextView = await send({id:6,kind:'view',filters:{country:'Kenya',importer:'Buyer',product:'B'},page:1});
     assert.ok(nextView.kind === 'viewed');
     assert.equal(nextView.rows[0].amount,'200');
+    assert.deepEqual(nextView.countries.map(bucket=>[bucket.country,bucket.knownUsdSubtotal]),[['Kenya','200']]);
     assert.deepEqual(nextView.summary,{groups:1,sourceRows:2,knownGroups:1,unresolvedGroups:0,knownUsdSubtotal:'200',coverage:'resolved'});
     assert.equal(nextView.revision,mapped.revision);
     const exported = await send({id:7,kind:'export',expectedView:nextView.view});

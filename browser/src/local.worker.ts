@@ -1,4 +1,4 @@
-import { LIMITS, parseLocalFile, projectLocalDataset, filterLocalRows, summarizeLocalView, exportReviewedCsv, type LocalDataset, type DisplayRow } from './local_projection';
+import { LIMITS, parseLocalFile, projectLocalDataset, filterLocalRows, summarizeLocalView, summarizeCountries, exportReviewedCsv, type LocalDataset, type DisplayRow } from './local_projection';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 const port = self as unknown as { onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null; postMessage(value: WorkerResponse): void };
@@ -41,7 +41,7 @@ port.onmessage = async ({ data: request }) => {
       displayedRows = filtered.slice((page-1)*LIMITS.page,page*LIMITS.page);
       const summary = summarizeLocalView(filtered);
       port.postMessage({ id, kind: 'viewed', rows: displayedRows,
-        total: filtered.length, unresolved: summary.unresolvedGroups, page, revision, view: displayedView, summary });
+        total: filtered.length, unresolved: summary.unresolvedGroups, page, revision, view: displayedView, summary, countries:summarizeCountries(filtered,summary) });
       return;
     }
     if (request.kind === 'evidence') {

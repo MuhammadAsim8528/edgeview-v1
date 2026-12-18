@@ -76,3 +76,10 @@ td.grouping { min-width: 8rem; }
 #evidence-fields dt { font-weight: 600; overflow-wrap: anywhere; }
 #evidence-fields dd { margin: .15rem 0 .7rem; padding: .4rem; white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid #303b3b; }
 #evidence-fields dd[data-blank="true"] { font-style: italic; color: var(--muted); }
+
+#country-breakdown { margin: .8rem 0; border: 1px solid var(--border); border-radius: 6px; padding: .7rem; min-width: 0; }
+#country-breakdown summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: .35rem; }
+.country-scroll { max-height: 360px; }
+.country-scroll table { min-width: 760px; }
+.country-scroll caption { text-align:left; padding:.6rem; color:var(--muted); }
+.country-scroll td:nth-child(6) { white-space:nowrap; max-width:none; font-variant-numeric:tabular-nums; }

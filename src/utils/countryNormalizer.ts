@@ -339,6 +339,17 @@ function collapse(raw: string): string {
   return raw.toLowerCase().replace(/[^a-z0-9']/g, '');
 }
 
+/** Exact alias data for callers that must detect collisions after applying
+ * the existing normalization key. Existing desktop lookup behavior is not
+ * changed by exposing these immutable scalar pairs. */
+export function countryAliasKey(raw: string): string {
+  return collapse(raw);
+}
+export function countryAliasEntries(): [string,string][] {
+  return [...ISO_3166_1.flatMap(([alpha2,alpha3,name]): [string,string][]=>[[alpha2,name],[alpha3,name],[name,name]]),
+    ...Object.entries(SPELLINGS)];
+}
+
 /** Fresh list of recognized canonical names; excludes alpha-code and free-text guesses. */
 export function canonicalCountryNames(): string[] {
   return ISO_3166_1.map(([, , name]) => name);
