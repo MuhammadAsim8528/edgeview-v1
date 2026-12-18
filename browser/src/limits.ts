@@ -3,3 +3,6 @@ export const LIMITS = { bytes: 10 * 1024 * 1024, rows: 20_000, columns: 160, cel
 export function supportedLocalFileName(name: string): boolean {
   return /\.(csv|tsv|xlsx)$/i.test(name);
 }
+
+// XLSX writer holds the archive in memory; preflight guards all derived content.
+export const XLSX_EXPORT_LIMITS = { rows: 5_000, cells: 60_012, textBytes: 2 * 1024 * 1024, cellLength: 16_384 } as const;

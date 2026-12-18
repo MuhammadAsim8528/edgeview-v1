@@ -12,7 +12,8 @@
   "dependencies": {
     "@zip.js/zip.js": "2.27.0",
     "papaparse": "5.7.2",
-    "saxes": "6.0.0"
+    "saxes": "6.0.0",
+    "write-excel-file": "4.1.18"
   },
   "devDependencies": {
     "@types/node": "22.14.0",

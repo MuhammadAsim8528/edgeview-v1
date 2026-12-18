@@ -5,6 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import { chromium } from 'playwright';
 import { fileURLToPath } from 'node:url';
+import { parseLocalFile } from '../src/local_projection.ts';
 import { DOC_REL, normalWorksheet, xlsxParts, zipParts } from './xlsx_fixture.ts';
 
 const root = fileURLToPath(new URL('../dist/',import.meta.url));
@@ -221,6 +222,27 @@ try {
   await page.locator('#save').click();
   await page.locator('#rows tr').first().locator('td').nth(5).filter({hasText:/^9007199254740993\.000003$/}).waitFor();
   assert.equal(await page.locator('#rows tr').first().locator('td').nth(8).textContent(),'1;4');
+  assert.ok(!requests.some(r=>r.url.includes('universal-single-thread-')), 'writer is not loaded on import');
+  await page.locator('#country').fill('Kenya');
+  assert.equal(await page.locator('#export-xlsx').isDisabled(),true, 'draft filter disables XLSX export');
+  await page.locator('#filter').click();
+  await page.locator('#counts').filter({hasText:'2 grouped records · 1 amounts need review'}).waitFor();
+  const [reviewedXlsx] = await Promise.all([page.waitForEvent('download'),page.locator('#export-xlsx').click()]);
+  const reviewedPath=path.join(downloadDir,'reviewed.xlsx'); await reviewedXlsx.saveAs(reviewedPath);
+  const reviewed=await parseLocalFile(new File([await fs.readFile(reviewedPath)],'reviewed.xlsx'));
+  assert.deepEqual(reviewed.rows.map(row=>row.Country),['Kenya','Kenya']);
+  assert.deepEqual(reviewed.rows.map(row=>row['Exact amount (USD)']),['9007199254740993.000003','Needs review']);
+  assert.deepEqual(reviewed.rows.map(row=>row['Source row indices (zero-based)']),['1;4','99999']);
+  assert.ok(reviewed.rows.every(row=>row['Source worksheet']==='Visible source' && row['Worksheet formula cache provenance'].includes('not recalculated and may be stale')));
+  assert.equal(reviewed.sourceInfo.formulas,0);
+  assert.ok(requests.some(r=>r.url.includes('universal-single-thread-')), 'writer loads only on explicit XLSX download');
+  await page.locator('#country').fill('Uganda'); await page.locator('#filter').click();
+  await page.locator('#counts').filter({hasText:'1 grouped records'}).waitFor();
+  const [inertXlsx]=await Promise.all([page.waitForEvent('download'),page.locator('#export-xlsx').click()]);
+  const inertPath=path.join(downloadDir,'inert.xlsx'); await inertXlsx.saveAs(inertPath);
+  const inert=await parseLocalFile(new File([await fs.readFile(inertPath)],'inert.xlsx'));
+  assert.equal(inert.rows[0].Products,'=cached text');
+  assert.equal(inert.sourceInfo.formulas,0);
   await page.locator('#clear').click();
   const contradictory=xlsxParts(normalWorksheet.replace('<c r="G2"><v>100</v></c>',
     '<c r="G2" t="inlineStr"><is><t>999</t></is><v>100</v></c>'));
@@ -245,7 +267,7 @@ try {
   assert.ok(requests.every(request=>request.method==='GET' && staticPaths.has(request.url)), 'static GET assets only; no source data requests');
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log('PASS Chromium local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, oversized/malformed rejection, cancel/reset, CSP fetch blocked, and no data/network requests.');
+  console.log('PASS Chromium local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, CSP fetch blocked, and no data/network requests.');
 } finally {
   await browser?.close();
   await fs.rm(downloadDir,{recursive:true,force:true});

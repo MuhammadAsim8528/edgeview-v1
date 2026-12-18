@@ -9,6 +9,7 @@ let revision = 0;
 let displayedView = '';
 let viewSequence = 0;
 let importing = false;
+let exporting = false;
 
 port.onmessage = async ({ data: request }) => {
   const id = request.id;
@@ -40,8 +41,20 @@ port.onmessage = async ({ data: request }) => {
         total: filtered.length, unresolved: filtered.filter(row => row.amount === null).length, page, revision, view: displayedView });
       return;
     }
-    if (request.kind === 'export') {
+    if (request.kind === 'export' || request.kind === 'export-xlsx') {
       if (!displayedView || request.expectedView !== displayedView) throw new Error('View changed. Refresh before downloading.');
+      if (exporting) throw new Error('An export is already in progress.');
+      if (request.kind === 'export-xlsx') {
+        const snapshot = filtered;
+        exporting = true;
+        try {
+          const { exportReviewedXlsx } = await import('./xlsx_export');
+          const xlsx = await exportReviewedXlsx(snapshot, dataset.sourceInfo);
+          if (request.expectedView !== displayedView || filtered !== snapshot) throw new Error('View changed. Refresh before downloading.');
+          port.postMessage({ id, kind: 'exported-xlsx', xlsx });
+        } finally { exporting = false; }
+        return;
+      }
       const csv = new Blob([exportReviewedCsv(filtered,dataset?.sourceInfo)], {type:'text/csv;charset=utf-8'});
       port.postMessage({ id, kind: 'exported', csv }); return;
     }

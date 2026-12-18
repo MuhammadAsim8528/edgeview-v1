@@ -1,5 +1,5 @@
 import './style.css';
-import { LIMITS, supportedLocalFileName } from './limits';
+import { LIMITS, XLSX_EXPORT_LIMITS, supportedLocalFileName } from './limits';
 import type { Mapping, Filters } from './local_projection';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 import { deleteSavedWorkspace, metadataFor, originalFile, readSavedWorkspace, saveWorkspace, snapshotFor, validateSnapshot, type Snapshot } from './workspace_store';
@@ -20,6 +20,7 @@ const filter = element<HTMLButtonElement>('filter');
 const prev = element<HTMLButtonElement>('prev');
 const next = element<HTMLButtonElement>('next');
 const exportBtn = element<HTMLButtonElement>('export');
+const xlsxExport = element<HTMLButtonElement>('export-xlsx');
 const original = element<HTMLButtonElement>('original');
 const clear = element<HTMLButtonElement>('clear');
 const persist = element<HTMLButtonElement>('persist');
@@ -56,6 +57,7 @@ function controls() {
   prev.disabled = working || !view || filterDraft || mappingDraft || page <= 1;
   next.disabled = working || !view || filterDraft || mappingDraft || page * LIMITS.page >= total;
   exportBtn.disabled = working || !view || filterDraft || mappingDraft || !total;
+  xlsxExport.disabled = exportBtn.disabled || total > XLSX_EXPORT_LIMITS.rows;
   original.disabled = !loaded || working || !file;
   currentMapping.disabled = !loaded || working || mappingDraft || !file;
   persistConfirm.disabled = !loaded || working || mappingDraft || !file;
@@ -157,6 +159,8 @@ function receive(response: WorkerResponse) {
       element('counts').textContent = response.total.toLocaleString() + ' grouped records · ' + response.unresolved.toLocaleString() + ' amounts need review';
       element('page').textContent = 'Page ' + page + ' of ' + Math.max(1,Math.ceil(total/LIMITS.page));
       controls(); break;
+    case 'exported-xlsx':
+      download(response.xlsx,'edgeview-local-grouped.xlsx'); message('Grouped XLSX generated locally.'); controls(); break;
     case 'exported':
       download(response.csv,'edgeview-local-grouped.csv'); message('Grouped CSV generated locally.'); controls(); break;
   }
@@ -212,6 +216,9 @@ filter.addEventListener('click', () => {
 });
 prev.addEventListener('click', () => {if (!prev.disabled) refresh(page-1);});
 next.addEventListener('click', () => {if (!next.disabled) refresh(page+1);});
+xlsxExport.addEventListener('click', () => {
+  if (!xlsxExport.disabled) request({id: ++counter,kind:'export-xlsx',expectedView:view});
+});
 exportBtn.addEventListener('click', () => {
   if (!exportBtn.disabled) request({id: ++counter,kind:'export',expectedView:view});
 });

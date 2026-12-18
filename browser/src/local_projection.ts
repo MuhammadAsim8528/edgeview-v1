@@ -104,12 +104,17 @@ function formulaCacheNote(info: XlsxSourceInfo): string {
     : 'No formula cells detected in the imported worksheet.';
 }
 
+export function reviewedExportHasWorksheet(rows: DisplayRow[], sourceInfo?: XlsxSourceInfo): boolean {
+  return !!sourceInfo || rows.some(row=>row.sourceSheet !== undefined);
+}
+export function reviewedExportHeader(worksheet: boolean): string[] {
+  return ['Date', 'Country', 'Importer', 'Exporter', 'Products', 'Exact amount (USD)', 'Amount status', 'Review reason', 'Grouping status', 'Source row indices (zero-based)', ...(worksheet ? ['Source worksheet', 'Worksheet formula cache provenance'] : [])];
+}
+export function reviewedExportCells(row: DisplayRow, worksheet: boolean, sourceInfo?: XlsxSourceInfo): string[] {
+  return [row.date,row.country,row.importer,row.exporter,row.item,row.amount ?? 'Needs review',row.amountStatus,row.amountReason,row.grouping,row.sourceIndices.join(';'),...(worksheet ? [row.sourceSheet ?? '', row.sourceFormulaCache ?? (sourceInfo ? formulaCacheNote(sourceInfo) : '')] : [])];
+}
 export function exportReviewedCsv(rows: DisplayRow[], sourceInfo?: XlsxSourceInfo): string {
-  // Derived spreadsheet download is formula-injection guarded. Original byte
-  // download is a separate UI action and does not use this transformation.
-  const worksheet = !!sourceInfo || rows.some(row=>row.sourceSheet !== undefined);
-  return Papa.unparse({
-    fields: ['Date', 'Country', 'Importer', 'Exporter', 'Products', 'Exact amount (USD)', 'Amount status', 'Review reason', 'Grouping status', 'Source row indices (zero-based)', ...(worksheet ? ['Source worksheet', 'Worksheet formula cache provenance'] : [])],
-    data: rows.map(row => [row.date,row.country,row.importer,row.exporter,row.item,row.amount ?? 'Needs review',row.amountStatus,row.amountReason,row.grouping,row.sourceIndices.join(';'),...(worksheet ? [row.sourceSheet ?? '', row.sourceFormulaCache ?? (sourceInfo ? formulaCacheNote(sourceInfo) : '')] : [])]),
-  }, { escapeFormulae: true, quotes: true, newline: '\r\n' });
+  // Derived spreadsheet download is formula-injection guarded. Original bytes are separate.
+  const worksheet = reviewedExportHasWorksheet(rows, sourceInfo);
+  return Papa.unparse({ fields: reviewedExportHeader(worksheet), data: rows.map(row => reviewedExportCells(row,worksheet,sourceInfo)) }, { escapeFormulae: true, quotes: true, newline: '\r\n' });
 }

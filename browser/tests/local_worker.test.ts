@@ -32,6 +32,7 @@ test('worker protocol pins mapping and filtered download revision, retains only 
     const mapped = await send({id:4,kind:'mapping',expectedRevision:imported.revision,mapping:{column:'TOT_FC',currency:'USD',semantics:'line',reviewed:true}});
     assert.ok(mapped.kind === 'mapped');
     assert.ok((await send({id:5,kind:'export',expectedView:initial.view})).kind === 'error');
+    assert.ok((await send({id:51,kind:'export-xlsx',expectedView:initial.view})).kind === 'error');
     const nextView = await send({id:6,kind:'view',filters:{country:'Kenya',importer:'Buyer',product:'B'},page:1});
     assert.ok(nextView.kind === 'viewed');
     assert.equal(nextView.rows[0].amount,'200');
@@ -39,6 +40,20 @@ test('worker protocol pins mapping and filtered download revision, retains only 
     const exported = await send({id:7,kind:'export',expectedView:nextView.view});
     assert.ok(exported.kind === 'exported');
     assert.ok((await exported.csv.text()).includes('"200"'));
+    const xlsx = await send({id:81,kind:'export-xlsx',expectedView:nextView.view});
+    assert.ok(xlsx.kind === 'exported-xlsx');
+    const {parseLocalFile} = await import('../src/local_projection');
+    const decoded = await parseLocalFile(new File([xlsx.xlsx],'grouped.xlsx'));
+    assert.equal(decoded.rows[0]['Exact amount (USD)'],'200');
+    // A concurrent mapping change invalidates the pinned async export.
+    const inFlight = port.onmessage!({data:{id:82,kind:'export-xlsx',expectedView:nextView.view}});
+    await port.onmessage!({data:{id:83,kind:'export-xlsx',expectedView:nextView.view}});
+    await port.onmessage!({data:{id:84,kind:'mapping',expectedRevision:mapped.revision,mapping:null}});
+    await inFlight;
+    assert.equal(output.find(r=>r.id===83)?.kind,'error');
+    assert.equal(output.find(r=>r.id===84)?.kind,'mapped');
+    assert.equal(output.find(r=>r.id===82)?.kind,'error');
+    output.length=0;
     assert.ok((await send({id:8,kind:'import',file:new File([original],'other.csv')})).kind === 'error');
   } finally { Reflect.deleteProperty(globalThis,'self'); }
 });

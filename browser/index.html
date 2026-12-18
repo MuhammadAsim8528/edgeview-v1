@@ -60,9 +60,10 @@
       <div class="scroll"><table><thead><tr><th>Date</th><th>Country</th><th>Importer</th><th>Exporter</th><th>Products</th><th>Exact USD amount</th><th>Review reason</th><th>Grouping</th><th>Source row indices</th></tr></thead><tbody id="rows"></tbody></table></div>
       <div class="controls"><button id="prev" disabled>Previous</button><span id="page"></span><button id="next" disabled>Next</button></div>
       <button id="export" disabled>Download filtered grouped CSV</button>
+      <button id="export-xlsx" disabled>Download filtered grouped XLSX</button>
       <button id="original" disabled>Download original bytes</button>
       <button id="current-mapping" disabled>Download current mapping metadata</button>
-      <p>Original download preserves every source byte, including potentially active spreadsheet formulas. Open as text if the source is untrusted. The grouped download escapes formula-like cells.</p>
+      <p>Original download preserves every source byte, including potentially active spreadsheet formulas. Open as text if the source is untrusted. Grouped CSV escapes formula-like cells. XLSX stores derived values as literal text (including exact decimals), with limits of 5,000 groups and 2 MiB of derived text; use CSV for larger views.</p>
     </section>
   </main>
   <script type="module" src="./src/main.ts"></script>
