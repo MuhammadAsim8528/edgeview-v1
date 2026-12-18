@@ -133,3 +133,20 @@ test('collapsed ambiguous labels are withheld before exact alias lookup and expl
   assert.deepEqual(summarizeCountries(projectLocalDataset(parseLocalText(aliases,','),mapping)).map(row=>[row.country,row.knownUsdSubtotal]),
     [['Congo (Democratic Republic of the)','5'],['Namibia','5'],['North Korea','9'],['South Korea','13'],['United Kingdom','21'],['United States','17'],[null,'4']]);
 });
+
+test('canonical heading aliases remain ordered and independent across reviewed projections',()=>{
+  const dataset=parseLocalText('BE_LINK,BE_DATE,COUNTRY,IMPORTER,EXPORTER,ITEM,TOT_FC,Tot-FC\nS1,20260901,Canada,Aggregate receiver,Aggregate source,A,9007199254740993.01,999\nS1,20260901,Canada,Aggregate receiver,Aggregate source,B,0.10,999\n',',');
+  const original=structuredClone(dataset);
+  const mapping={column:'TOT_FC',currency:'USD',semantics:'line',reviewed:true} as const;
+  const first=projectLocalDataset(dataset,mapping);
+  assert.equal(first.length,1);
+  assert.equal(first[0].amount,'9007199254740993.11');
+  assert.deepEqual(first[0].sourceIndices,[0,1]);
+  assert.deepEqual(dataset,original);
+  const different=projectLocalDataset(dataset,{...mapping,column:'Tot-FC'});
+  assert.equal(different[0].amount,'1998');
+  assert.deepEqual(projectLocalDataset(dataset,mapping),first);
+  const conflict=parseLocalText('Date,Country,COUNTRY,Item,TOT_FC\n2026-09-01,Canada,Mexico,Synthetic aggregate,1\n',',');
+  assert.equal(projectLocalDataset(conflict,mapping)[0].grouping,'review');
+  assert.deepEqual(projectLocalDataset(conflict,mapping)[0].sourceIndices,[0]);
+});

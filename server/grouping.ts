@@ -22,9 +22,48 @@ function canonicalKey(key: string): string {
   return key.trim().toLowerCase().replace(/[\s_-]+/g, '');
 }
 
-function valuesFor(row: Row, keys: readonly string[]): string[] {
-  const wanted = new Set(keys.map(canonicalKey));
-  return Object.entries(row).filter(([key]) => wanted.has(canonicalKey(key)))
+// Scope pure heading normalization and alias-family sets to one synchronous
+// projection. Dense rows repeat the same headings across several lookups;
+// memoize only heading strings, never source values or a dataset's rows.
+interface HeadingLookup {
+  key(value: string): string;
+  wanted(keys: readonly string[]): ReadonlySet<string>;
+  aliases: ReadonlyMap<string, string[]>;
+  usdDisplayAliases: readonly string[];
+}
+function createHeadingLookup(): HeadingLookup {
+  const headings = new Map<string, string>();
+  const families = new WeakMap<readonly string[], ReadonlySet<string>>();
+  const key = (value: string): string => {
+    const existing = headings.get(value);
+    if (existing !== undefined) return existing;
+    const normalized = canonicalKey(value);
+    // Fixed safety ceiling for heterogeneous desktop inputs. Beyond it, use
+    // the exact same pure normalization without retaining more headings.
+    if (headings.size < 4096) headings.set(value, normalized);
+    return normalized;
+  };
+  const wanted = (keys: readonly string[]): ReadonlySet<string> => {
+    const existing = families.get(keys);
+    if (existing) return existing;
+    const normalized = new Set(keys.map(key));
+    families.set(keys, normalized);
+    return normalized;
+  };
+  // Build once per invocation, preserving the current exported alias table
+  // and source-entry ordering. No cache survives between calls.
+  const aliases = new Map<string, string[]>();
+  for (const [alias, target] of Object.entries(EXPRESS_COLUMN_MAP)) {
+    aliases.set(target, [...(aliases.get(target) ?? []), alias]);
+  }
+  const usd = wanted(USD_KEYS);
+  const usdDisplayAliases = (aliases.get('Total Value (USD)') ?? []).filter(alias => usd.has(key(alias)));
+  return { key, wanted, aliases, usdDisplayAliases };
+}
+
+function valuesFor(row: Row, keys: readonly string[], lookup: HeadingLookup): string[] {
+  const wanted = lookup.wanted(keys);
+  return Object.entries(row).filter(([key]) => wanted.has(lookup.key(key)))
     .map(([, value]) => clean(value)).filter(Boolean);
 }
 
@@ -36,21 +75,24 @@ function consistent(values: string[], fold = false): { value: string; conflict: 
 // Never overwrite source headings or let input column order choose a conflicting alias.
 export function normalizeRow(row: Row): Row {
   if (!row || typeof row !== 'object') return {};
+  return normalizeWithLookup(row, createHeadingLookup());
+}
+
+function normalizeWithLookup(row: Row, lookup: HeadingLookup): Row {
+  if (!row || typeof row !== 'object') return {};
   const mapped = { ...row };
-  const aliases = new Map<string, string[]>();
-  for (const [key, target] of Object.entries(EXPRESS_COLUMN_MAP)) {
-    aliases.set(target, [...(aliases.get(target) ?? []), key]);
-  }
-  for (const [target, keys] of aliases) {
+  for (const [target, keys] of lookup.aliases) {
     if (clean(mapped[target])) continue;
-    const usableKeys = target === 'Total Value (USD)' && rowCurrency(row) !== 'USD'
-      ? keys.filter(key => isUsdHeading(key)) : keys;
-    const raw = valuesFor(row, usableKeys);
+    const usableKeys = target === 'Total Value (USD)' && rowCurrency(row, lookup) !== 'USD'
+      ? lookup.usdDisplayAliases : keys;
+    const raw = valuesFor(row, usableKeys, lookup);
     const result = consistent(raw);
     if (!result.conflict && result.value) {
-      // Preserve the original scalar type where possible.
+      // Preserve the original scalar type where possible, and select in
+      // original Object.entries order exactly as before.
+      const wanted = lookup.wanted(usableKeys);
       const original = Object.entries(row).find(([key, value]) =>
-        usableKeys.some(alias => canonicalKey(alias) === canonicalKey(key)) && clean(value) === result.value);
+        wanted.has(lookup.key(key)) && clean(value) === result.value);
       mapped[target] = original?.[1] ?? result.value;
     }
   }
@@ -66,12 +108,12 @@ const AMOUNT_KEYS = [
 const USD_KEYS = AMOUNT_KEYS.filter(key => /usd/i.test(key));
 const CURRENCY_KEYS = ['FC', 'Currency', 'Currency_Code', 'CurrencyCode', 'CURR', 'CCY'];
 
-function isUsdHeading(key: string): boolean {
-  return USD_KEYS.some(alias => canonicalKey(alias) === canonicalKey(key));
+function isUsdHeading(key: string, lookup: HeadingLookup): boolean {
+  return lookup.wanted(USD_KEYS).has(lookup.key(key));
 }
 
-function rowCurrency(row: Row): string {
-  const result = consistent(valuesFor(row, CURRENCY_KEYS).map(value => value.toUpperCase()));
+function rowCurrency(row: Row, lookup: HeadingLookup): string {
+  const result = consistent(valuesFor(row, CURRENCY_KEYS, lookup).map(value => value.toUpperCase()));
   return result.conflict ? '' : result.value;
 }
 
@@ -100,8 +142,8 @@ function safeDay(value: string): string {
   return iso;
 }
 
-function dateIdentity(row: Row): { value: string; conflict: boolean } {
-  const raw = valuesFor(row, DATE_KEYS);
+function dateIdentity(row: Row, lookup: HeadingLookup): { value: string; conflict: boolean } {
+  const raw = valuesFor(row, DATE_KEYS, lookup);
   const normalized = raw.map(value => safeDay(value) || value);
   const timestamps = normalized.filter(value => /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(value));
   // A parser may add a date-only alias. Preserve more specific shipment times.
@@ -176,8 +218,8 @@ export function sumGroupedDecimalTexts(values: readonly string[]): string | null
   return decimalText(sumDecimal(parsed));
 }
 
-function readDecimal(row: Row, keys: readonly string[]): Decimal | null {
-  const values = valuesFor(row, keys);
+function readDecimal(row: Row, keys: readonly string[], lookup: HeadingLookup): Decimal | null {
+  const values = valuesFor(row, keys, lookup);
   const parsed = values.map(parseDecimal);
   if (!parsed.length || parsed.some(value => value === null)) return null;
   const numbers = parsed as Decimal[];
@@ -195,29 +237,29 @@ export interface ShipmentGroupingOptions {
   groupRows?: boolean;
 }
 
-function readAmount(row: Row, options: ShipmentGroupingOptions): { value: Decimal | null; reason: string } {
+function readAmount(row: Row, options: ShipmentGroupingOptions, lookup: HeadingLookup): { value: Decimal | null; reason: string } {
   if (options.amountCurrency === 'unknown') return { value: null, reason: 'unknown-currency' };
   if (options.amountCurrency === 'non-USD') return { value: null, reason: 'non-usd-currency' };
   if (options.amountColumn) {
     const raw = Object.hasOwn(row, options.amountColumn) ? clean(row[options.amountColumn]) : '';
     if (!raw) return { value: null, reason: 'missing-or-conflicting-value' };
-    const explicitRowCurrencies = valuesFor(row, CURRENCY_KEYS).map(value => value.toUpperCase());
-    if (!isUsdHeading(options.amountColumn) && explicitRowCurrencies.some(value => value !== 'USD')) {
+    const explicitRowCurrencies = valuesFor(row, CURRENCY_KEYS, lookup).map(value => value.toUpperCase());
+    if (!isUsdHeading(options.amountColumn, lookup) && explicitRowCurrencies.some(value => value !== 'USD')) {
       return { value: null, reason: 'conflicting-currency-evidence' };
     }
-    const currencyKnown = isUsdHeading(options.amountColumn)
-      || options.amountCurrency === 'USD' || rowCurrency(row) === 'USD';
+    const currencyKnown = isUsdHeading(options.amountColumn, lookup)
+      || options.amountCurrency === 'USD' || rowCurrency(row, lookup) === 'USD';
     if (!currencyKnown) return { value: null, reason: 'unknown-currency' };
     const value = parseDecimal(raw);
     return { value, reason: value === null ? 'missing-or-conflicting-value' : '' };
   }
-  const rawUsd = valuesFor(row, USD_KEYS);
-  const rawAmounts = valuesFor(row, AMOUNT_KEYS);
+  const rawUsd = valuesFor(row, USD_KEYS, lookup);
+  const rawAmounts = valuesFor(row, AMOUNT_KEYS, lookup);
   if (!rawAmounts.length) return { value: null, reason: 'missing-or-conflicting-value' };
-  if (!rawUsd.length && rowCurrency(row) !== 'USD' && options.amountCurrency !== 'USD') {
+  if (!rawUsd.length && rowCurrency(row, lookup) !== 'USD' && options.amountCurrency !== 'USD') {
     return { value: null, reason: 'unknown-currency' };
   }
-  const value = readDecimal(row, AMOUNT_KEYS);
+  const value = readDecimal(row, AMOUNT_KEYS, lookup);
   return { value, reason: value === null ? 'missing-or-conflicting-value' : '' };
 }
 
@@ -235,15 +277,15 @@ interface PreparedRow {
   conflict: boolean;
 }
 
-function prepare(row: Row, sourceIndex: number): PreparedRow {
-  const date = dateIdentity(row);
-  const country = consistent(valuesFor(row, COUNTRY_KEYS), true);
-  const importer = consistent(valuesFor(row, IMPORTER_KEYS), true);
-  const exporter = consistent(valuesFor(row, EXPORTER_KEYS), true);
-  const ids = ID_FAMILIES.map(keys => consistent(valuesFor(row, keys)));
+function prepare(row: Row, sourceIndex: number, lookup: HeadingLookup): PreparedRow {
+  const date = dateIdentity(row, lookup);
+  const country = consistent(valuesFor(row, COUNTRY_KEYS, lookup), true);
+  const importer = consistent(valuesFor(row, IMPORTER_KEYS, lookup), true);
+  const exporter = consistent(valuesFor(row, EXPORTER_KEYS, lookup), true);
+  const ids = ID_FAMILIES.map(keys => consistent(valuesFor(row, keys, lookup)));
   const scope = (value: string) => value.replace(/\s+/g, ' ').toLowerCase();
   return {
-    sourceIndex, raw: row, display: normalizeRow(row),
+    sourceIndex, raw: row, display: normalizeWithLookup(row, lookup),
     date: date.value, country: country.value, importer: importer.value, exporter: exporter.value,
     context: JSON.stringify([date.value, scope(country.value), scope(importer.value), scope(exporter.value)]),
     identity: ids.map(id => id.value),
@@ -253,7 +295,8 @@ function prepare(row: Row, sourceIndex: number): PreparedRow {
 }
 
 export function groupShipmentRows(rows: Row[], options: ShipmentGroupingOptions = {}): Row[] {
-  const prepared = rows.map(prepare);
+  const lookup = createHeadingLookup();
+  const prepared = rows.map((row, index) => prepare(row, index, lookup));
   // Missing-ID rows never attach to a known document or bridge two such documents.
   const contextsWithIds = new Set(prepared.filter(row => row.identity.some(Boolean)).map(row => row.context));
   const groups = new Map<string, { status: string; rows: PreparedRow[] }>();
@@ -294,10 +337,11 @@ export function groupShipmentRows(rows: Row[], options: ShipmentGroupingOptions 
       }
     }
   }
+  const amountHeadings = lookup.wanted(AMOUNT_KEYS), quantityHeadings = lookup.wanted(QTY_KEYS);
   return Array.from(groups.values(), group => {
     const first = group.rows[0];
     const items = Array.from(new Set(group.rows.map(row => clean(row.display.Item)).filter(Boolean)));
-    const amounts = group.rows.map(row => readAmount(row.raw, options));
+    const amounts = group.rows.map(row => readAmount(row.raw, options, lookup));
     let amount: Decimal | null = null;
     let amountReason = amounts.find(result => !result.value)?.reason ?? '';
     const fullyKnown = amounts.every(result => result.value !== null);
@@ -317,8 +361,8 @@ export function groupShipmentRows(rows: Row[], options: ShipmentGroupingOptions 
       }
     }
     const total = amount === null ? null : exactScalar(amount);
-    const quantities = group.rows.map(row => readDecimal(row.raw, QTY_KEYS));
-    const units = new Set(group.rows.flatMap(row => valuesFor(row.raw, UNIT_KEYS)).map(unit => unit.toLowerCase()));
+    const quantities = group.rows.map(row => readDecimal(row.raw, QTY_KEYS, lookup));
+    const units = new Set(group.rows.flatMap(row => valuesFor(row.raw, UNIT_KEYS, lookup)).map(unit => unit.toLowerCase()));
     const qty = units.size <= 1 && quantities.every(value => value !== null)
       ? exactScalar(sumDecimal(quantities as Decimal[])) : null;
 
@@ -326,8 +370,9 @@ export function groupShipmentRows(rows: Row[], options: ShipmentGroupingOptions 
     // Suppress stale first-row amount/quantity aliases when the grouped amount is unresolved.
     const display = { ...first.display };
     for (const key of Object.keys(display)) {
-      if (AMOUNT_KEYS.some(alias => canonicalKey(alias) === canonicalKey(key))) display[key] = total;
-      if (QTY_KEYS.some(alias => canonicalKey(alias) === canonicalKey(key))) display[key] = qty;
+      const heading = lookup.key(key);
+      if (amountHeadings.has(heading)) display[key] = total;
+      if (quantityHeadings.has(heading)) display[key] = qty;
     }
     return {
       ...display,

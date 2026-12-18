@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { groupShipmentRows, normalizeRow } from '../grouping.ts';
+import { EXPRESS_COLUMN_MAP, groupShipmentRows, normalizeRow } from '../grouping.ts';
 
 const base = { FC: 'USD', Date: '2026-11-02', Country: 'Kenya', Importer: 'Example importer', Exporter: 'Example supplier' };
 const row = (fields: Record<string, unknown>) => ({ ...base, ...fields });
@@ -76,4 +76,38 @@ assert.equal(amount(groupShipmentRows([row({ FC: '', Invoice_Value: 777 })], { a
 assert.equal(amount(groupShipmentRows([row({ FC: '', Invoice_Value: 777 })], { amountColumn: 'Invoice_Value', amountCurrency: 'USD' })[0]), 777);
 assert.equal(amount(groupShipmentRows([row({ FC: '', 'Total Value (USD)': 100 })])[0]), 100);
 assert.equal(inferred[0]._edgeview_amount_reason, 'unknown-semantics');
+// Canonical heading memo must retain original property order, duplicate
+// normalized aliases, scalar type selection and conflict decisions.
+const aliasFirstNumber = { BE_DATE: 20261102, 'be-date': '20261102' };
+const aliasFirstText = { 'be-date': '20261102', BE_DATE: 20261102 };
+assert.equal(normalizeRow(aliasFirstNumber).Date, 20261102);
+assert.equal(normalizeRow(aliasFirstText).Date, '20261102');
+assert.equal(normalizeRow({ BE_DATE: 20261102, 'be-date': '20261103' }).Date, undefined);
+assert.deepEqual(aliasFirstNumber, { BE_DATE: 20261102, 'be-date': '20261102' });
+
+// No persistent alias or row-value cache between invocations.
+const syntheticAlias = 'SYNTHETIC_LABEL';
+try {
+  EXPRESS_COLUMN_MAP[syntheticAlias] = 'Item';
+  assert.equal(normalizeRow({ [syntheticAlias]: 'Synthetic metric' }).Item, 'Synthetic metric');
+} finally { delete EXPRESS_COLUMN_MAP[syntheticAlias]; }
+assert.equal(normalizeRow({ [syntheticAlias]: 'Synthetic metric' }).Item, undefined);
+const mutable: Record<string, unknown>[] = [
+  row({ Shipment_ID: 'SYNTHETIC', TOT_FC: '9007199254740993.01', Item: 'Aggregate A' }),
+  row({ Shipment_ID: 'SYNTHETIC', TOT_FC: '0.10', Item: 'Aggregate B' }),
+];
+const exactOptions = { amountSemantics: 'line', amountColumn: 'TOT_FC', amountCurrency: 'USD' } as const;
+assert.equal(groupShipmentRows(mutable, exactOptions)[0]._edgeview_amount_decimal, '9007199254740993.11');
+mutable[1].TOT_FC = '';
+const beforeBlank = structuredClone(mutable);
+assert.equal(groupShipmentRows(mutable, exactOptions)[0]._edgeview_amount_decimal, null);
+assert.deepEqual(groupShipmentRows(mutable, exactOptions)[0]._edgeview_source_row_indices, [0, 1]);
+assert.deepEqual(mutable, beforeBlank);
+mutable[1].TOT_FC = '0';
+assert.equal(groupShipmentRows(mutable, exactOptions)[0]._edgeview_amount_decimal, '9007199254740993.01');
+// Exercise the bounded memo's exact uncached fallback for heterogeneous
+// pure-helper inputs beyond supported import widths, without changing limits.
+const manyHeadings = Object.fromEntries(Array.from({ length: 4200 }, (_, index) => ['Synthetic metric ' + index, String(index)]));
+assert.equal(normalizeRow({ ...manyHeadings, BE_DATE: 20261102, 'be-date': '20261102' }).Date, 20261102);
+
 console.log('Shipment grouping accuracy regression passed (synthetic rows only).');
