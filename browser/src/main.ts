@@ -32,9 +32,22 @@ const currentMapping = element<HTMLButtonElement>('current-mapping');
 const deleteWorkspace = element<HTMLButtonElement>('delete-workspace');
 const deleteConfirm = element<HTMLInputElement>('delete-confirm');
 const rows = element('rows');
+const viewStatus = element('view-status');
+const worksheetScroll = element('worksheet-scroll');
+const sourceName = element('source-name');
+const sourceInfo = element('source-info');
+const tableProvenance = element('table-provenance');
+type NoticeTone = 'normal' | 'warning' | 'error' | 'pending';
+function notice(target: HTMLElement, value: string, tone: NoticeTone = 'normal') {
+  if (target.textContent !== value) target.textContent = value;
+  target.dataset.tone = tone;
+}
 let worker: Worker | null = null;
 let file: File | null = null; // Original byte download only; parsing is in the worker.
 let pending = 0, counter = 0, revision = 0, page = 1, total = 0;
+let pendingKind: WorkerRequest['kind'] | null = null;
+let viewError: { kind: WorkerRequest['kind'] | null; text: string } | null = null;
+let focusAnchor: HTMLElement | null = null;
 let view = '', busy = false, loaded = false, mappingApplied = false;
 let filterDraft = false, mappingDraft = false;
 let appliedFilters: Filters = { country:'', importer:'', product:'' };
@@ -44,11 +57,53 @@ let restoring: Snapshot | null = null;
 let storedRevision: string | null = null;
 let storageMode: 'read' | 'save' | 'delete' | null = null;
 let storageEpoch = 0;
-const workspaceMessage = (value: string) => { element('workspace-status').textContent = value; };
+const workspaceMessage = (value: string, tone: NoticeTone = 'normal') => notice(element('workspace-status'), value, tone);
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Local workspace operation failed.';
 
+function renderViewStatus() {
+  worksheetScroll.setAttribute('aria-busy', String(busy && (pendingKind === 'import' || pendingKind === 'mapping' || pendingKind === 'view')));
+  if (busy) {
+    if (pendingKind === 'import') notice(viewStatus, 'Opening source and preparing the local worksheet…', 'pending');
+    else if (pendingKind === 'export' || pendingKind === 'export-xlsx') notice(viewStatus, 'Preparing the applied filtered download locally…', 'pending');
+    else notice(viewStatus, 'Updating the worksheet… Previous rows, if visible, are not the requested new view yet.', 'pending');
+    return;
+  }
+  if (viewError) {
+    const isExport = viewError.kind === 'export' || viewError.kind === 'export-xlsx';
+    notice(viewStatus, (isExport ? 'Download failed: ' : 'Worksheet update failed: ') + viewError.text
+      + (isExport && view ? ' The applied view is unchanged; apply filters again to refresh, retry or choose CSV.' : ' Previous rows, if visible, are not a current result.'), 'error');
+    return;
+  }
+  if (!loaded) { notice(viewStatus, 'Open a local file to see grouped records and review amounts.'); return; }
+  if (filterDraft || mappingDraft) {
+    const drafts = [mappingDraft ? 'mapping' : '', filterDraft ? 'filters' : ''].filter(Boolean).join(' and ');
+    notice(viewStatus, 'Showing the last applied view. Draft ' + drafts + ' not applied; apply or clear the changes before downloading grouped records. Original bytes remain available.', 'warning');
+    return;
+  }
+  if (!view) { notice(viewStatus, 'No current grouped view. Apply filters to refresh; grouped downloads are unavailable.', 'warning'); return; }
+  if (!total) { notice(viewStatus, 'No grouped records match the applied filters. Change or clear the filters, then apply again.', 'warning'); return; }
+  const first = (page - 1) * LIMITS.page + 1, last = Math.min(page * LIMITS.page, total);
+  notice(viewStatus, 'Showing ' + first.toLocaleString() + '–' + last.toLocaleString() + ' of ' + total.toLocaleString()
+    + ' groups. Grouped downloads include all applied matches, not just this page.'
+    + (total > XLSX_EXPORT_LIMITS.rows ? ' XLSX is unavailable above 5,000 groups; use CSV.' : ''));
+}
+function restoreControlFocus(working: boolean) {
+  if (working || !focusAnchor) return;
+  const anchor = focusAnchor; focusAnchor = null;
+  // Disabled native controls can move keyboard focus to body. Do not steal
+  // focus if the operator deliberately moved elsewhere while processing.
+  if (document.activeElement !== document.body && document.activeElement !== anchor) return;
+  if (anchor.isConnected && !anchor.matches(':disabled')) anchor.focus({ preventScroll: true });
+  else if (anchor === next && !prev.disabled) prev.focus({ preventScroll: true });
+  else if (anchor === prev && !next.disabled) next.focus({ preventScroll: true });
+  else if ([persist, deleteWorkspace, resume, savedOriginal, savedMapping].includes(anchor as HTMLButtonElement)) element('workspace-status').focus({ preventScroll: true });
+  else if (loaded) worksheetScroll.focus({ preventScroll: true });
+  else if (!source.disabled) source.focus({ preventScroll: true });
+}
 function controls() {
   const working = busy || storageMode !== null;
+  const active = document.activeElement;
+  if (working && !focusAnchor && active instanceof HTMLElement && active.matches('button, input, select')) focusAnchor = active;
   source.disabled = working;
   for (const el of [column,currency,semantics,confirmed,country,importer,product]) el.disabled = !loaded || working;
   save.disabled = !loaded || working || !column.value || !currency.value || !semantics.value || !confirmed.checked;
@@ -69,11 +124,12 @@ function controls() {
   // Reading/importing can be canceled; a write's commit result must not be
   // obscured by clearing the tab while it is pending.
   clear.disabled = storageMode === 'save' || storageMode === 'delete';
+  renderViewStatus(); restoreControlFocus(working);
 }
-function message(value: string) { status.textContent = value; }
+function message(value: string, tone: NoticeTone = 'normal') { notice(status, value, tone); }
 function request(value: WorkerRequest) {
   if (!worker) return;
-  pending = value.id; busy = true; controls();
+  pending = value.id; pendingKind = value.kind; viewError = null; busy = true; controls();
   worker.postMessage(value);
 }
 function refresh(newPage = 1) {
@@ -81,17 +137,18 @@ function refresh(newPage = 1) {
   view = '';
   request({id: ++counter, kind:'view', filters: appliedFilters, page:newPage});
 }
-function clearSession(label = 'Local session cleared. No working dataset remains.') {
-  worker?.terminate(); worker = null; pending = 0; file = null; loaded = false; busy = false;
+function clearSession(label = 'Local session cleared. No working dataset remains.', tone: NoticeTone = 'normal', preservePicker = false) {
+  worker?.terminate(); worker = null; pending = 0; pendingKind = null; viewError = null; file = null; loaded = false; busy = false;
   revision = 0; view = ''; page = 1; total = 0; mappingApplied = false; selectedMapping = null;
   pendingMapping = null; restoring = null; persistConfirm.checked = false;
   filterDraft = false; mappingDraft = false; appliedFilters = { country:'', importer:'', product:'' };
-  source.value = ''; column.replaceChildren(new Option('Choose original column','')); currency.value = ''; semantics.value = '';
+  if (!preservePicker) source.value = '';
+  column.replaceChildren(new Option('Choose original column','')); currency.value = ''; semantics.value = '';
   confirmed.checked = false; country.value = ''; importer.value = ''; product.value = '';
-  rows.replaceChildren(); element('counts').textContent = ''; element('page').textContent = '';
-  element('mapping-status').textContent = 'Unreviewed; amounts require review.';
-  element('source-info').textContent = '';
-  message(label); controls();
+  rows.replaceChildren(); element('counts').textContent = 'No grouped view yet.'; element('page').textContent = 'No pages';
+  notice(element('mapping-status'), 'Unreviewed; amounts require review.', 'warning');
+  for (const el of [sourceName, sourceInfo, tableProvenance]) { el.textContent = ''; el.hidden = true; }
+  message(label, tone); controls();
 }
 function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -99,34 +156,52 @@ function download(blob: Blob, filename: string) {
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+const semanticsLabels: Record<Mapping['semantics'], string> = { line:'each product line amount', 'repeated-header':'repeated document total', unknown:'unknown meaning' };
+const reasonLabels: Record<string, string> = {
+  'unknown-currency':'Currency not established', 'non-usd-currency':'Non-USD; no conversion applied',
+  'missing-or-conflicting-value':'Missing, invalid or conflicting amount', 'conflicting-currency-evidence':'Currency evidence conflicts with reviewed mapping',
+  'unknown-semantics':'Amount meaning not established', 'inferred-header-identity':'Inferred grouping cannot prove a repeated document total',
+  'ambiguous-header-identity':'Document identity is ambiguous', 'conflicting-header-totals':'Repeated document totals disagree',
+};
+const groupingLabels: Record<string, string> = { identified:'Document identity supplied', inferred:'Inferred same-day grouping', 'single-row':'Separate source row', review:'Conflicting identity; review' };
+const displayLabel = (labels: Record<string, string>, code: string) => Object.hasOwn(labels, code) ? labels[code] : code;
 function renderMapping() {
-  element('mapping-status').textContent = selectedMapping
-    ? 'Reviewed mapping: ' + selectedMapping.column + ' · ' + selectedMapping.currency + ' · ' + selectedMapping.semantics
-    : 'Unreviewed; amounts require review.';
+  const mapping = selectedMapping;
+  notice(element('mapping-status'), mapping
+    ? 'Reviewed mapping: ' + mapping.column + ' · ' + mapping.currency + ' · ' + semanticsLabels[mapping.semantics]
+    : 'Unreviewed; amounts require review.', mapping && mapping.currency === 'USD' && mapping.semantics !== 'unknown' ? 'normal' : 'warning');
 }
 function receive(response: WorkerResponse) {
   if (response.id !== pending) return;
-  busy = false;
+  const requestedKind = pendingKind;
+  pendingKind = null; busy = false;
   switch (response.kind) {
     case 'error':
       if (restoring) {
-        clearSession('Saved workspace could not be resumed.');
-        workspaceMessage(response.error + ' The saved copy is unchanged; download the saved original or delete it.');
+        clearSession('Saved workspace could not be resumed.', 'error');
+        workspaceMessage(response.error + ' The saved copy is unchanged; download the saved original or delete it.', 'error');
         return;
       }
-      if (!loaded) { clearSession(response.error); return; }
+      if (!loaded) { clearSession(response.error, 'error'); return; }
       if (pendingMapping) { pendingMapping = null; mappingDraft = true; }
-      message(response.error); controls(); return;
+      viewError = { kind: requestedKind, text: response.error };
+      message(response.error, 'error'); controls(); return;
     case 'imported':
       loaded = true; revision = response.revision;
       column.replaceChildren(new Option('Choose original column',''), ...response.columns.map(name => new Option(name,name)));
       message(response.sourceRows.toLocaleString() + ' product lines loaded in local memory.');
+      if (file) sourceName.textContent = 'Current source: ' + file.name + ' · ' + response.sourceRows.toLocaleString() + ' source data rows';
+      sourceInfo.hidden = false; tableProvenance.hidden = false;
       if (response.sourceInfo) {
         const info = response.sourceInfo;
-        element('source-info').textContent = 'First visible worksheet: ' + info.sheet + ' (' + info.sheetCount
+        sourceInfo.textContent = 'First visible worksheet: ' + info.sheet + ' (' + info.sheetCount
           + ' worksheet(s) in workbook). Numeric cells retain stored text; display styles and date serial conversion are not applied. '
           + info.formulas + ' formula cell(s) read using saved cache only; ' + info.uncachedFormulas
           + ' uncached formula(s) blank. Cache may be stale. Source indices are zero-based physical worksheet rows.';
+        tableProvenance.textContent = 'Worksheet: ' + info.sheet + ' · Zero-based physical row indices (header is index 0). Formula caches are saved values only, not recalculated.';
+      } else {
+        sourceInfo.textContent = 'UTF-8 text source. Source indices count parsed data records from zero, excluding headings and skipped empty lines.';
+        tableProvenance.textContent = 'Text source · Zero-based parsed record indices, excluding headings and skipped empty lines.';
       }
       if (restoring?.mapping) {
         const mapping = restoring.mapping;
@@ -150,14 +225,21 @@ function receive(response: WorkerResponse) {
       page = response.page; total = response.total; revision = response.revision; view = response.view;
       rows.replaceChildren(...response.rows.map(row => {
         const tr = document.createElement('tr');
-        for (const value of [row.date,row.country,row.importer,row.exporter,row.item,row.amount ?? 'Needs review',row.amountReason,row.grouping,row.sourceIndices.join(';')]) {
-          const td = document.createElement('td'); td.textContent = value; tr.append(td);
+        const values = [row.date,row.country,row.importer,row.exporter,row.item,row.amount ?? 'Needs review',
+          row.amountReason ? displayLabel(reasonLabels, row.amountReason) : '—', displayLabel(groupingLabels, row.grouping), row.sourceIndices.join(';')];
+        for (const [index, value] of values.entries()) {
+          const td = document.createElement('td'); td.textContent = value;
+          if (index === 5) { td.classList.add('amount'); if (row.amount === null) td.classList.add('review'); }
+          if (index === 6 && row.amountReason) td.dataset.code = row.amountReason;
+          if (index === 7) { td.classList.add('grouping'); td.dataset.code = row.grouping; }
+          tr.append(td);
         }
-        if (row.amount === null) tr.children[5].classList.add('review');
         return tr;
       }));
-      element('counts').textContent = response.total.toLocaleString() + ' grouped records · ' + response.unresolved.toLocaleString() + ' amounts need review';
-      element('page').textContent = 'Page ' + page + ' of ' + Math.max(1,Math.ceil(total/LIMITS.page));
+      worksheetScroll.scrollTo({ top: 0, behavior: 'instant' });
+      element('counts').textContent = response.total.toLocaleString() + (response.total === 1 ? ' grouped record · ' : ' grouped records · ')
+        + response.unresolved.toLocaleString() + (response.unresolved === 1 ? ' amount needs review' : ' amounts need review');
+      element('page').textContent = total ? 'Page ' + page + ' of ' + Math.ceil(total/LIMITS.page) : 'No pages';
       controls(); break;
     case 'exported-xlsx':
       download(response.xlsx,'edgeview-local-grouped.xlsx'); message('Grouped XLSX generated locally.'); controls(); break;
@@ -167,17 +249,18 @@ function receive(response: WorkerResponse) {
 }
 
 function openFile(selected: File, recovered?: Snapshot) {
-  clearSession('Opening source file in a local worker…');
-  if (!supportedLocalFileName(selected.name)) { message('Only UTF-8 CSV, TSV or standard XLSX is supported.'); return; }
-  if (!selected.size || selected.size > LIMITS.bytes) { message('File is empty or exceeds the 10 MiB local limit.'); return; }
+  clearSession('Opening source file in a local worker…', 'pending', !recovered);
+  if (!supportedLocalFileName(selected.name)) { source.value = ''; message('Only UTF-8 CSV, TSV or standard XLSX is supported.', 'error'); return; }
+  if (!selected.size || selected.size > LIMITS.bytes) { source.value = ''; message('File is empty or exceeds the 10 MiB local limit.', 'error'); return; }
   file = selected; restoring = recovered ?? null;
+  sourceName.textContent = 'Current source: ' + selected.name; sourceName.hidden = false;
   const nextWorker = new Worker(new URL('./local.worker.ts',import.meta.url),{type:'module'});
   worker = nextWorker;
   nextWorker.onmessage = (event: MessageEvent<WorkerResponse>) => { if (worker === nextWorker) receive(event.data); };
   nextWorker.onerror = () => {
     if(worker === nextWorker) {
-      if (restoring) workspaceMessage('Saved original could not be processed. The saved copy is unchanged.');
-      clearSession('Local worker could not load or process the file. Nothing was uploaded.');
+      if (restoring) workspaceMessage('Saved original could not be processed. The saved copy is unchanged.', 'error');
+      clearSession('Local worker could not load or process the file. Nothing was uploaded.', 'error');
     }
   };
   request({id:++counter,kind:'import',file:selected});
@@ -195,8 +278,8 @@ clear.addEventListener('click', () => {
   workspaceMessage('Current tab cleared. A previously saved copy remains until explicitly deleted.');
 });
 for (const el of [column,currency,semantics]) el.addEventListener('change', () => {
-  confirmed.checked = false; mappingDraft = true; persistConfirm.checked = false;
-  element('mapping-status').textContent = 'Draft changed; apply or clear before exporting.'; controls();
+  confirmed.checked = false; mappingDraft = true; persistConfirm.checked = false; viewError = null;
+  notice(element('mapping-status'), 'Draft changed; apply or clear before downloading grouped records.', 'warning'); controls();
 });
 confirmed.addEventListener('change',controls);
 save.addEventListener('click', () => {
@@ -209,7 +292,7 @@ unmap.addEventListener('click', () => {
   pendingMapping = { value: null }; view = ''; column.value = ''; currency.value = ''; semantics.value = ''; confirmed.checked = false;
   request({id:++counter,kind:'mapping',mapping:null,expectedRevision:revision});
 });
-for (const el of [country,importer,product]) el.addEventListener('input', () => {filterDraft = true; controls();});
+for (const el of [country,importer,product]) el.addEventListener('input', () => {filterDraft = true; viewError = null; controls();});
 filter.addEventListener('click', () => {
   appliedFilters = {country:country.value,importer:importer.value,product:product.value};
   filterDraft = false; refresh();
@@ -234,21 +317,21 @@ deleteConfirm.addEventListener('change', controls);
 persist.addEventListener('click', async () => {
   if (persist.disabled || !file) return;
   storageMode = 'save'; controls();
-  workspaceMessage('Saving local snapshot… Do not close the tab until completion.');
+  workspaceMessage('Saving local snapshot… Do not close the tab until completion.', 'pending');
   try {
     const snapshot = snapshotFor(file, selectedMapping);
     await saveWorkspace(snapshot, storedRevision);
     storedRevision = snapshot.revision;
     persistConfirm.checked = false;
     workspaceMessage('Local workspace saved on this browser. Resume it after reload; keep a downloaded backup.');
-  } catch (error) { workspaceMessage(errorMessage(error)); }
+  } catch (error) { workspaceMessage(errorMessage(error), 'error'); }
   finally { storageMode = null; controls(); }
 });
 
 async function useSaved(action: 'resume' | 'original' | 'mapping') {
   if (storageMode || busy) return;
   const epoch = ++storageEpoch;
-  storageMode = 'read'; controls(); workspaceMessage('Reading saved local workspace…');
+  storageMode = 'read'; controls(); workspaceMessage('Reading saved local workspace…', 'pending');
   try {
     const stored = await readSavedWorkspace();
     if (epoch !== storageEpoch) return;
@@ -265,9 +348,9 @@ async function useSaved(action: 'resume' | 'original' | 'mapping') {
     const snapshot = validateSnapshot(stored);
     storedRevision = snapshot.revision;
     storageMode = null;
-    workspaceMessage('Validating the saved original and mapping in the local worker…');
+    workspaceMessage('Validating the saved original and mapping in the local worker…', 'pending');
     openFile(originalFile(snapshot), snapshot);
-  } catch (error) { if (epoch === storageEpoch) workspaceMessage(errorMessage(error)); }
+  } catch (error) { if (epoch === storageEpoch) workspaceMessage(errorMessage(error), 'error'); }
   finally { if (epoch === storageEpoch) { storageMode = null; controls(); } }
 }
 resume.addEventListener('click', () => { if (!resume.disabled) void useSaved('resume'); });
@@ -275,11 +358,11 @@ savedOriginal.addEventListener('click', () => { if (!savedOriginal.disabled) voi
 savedMapping.addEventListener('click', () => { if (!savedMapping.disabled) void useSaved('mapping'); });
 deleteWorkspace.addEventListener('click', async () => {
   if (deleteWorkspace.disabled) return;
-  storageMode = 'delete'; controls(); workspaceMessage('Deleting saved local workspace…');
+  storageMode = 'delete'; controls(); workspaceMessage('Deleting saved local workspace…', 'pending');
   try {
     await deleteSavedWorkspace(); storedRevision = null; deleteConfirm.checked = false;
     workspaceMessage('No saved workspace remains. The current tab and downloaded files are unchanged.');
-  } catch (error) { workspaceMessage(errorMessage(error)); }
+  } catch (error) { workspaceMessage(errorMessage(error), 'error'); }
   finally { storageMode = null; controls(); }
 });
 window.addEventListener('pagehide', () => { storageEpoch++; if (storageMode === 'read') storageMode = null; clearSession(); });

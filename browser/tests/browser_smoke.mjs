@@ -75,17 +75,25 @@ try {
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin+mount,{waitUntil:'networkidle'});
   assert.equal(new URL(page.url()).pathname,mount);
+  await page.getByRole('region',{name:'Grouped worksheet records'}).waitFor();
+  assert.equal(await page.locator('#worksheet-scroll').getAttribute('tabindex'),'0');
+  assert.equal(await page.locator('table th[scope="col"]').count(),9);
+  assert.match(await page.locator('#view-status').textContent(),/Open a local file/);
+  assert.equal(await page.locator('#page').textContent(),'No pages');
   assert.ok(!(await page.evaluate(async()=>await indexedDB.databases())).some(db=>db.name==='edgeview-local-workspace'), 'no workspace database is opened by default');
   const source = Buffer.from('Shipment ID,Date,Country,Importer,Exporter,Item,TOT_FC\r\nS1,2026-09-01,Kenya,Buyer,Seller,A,100\r\nS1,2026-09-01,Kenya,Buyer,Seller,B,100\r\nS1,2026-09-01,Uganda,Buyer,Seller,C,25\r\n');
   await page.locator('#source').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:source});
   await page.locator('#counts').filter({hasText:'2 grouped records · 2 amounts need review'}).waitFor();
   assert.equal(await page.locator('#rows tr').count(),2);
+  assert.match(await page.locator('#source-name').textContent(),/synthetic\.csv/);
+  assert.match(await page.locator('#table-provenance').textContent(),/Zero-based parsed record indices/);
   await page.locator('#column').selectOption('TOT_FC');
   await page.locator('#currency').selectOption('USD');
   await page.locator('#semantics').selectOption('line');
   await page.locator('#confirmed').check();
-  await page.locator('#save').click();
+  await page.locator('#save').focus(); await page.keyboard.press('Enter');
   await page.locator('#counts').filter({hasText:'2 grouped records · 0 amounts need review'}).waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),'save','keyboard focus survives chained mapping and view updates');
   assert.equal(await page.locator('#rows tr').first().locator('td').nth(5).textContent(),'200');
   await page.locator('#semantics').selectOption('repeated-header');
   await page.locator('#confirmed').check();
@@ -93,8 +101,9 @@ try {
   await page.locator('#rows tr').first().locator('td').nth(5).filter({hasText:/^100$/}).waitFor();
   await page.locator('#country').fill('Kenya');
   assert.equal(await page.locator('#export').isDisabled(),true,'draft filters cannot export stale scope');
+  assert.match(await page.locator('#view-status').textContent(),/Draft filters not applied/);
   await page.locator('#filter').click();
-  await page.locator('#counts').filter({hasText:'1 grouped records · 0 amounts need review'}).waitFor();
+  await page.locator('#counts').filter({hasText:'1 grouped record · 0 amounts need review'}).waitFor();
   const [grouped] = await Promise.all([page.waitForEvent('download'),page.locator('#export').click()]);
   const groupedPath = path.join(downloadDir,'grouped.csv'); await grouped.saveAs(groupedPath);
   const groupedCsv = await fs.readFile(groupedPath,'utf8');
@@ -198,6 +207,8 @@ try {
   assert.equal(await page.locator('#export').isDisabled(),true);
   await page.locator('#source').setInputFiles({name:'malformed.csv',mimeType:'text/csv',buffer:Buffer.from('A,B\n1\n')});
   await page.locator('#status').filter({hasText:'Row width differs'}).waitFor();
+  assert.equal(await page.locator('#status').getAttribute('data-tone'),'error');
+  assert.equal(await page.locator('#source-name').isHidden(),true);
   const large = Buffer.from('Shipment ID,Date,Country,Importer,Exporter,Item,TOT_FC\n'+'S1,2026-09-01,Kenya,Buyer,Seller,A,1\n'.repeat(19000));
   await page.locator('#source').setInputFiles({name:'cancel.csv',mimeType:'text/csv',buffer:large});
   await page.locator('#clear').click();
@@ -218,7 +229,7 @@ try {
   await page.locator('#confirmed').check();
   await page.locator('#save').click();
   await page.locator('#rows tr').first().locator('td').nth(5).filter({hasText:/^200$/}).waitFor();
-  await page.locator('#counts').filter({hasText:'2 grouped records · 1 amounts need review'}).waitFor();
+  await page.locator('#counts').filter({hasText:'2 grouped records · 1 amount needs review'}).waitFor();
   assert.equal(await page.locator('#rows tr').first().locator('td').nth(8).textContent(),'1;4');
   const [officeGroups] = await Promise.all([page.waitForEvent('download'),page.locator('#export').click()]);
   const officeGroupPath = path.join(downloadDir,'office-grouped.csv'); await officeGroups.saveAs(officeGroupPath);
@@ -248,6 +259,7 @@ try {
   const xlsx = Buffer.from(await zipParts(xlsxParts(),6));
   await page.locator('#source').setInputFiles({name:'synthetic-exact.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:xlsx});
   await page.locator('#source-info').filter({hasText:'First visible worksheet: Visible source'}).waitFor();
+  assert.match(await page.locator('#table-provenance').textContent(),/Visible source.*physical row indices.*not recalculated/);
   await page.locator('#column').selectOption('TOT_FC');
   await page.locator('#currency').selectOption('USD');
   await page.locator('#semantics').selectOption('line');
@@ -259,7 +271,7 @@ try {
   await page.locator('#country').fill('Kenya');
   assert.equal(await page.locator('#export-xlsx').isDisabled(),true, 'draft filter disables XLSX export');
   await page.locator('#filter').click();
-  await page.locator('#counts').filter({hasText:'2 grouped records · 1 amounts need review'}).waitFor();
+  await page.locator('#counts').filter({hasText:'2 grouped records · 1 amount needs review'}).waitFor();
   const [reviewedXlsx] = await Promise.all([page.waitForEvent('download'),page.locator('#export-xlsx').click()]);
   const reviewedPath=path.join(downloadDir,'reviewed.xlsx'); await reviewedXlsx.saveAs(reviewedPath);
   const reviewed=await parseLocalFile(new File([await fs.readFile(reviewedPath)],'reviewed.xlsx'));
@@ -270,7 +282,7 @@ try {
   assert.equal(reviewed.sourceInfo.formulas,0);
   assert.ok(requests.some(r=>r.url.includes('universal-single-thread-')), 'writer loads only on explicit XLSX download');
   await page.locator('#country').fill('Uganda'); await page.locator('#filter').click();
-  await page.locator('#counts').filter({hasText:'1 grouped records'}).waitFor();
+  await page.locator('#counts').filter({hasText:'1 grouped record'}).waitFor();
   const [inertXlsx]=await Promise.all([page.waitForEvent('download'),page.locator('#export-xlsx').click()]);
   const inertPath=path.join(downloadDir,'inert.xlsx'); await inertXlsx.saveAs(inertPath);
   const inert=await parseLocalFile(new File([await fs.readFile(inertPath)],'inert.xlsx'));
@@ -295,6 +307,56 @@ try {
   await page.locator('#status').filter({hasText:'External or unsupported XLSX relationships'}).waitFor();
   assert.equal(await page.locator('#rows tr').count(),0);
   assert.equal(await page.locator('#export').isDisabled(),true);
+  // Exercise the same production artifact at phone widths. Every request is
+  // still constrained to the static manifest by the existing context route.
+  const responsiveSource=Buffer.from('Shipment ID,Date,Country,Importer,Exporter,Item,TOT_FC\n'+Array.from({length:55},(_,index)=>
+    `S${index},2026-09-01,Kenya,Synthetic Buyer,Synthetic Seller,Product ${index},${index===0?'9007199254740993.123456':'1'}`).join('\n'));
+  for(const width of [390,320]) {
+    await page.setViewportSize({width,height:width===390?844:568});
+    await page.locator('#source').setInputFiles({name:'synthetic-responsive.csv',mimeType:'text/csv',buffer:responsiveSource});
+    await page.locator('#counts').filter({hasText:'55 grouped records · 55 amounts need review'}).waitFor();
+    await page.locator('#column').selectOption('TOT_FC'); await page.locator('#currency').selectOption('USD');
+    await page.locator('#semantics').selectOption('line'); await page.locator('#confirmed').check();
+    await page.locator('#save').focus(); await page.keyboard.press('Enter');
+    await page.locator('#counts').filter({hasText:'55 grouped records · 0 amounts need review'}).waitFor();
+    assert.equal(await page.evaluate(()=>document.activeElement?.id),'save');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true,'no whole-page horizontal overflow');
+    const amount=page.locator('#rows tr').first().locator('td').nth(5);
+    assert.equal(await amount.textContent(),'9007199254740993.123456');
+    assert.equal(await amount.evaluate(el=>getComputedStyle(el).whiteSpace),'nowrap','exact decimal not broken across lines');
+    assert.equal(await amount.evaluate(el=>el.scrollWidth<=el.clientWidth),true,'exact amount not clipped');
+    assert.equal(await page.locator('#rows tr').first().locator('td').nth(7).textContent(),'Document identity supplied');
+    await page.locator('#filter').focus(); await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(()=>document.activeElement?.id),'worksheet-scroll','named table region is in keyboard order');
+    const region=page.locator('#worksheet-scroll');
+    assert.equal(await region.evaluate(el=>el.scrollWidth>el.clientWidth && el.scrollHeight>el.clientHeight),true);
+    const pageTop=await page.evaluate(()=>scrollY);
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(()=>document.getElementById('worksheet-scroll').scrollLeft>0);
+    await page.keyboard.press('ArrowDown');
+    await page.waitForFunction(()=>document.getElementById('worksheet-scroll').scrollTop>0);
+    assert.equal(await page.evaluate(()=>scrollY),pageTop,'table scroll is independent of document scroll');
+    // Chromium keyboard scroll animation runs on the compositor. Settle it
+    // before the separate pagination assertion to avoid measuring old motion.
+    await page.waitForTimeout(300);
+    await region.evaluate(el=>{el.scrollTo({top:150,behavior:'instant'});});
+    assert.ok(await region.evaluate(el=>Math.abs(el.querySelector('th').getBoundingClientRect().top-el.getBoundingClientRect().top)<=2),'headers stick during table scrolling');
+    await page.locator('#next').focus(); await page.keyboard.press('Enter');
+    await page.locator('#page').filter({hasText:'Page 2 of 2'}).waitFor();
+    assert.equal(await page.evaluate(()=>document.activeElement?.id),'prev','pagination retains nearby focus when Next becomes disabled');
+    await page.waitForTimeout(300);
+    assert.equal(await region.evaluate(el=>el.scrollTop),0,'a new page starts at its first row');
+    assert.match(await page.locator('#view-status').textContent(),/Showing 51–55 of 55 groups/);
+    await page.locator('#country').fill('Never matches');
+    assert.match(await page.locator('#view-status').textContent(),/Draft filters not applied/);
+    assert.equal(await page.locator('#export').isDisabled(),true);
+    assert.equal(await page.evaluate(()=>{document.getElementById('filter').click();return document.getElementById('worksheet-scroll').getAttribute('aria-busy');}),'true');
+    await page.locator('#counts').filter({hasText:'0 grouped records'}).waitFor();
+    assert.equal(await page.locator('#rows tr').count(),0);
+    assert.equal(await page.locator('#page').textContent(),'No pages');
+    assert.match(await page.locator('#view-status').textContent(),/No grouped records match/);
+    assert.equal(await page.locator('#worksheet-scroll').getAttribute('aria-busy'),'false');
+  }
   // Server evidence covers dedicated worker requests as well as document
   // requests, even on Chromium builds that don't expose every worker response.
   for(const file of manifest.files.filter(file=>file.path.startsWith('assets/'))) {
@@ -316,7 +378,7 @@ try {
       await response.arrayBuffer();
     }
   }
-  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, CSP fetch blocked, and no data/network requests.');
+  console.log('PASS Chromium root and nested static loading, response headers and lazy asset cache policy, local import, reviewed line/header totals, filter pinning, byte-exact original download, local grouped export, explicit IndexedDB save/reload/restore, byte and mapping backup, canceled resume, forced quota rejection, invalid saved metadata recovery, verified deletion, lazy XLSX import/reference positions/exact values, standard XLSX original byte persistence and restore, contradictory cell, malformed rich text and external relationship refusal, worksheet cache provenance, opt-in filtered XLSX export of exact text and inert formula-like values, oversized/malformed rejection, cancel/reset, desktop and 390/320 px independent scroll, keyboard focus, exact amount and provenance readability, draft/empty/error states, CSP fetch blocked, and no data/network requests.');
 } finally {
   await browser?.close();
   await fs.rm(downloadDir,{recursive:true,force:true});
