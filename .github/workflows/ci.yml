@@ -110,6 +110,29 @@ jobs:
       - run: node scripts/backup-runtime.test.mjs ../../outputs/EdgeView-V1-Windows/scripts/backup-runtime.mjs
       - run: node scripts/verify-backup.test.mjs ../../outputs/EdgeView-V1-Windows/scripts/verify-backup.mjs
       - run: node scripts/package-restore-runtime.test.mjs
+      - name: Verify cross-build backup restore and rollback
+        shell: pwsh
+        run: |
+          $baselineSha = '37302cc862bd9318626000dbd993fea4e76958a0'
+          $baseline = Join-Path $env:RUNNER_TEMP 'edgeview-restore-baseline'
+          $checkout = Join-Path $baseline 'work/repo'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $checkout) -Force | Out-Null
+          git worktree add --detach $checkout $baselineSha
+          if ($LASTEXITCODE -ne 0) { throw 'Could not check out the pinned restore baseline.' }
+          Push-Location -LiteralPath $checkout
+          try {
+            npm ci --ignore-scripts
+            if ($LASTEXITCODE -ne 0) { throw 'Could not install baseline dependencies.' }
+            npm run build
+            if ($LASTEXITCODE -ne 0) { throw 'Could not build restore baseline.' }
+            npm run package:windows
+            if ($LASTEXITCODE -ne 0) { throw 'Could not package restore baseline.' }
+          } finally {
+            Pop-Location
+          }
+          $oldZip = Join-Path $baseline 'outputs/EdgeView-V1-Windows.zip'
+          node scripts/package-restore-runtime.test.mjs $oldZip $baselineSha $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Cross-build restore or rollback failed.' }
       - run: node scripts/package-launch-check.test.mjs
       - run: node scripts/package-cold-runtime.test.mjs
       - run: node scripts/package-bat-cold-launch.test.mjs

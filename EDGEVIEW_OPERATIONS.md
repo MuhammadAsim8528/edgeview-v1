@@ -22,13 +22,11 @@ If EdgeView is already healthy on port 3901, a second shortcut click opens the e
 
 ## Normal workflow
 
-1. Open or upload the trade file.
-2. Review the parsed row count and importer/exporter classification.
-3. Open Contacts and choose importer scope or a selected subset.
-4. Start enrichment. No pilot approval gate is required.
-5. The browser can be refreshed or closed; the persistent job continues in the backend.
-6. Reopen EdgeView to reattach to the active job and view its exact checkpoint.
-7. Use **View Intelligence** to review the profile, evidence links, raw captured results, failures, and timeline.
+1. Open or upload the trade file. Review the parsed row count, original headings, and country/importer scope.
+2. Review the amount mapping before using totals. Leave unknown currency or amount meaning unresolved; blank is not zero.
+3. Inspect the record and underlying source rows. Save it to history if it needs to survive a restart.
+4. Reconcile the selected view and its export. Use raw export for original headings and values, or view export for the reviewed selection and grouping.
+5. If needed, use Contacts to enrich a selected importer or subset. The persistent job continues after a browser refresh; reopen EdgeView and use **View Intelligence** for the evidence, failures and timeline.
 
 ## Explicit DBF input limits
 
@@ -136,7 +134,7 @@ For recovery rehearsal, not an automatic in-place restore:
 5. Start the separate restored installation and verify the expected dataset/history, original headings/cells and reviewed mapping, grouped totals/provenance and exports; stop normally and restart to verify durability. Check health and any credential recovery separately. Protected credentials are bound to their Windows user/machine; this procedure does not establish portable key recovery.
 6. Only after acceptance, choose the restored installation for use. If it fails, stop it and return to the original preserved installation rather than overwriting it. Never run two installations against shared external runtime state.
 
-The packaged recovery regression uses invented local rows and the same package in two isolated installations, never a user's database. This is not an upgrade-schema migration matrix, a production-data restore, an automatic restore UI, or a filesystem shadow copy.
+The packaged recovery regressions use invented local rows in isolated installations, never a user's database. They exercise same-build recovery and a pinned older candidate restoring into the current candidate, including reopening the unchanged original for rollback. This does not establish compatibility with an arbitrary installed build, a production-data restore, or portable credential recovery.
 
 ### Evidence audit and quarantine
 

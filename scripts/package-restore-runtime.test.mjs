@@ -12,16 +12,23 @@ import { unusedTestPort } from './test-server-port.mjs';
 // Real packaged production backend in fresh isolated roots. Only invented
 // trade rows and local loopback file/history/export APIs, no provider calls.
 const source=process.cwd(), zip=path.resolve('../../outputs/EdgeView-V1-Windows.zip');
+const args=process.argv.slice(2);
+assert.ok(args.length===0 || (args.length===3 && /^[0-9a-f]{40}$/.test(args[1])
+  && /^[0-9a-f]{40}$/.test(args[2]) && args[1]!==args[2]),
+  'Usage: node scripts/package-restore-runtime.test.mjs [older-zip older-commit candidate-commit]');
+const [olderZip,olderCommit,candidateCommit]=args;
+const fromZip=olderZip ? path.resolve(olderZip) : zip;
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'edgeview-package-restore-'));
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const zipSha256=sha(fs.readFileSync(zip));
+const sourceZipSha256=sha(fs.readFileSync(fromZip));
 const shutdown=pathToFileURL(path.join(source,'scripts/test-fixtures/normal-shutdown.mjs')).href;
 const children=new Set();
 const envBase=Object.fromEntries(Object.entries(process.env).filter(([key])=>
   /^(Path|PATHEXT|SystemRoot|WINDIR|ComSpec|SystemDrive|TEMP|TMP|HOME|USERPROFILE|USERNAME|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|ProgramData|ProgramFiles|ProgramW6432)$/i.test(key)));
-function extract(name){
+function extract(name, archive){
   const target=path.join(root,name);fs.mkdirSync(target);
-  const tar=spawnSync('tar',['-xf',zip,'-C',target],{encoding:'utf8',timeout:120000});
+  const tar=spawnSync('tar',['-xf',archive,'-C',target],{encoding:'utf8',timeout:120000});
   assert.equal(tar.status,0,tar.stderr);
   const app=path.join(target,'EdgeView-V1-Windows');
   verifyPackage(app,{rejectUnexpected:true});
@@ -31,6 +38,7 @@ function extract(name){
   return app;
 }
 async function start(app){
+  const metadata=JSON.parse(fs.readFileSync(path.join(app,'dist/build-info.json'),'utf8'));
   const port=await unusedTestPort(), base='http://127.0.0.1:'+port;
   const env={...envBase,NODE_ENV:'production',HOST:'127.0.0.1',PORT:String(port),NODE_PATH:path.join(source,'node_modules')};
   const child=spawn(process.execPath,['--import',shutdown,'dist/server.cjs'],{cwd:app,env,stdio:['ignore','pipe','pipe','ipc']});
@@ -49,6 +57,7 @@ async function start(app){
       assert.equal(fs.realpathSync(h.app.project_root),fs.realpathSync(app));
       assert.equal(h.app.runtime_mode,'production');
       assert.equal(h.database.status,'ok');
+      assert.equal(h.app.build?.buildId,metadata.buildId,'wrong running build identity');
       for(const provider of Object.values(h.providers))assert.equal(provider.configured,false);
       assert.equal(Number(fs.readFileSync(path.join(app,'edgeview.db.lock'),'utf8')),child.pid);
       return {app,base,child,exit};
@@ -118,7 +127,15 @@ function assertHashes(app,entries){
   for(const [relative,digest] of entries)assert.equal(sha(fs.readFileSync(path.join(app,...relative.split('/')))),digest,'snapshot member changed');
 }
 try{
-  const original=extract('original'), restored=extract('restored');
+  const original=extract('original',fromZip), restored=extract('restored',zip);
+  const originalBuild=JSON.parse(fs.readFileSync(path.join(original,'dist/build-info.json'),'utf8'));
+  const candidateBuild=JSON.parse(fs.readFileSync(path.join(restored,'dist/build-info.json'),'utf8'));
+  if(olderZip){
+    assert.notEqual(sourceZipSha256,zipSha256,'cross-build check must use different archives');
+    assert.equal(originalBuild.gitCommit,olderCommit);
+    assert.equal(candidateBuild.gitCommit,candidateCommit);
+    assert.notEqual(originalBuild.buildId,candidateBuild.buildId);
+  }
   assert.equal(JSON.parse(fs.readFileSync(path.join(original,'package.json'),'utf8')).scripts['verify:backup'],'node scripts/verify-backup.mjs');
   // Empty provider configuration is deliberately a synthetic local file;
   // no key migration or portable credential claim.
@@ -191,7 +208,8 @@ try{
   assert.deepEqual(await capture(rollback,id),expected,'preserved original remains usable as rollback');
   await stop(rollback);
   assert.deepEqual(manifestHashes(backup),snapshot);
-  console.log(JSON.stringify({passed:true,zipSha256,filesVerified:snapshot.files.length,
+  console.log(JSON.stringify({passed:true,mode:olderZip?'cross-build':'same-build',zipSha256,sourceZipSha256,
+    sourceCommit:originalBuild.gitCommit,candidateCommit:candidateBuild.gitCommit,filesVerified:snapshot.files.length,
     evidence:'Real extracted production package; synthetic dataset saved, reviewed and backed up while stopped; verified manifest/member hashes; damaged copy refused; new clean root restored exact bytes, reviewed mapping, history, grouping/provenance and raw/grouped CSV; two cold starts; independent mutation; original and backup preserved; original reopened as rollback. No provider calls or in-place restore. Uses checkout locked dependencies; cold install separately verified.'}));
 }finally{
   for(const child of children){try{child.kill('SIGKILL');}catch{}}
