@@ -140,6 +140,16 @@ try {
   assert.equal(selectedUganda.total_export_value_decimal, '999');
   const selectedOverview = await get('/api/countries/overview?file_id=' + id);
   assert.equal(selectedOverview.overlap_possible, false);
+  const countryList = await get('/api/countries?file_id=' + id);
+  assert.deepEqual(countryList.map(country => country.country), ['Kenya', 'Uganda']);
+  const countryImporters = await get('/api/countries/Kenya/importers?file_id=' + id);
+  assert.deepEqual(countryImporters.map(row => [row.importer, row.total_export_value_decimal]), [['Alpha', '213.100002']]);
+  const missingOverview = await fetch(base + '/api/countries/overview?file_id=missing-fixture-id');
+  assert.equal(missingOverview.status, 404);
+  assert.deepEqual(await missingOverview.json(), { error: 'Selected file no longer exists.' });
+  const missingCsv = await fetch(base + '/api/export/country/csv?file_id=missing-fixture-id');
+  assert.equal(missingCsv.status, 404);
+  assert.deepEqual(await missingCsv.json(), { error: 'No country data available to export' });
   const selectedCountryExport = await fetch(base + '/api/export', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
     dataset:'country', format:'csv', title:'Country fixture', records:[], fileSource: {
       fileId:id, mode:'view', expectedCount:selectedOverview.total_records,
