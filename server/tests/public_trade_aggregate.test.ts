@@ -53,13 +53,13 @@ console.log('PASS public Census-derived 12 monthly aggregate import, reviewed am
 // strings. The table and its view export must sort the same exact amounts.
 const sortableCsv = Buffer.from([
   'Date,Importer,Exporter,Country,Item,Published export USD',
-  '2024-01-01,Aggregate A,Aggregate B,Pakistan,Micro A,10000000000.000002',
-  '2024-02-01,Aggregate A,Aggregate B,Pakistan,Micro B,10000000000.000001',
+  '2024-02-01,Aggregate A,Exporter Micro B,Pakistan,Micro B,10000000000.000001',
+  '2024-01-01,Aggregate A,Exporter Micro A,Pakistan,Micro A,10000000000.000002',
   '2024-03-01,Aggregate A,Aggregate B,Pakistan,Single digits,9',
   '2024-04-01,Aggregate A,Aggregate B,Pakistan,Missing amount,',
   '2024-05-01,Aggregate A,Aggregate B,Pakistan,Refund,-2.001',
   '2024-06-01,Aggregate A,Aggregate B,Pakistan,Zero,0',
-  '2024-07-01,Aggregate A,Aggregate B,Pakistan,Tied micro,10000000000.0000010',
+  '2024-07-01,Aggregate A,Exporter Tied Micro,Pakistan,Tied micro,10000000000.0000010',
 ].join('\r\n'));
 const sortableParsed = await parseFile('synthetic-sort.csv', sortableCsv);
 assert.equal(sortableParsed.error, undefined);
@@ -88,3 +88,12 @@ for (const group_shipments of ['false', 'true']) {
   }
 }
 console.log('PASS exact ascending and descending amount sorting, stable ties, unknowns last, and sorted export');
+
+const ranked = fileStatsAnalysis(sortableFile, {country: 'Pakistan', importer: 'Aggregate A'});
+assert.deepEqual(ranked.products.map(p => p.product), [
+  'Micro A', 'Micro B', 'Tied micro', 'Single digits', 'Zero', 'Refund', 'Missing amount',
+]);
+assert.deepEqual(ranked.exporters.map(e => e.exporter), [
+  'Exporter Micro A', 'Exporter Micro B', 'Exporter Tied Micro', 'Aggregate B',
+]);
+console.log('PASS Stats product and exporter rankings preserve micro-dollar order and unresolved state');

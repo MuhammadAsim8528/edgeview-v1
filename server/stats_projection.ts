@@ -1,3 +1,4 @@
+import { sortByProjectedAmount } from './grouping';
 import { selectDatasetView, fileViewRevision } from './file_view';
 import { fileAmountMapping, type AmountMappingFile } from './amount_mapping';
 
@@ -150,9 +151,10 @@ export function fileStatsAnalysis(file: FileData, filters: { country?: string; i
     return { exporter, products_count: new Set(rows.map(row => row.product)).size,
       shipments: rows.length, ...value, percentage: percent(value.total_value, total.total_value) };
   });
-  products.sort((a, b) => (b.total_value ?? -Infinity) - (a.total_value ?? -Infinity));
-  exporters.sort((a, b) => (b.total_value ?? -Infinity) - (a.total_value ?? -Infinity));
-  return { overview, countries, importers, summary, products, exporters, shipments,
+  return { overview, countries, importers, summary,
+    products: sortByProjectedAmount(products, row => row.total_value_decimal, -1),
+    exporters: sortByProjectedAmount(exporters, row => row.total_value_decimal, -1),
+    shipments,
     view_filters: viewFilters, view_revision: selectedView?.revision ?? fileViewRevision(selectedRows, file.columns, mappingState),
     amount_mapping: mappingState.mapping, mapping_revision: mappingState.mapping_revision,
     overview_view_revision: overviewView.revision, overview_view_filters: overviewFilters };

@@ -226,16 +226,32 @@ export function sumGroupedDecimalTexts(values: readonly string[]): string | null
 }
 
 // Parse the exact grouped representation once per sortable row.
-export function groupedDecimalSortKey(value: unknown): Decimal | null {
+function groupedDecimalSortKey(value: unknown): Decimal | null {
   if (typeof value !== 'string' || value.length > 300 || !/^-?\d+(?:\.\d+)?$/.test(value)) return null;
   return parseDecimalWithLimit(value, 300);
 }
 
-export function compareDecimalSortKeys(a: Decimal, b: Decimal): number {
+function compareDecimalSortKeys(a: Decimal, b: Decimal): number {
   const scale = Math.max(a.scale, b.scale);
   const left = a.unscaled * (10n ** BigInt(scale - a.scale));
   const right = b.unscaled * (10n ** BigInt(scale - b.scale));
   return left < right ? -1 : left > right ? 1 : 0;
+}
+
+// Use exact projected text when available. A finite legacy Number carries
+// only its existing precision; explicit null must never fall back to zero.
+export function sortByProjectedAmount<T>(
+  rows: readonly T[], amountOf: (row: T) => string | number | null | undefined, direction: 1 | -1,
+): T[] {
+  return rows.map(row => {
+    const value = amountOf(row);
+    const amount = typeof value === 'number' && Number.isFinite(value)
+      ? parseDecimal(String(value)) : groupedDecimalSortKey(value);
+    return { row, amount };
+  }).sort((a, b) => {
+    if (!a.amount || !b.amount) return a.amount ? -1 : b.amount ? 1 : 0;
+    return direction * compareDecimalSortKeys(a.amount, b.amount);
+  }).map(entry => entry.row);
 }
 
 function readDecimal(row: Row, keys: readonly string[], lookup: HeadingLookup): Decimal | null {

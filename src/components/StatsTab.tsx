@@ -1,3 +1,4 @@
+import { sortByProjectedAmount } from '../../server/grouping';
 import { AmountMappingPanel } from './AmountMappingPanel';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { processAndValidateExportResponse } from '../utils/exportValidator';
@@ -440,12 +441,16 @@ export const StatsTab: React.FC<StatsTabProps> = ({ files, selectedFileId, onSel
       );
     }
 
-    // Sort
+    if (sortField === 'total_value') {
+      return sortByProjectedAmount(list,
+        row => row.total_value_decimal === undefined ? row.total_value : row.total_value_decimal,
+        sortDirection === 'asc' ? 1 : -1);
+    }
     return [...list].sort((a, b) => {
       let valA: any = a[sortField] || '';
       let valB: any = b[sortField] || '';
 
-      if (sortField === 'total_value' || sortField === 'quantity') {
+      if (sortField === 'quantity') {
         valA = Number(valA) || 0;
         valB = Number(valB) || 0;
       } else {

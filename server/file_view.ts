@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { normalizeFileRows, groupShipmentRows, groupedDecimalSortKey, compareDecimalSortKeys, type ShipmentGroupingOptions } from './grouping';
+import { normalizeFileRows, groupShipmentRows, sortByProjectedAmount, type ShipmentGroupingOptions } from './grouping';
 import { fileAmountMapping, groupingOptionsForMapping, type AmountMappingFile, type FileAmountMappingState } from './amount_mapping';
 import { ExportValidationError } from './export_validation';
 
@@ -65,14 +65,9 @@ export function selectFileViewRows(rawRows: Record<string, any>[], query: Record
       if (sortKey === 'Total Value (USD)' && (isGrouped || reviewedOptions)) {
         // Sort the reviewed exact amounts, never mixed Number/string display
         // values. Unknown amounts stay last in either direction.
-        const direction = sortDir === 'asc' ? 1 : -1;
-        return rows.map(row => ({
-          row, amount: row._edgeview_amount_status === 'known'
-            ? groupedDecimalSortKey(row._edgeview_amount_decimal) : null,
-        })).sort((a, b) => {
-          if (!a.amount || !b.amount) return a.amount ? -1 : b.amount ? 1 : 0;
-          return direction * compareDecimalSortKeys(a.amount, b.amount);
-        }).map(entry => entry.row);
+        return sortByProjectedAmount(rows,
+          row => row._edgeview_amount_status === 'known' ? row._edgeview_amount_decimal : null,
+          sortDir === 'asc' ? 1 : -1);
       }
       rows = [...rows].sort((a, b) => {
         const valA = a[sortKey];
