@@ -15,6 +15,14 @@ const base = 'http://127.0.0.1:3901';
 const zip = path.resolve('../../outputs/EdgeView-V1-Windows.zip');
 const testedZipSha256 = crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex');
 
+// PowerShell relaunch checks block this runner's event loop briefly. Use a
+// fresh connection for each probe so no assertion can use an expired socket.
+async function fetchLocal(route, timeout = 2000) {
+  try {
+    return await fetch(base + route, { headers:{ Connection:'close' }, signal:AbortSignal.timeout(timeout) });
+  } catch (cause) { throw new Error('Launcher probe failed at ' + route, { cause }); }
+}
+
 async function portIsFree() {
   const probe = net.createServer();
   return new Promise((resolve, reject) => {
@@ -61,7 +69,7 @@ try {
     if (child.exitCode !== null || child.signalCode !== null) throw new Error('Batch launcher exited before health check.');
     if (Date.now() >= deadline) throw new Error('Batch launcher cold start timed out.');
     let response;
-    try { response = await fetch(base + '/api/health', { signal: AbortSignal.timeout(2000) }); } catch {}
+    try { response = await fetchLocal('/api/health'); } catch {}
     if (response?.ok) {
       health = await response.json();
       // Refuse success on any port collision; do not mutate another instance.
@@ -95,20 +103,23 @@ try {
   const rejected = invokeLauncher(other);
   assert.equal(rejected.status,2,rejected.stderr || rejected.stdout || rejected.error?.message);
   assert.match(rejected.stdout,/Another EdgeView installation already owns port 3901/);
-  const stillRunning = await (await fetch(base+'/api/health',{signal:AbortSignal.timeout(2000)})).json();
+  console.log(JSON.stringify({ phase:'same-root relaunch and separate-root refusal passed' }));
+  const postRelaunch = await fetchLocal('/api/health');
+  assert.equal(postRelaunch.status,200);
+  const stillRunning = await postRelaunch.json();
   assert.equal(stillRunning.app.pid,health.app.pid,'both launcher checks leave the running process untouched');
 
-  const shellResponse = await fetch(base + '/', { signal: AbortSignal.timeout(10000) });
+  const shellResponse = await fetchLocal('/', 10000);
   assert.equal(shellResponse.status, 200);
   const shell = await shellResponse.text();
   assert.doesNotMatch(shell, /@vite\/client|react-refresh|24678/i);
   const asset = shell.match(/["'](\/assets\/index-[^"']+\.js)["']/)?.[1];
   assert.ok(asset, 'production shell must reference a built JavaScript asset');
-  const assetResponse = await fetch(base + asset, { signal: AbortSignal.timeout(10000) });
+  const assetResponse = await fetchLocal(asset, 10000);
   assert.equal(assetResponse.status, 200);
   assert.match(assetResponse.headers.get('content-type') || '', /javascript/i);
   assert.ok((await assetResponse.arrayBuffer()).byteLength > 0);
-  const files = await fetch(base + '/api/files', { signal: AbortSignal.timeout(10000) });
+  const files = await fetchLocal('/api/files', 10000);
   assert.equal(files.status, 200);
   const listed = await files.json();
   assert.ok(Array.isArray(listed));
