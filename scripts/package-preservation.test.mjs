@@ -56,11 +56,13 @@ try {
     fs.mkdirSync(path.join(project, directory), { recursive: true });
     fs.writeFileSync(path.join(project, directory, 'fixture.txt'), 'synthetic');
   }
-  const scripts = ['build-if-needed.mjs','verify-package.mjs','dev-server.mjs','ensure-dependencies.mjs','doctor.mjs','backup-runtime.mjs','verify-backup.mjs','build-metadata.mjs'];
+  const scripts = ['build-if-needed.mjs','launcher-owner.mjs','verify-package.mjs','dev-server.mjs','ensure-dependencies.mjs','doctor.mjs','backup-runtime.mjs','verify-backup.mjs','build-metadata.mjs'];
   fs.mkdirSync(path.join(project, 'scripts'));
   for (const file of scripts) fs.writeFileSync(path.join(project, 'scripts',file), 'synthetic');
   const verifierBytes = Buffer.from('synthetic read-only backup verifier fixture');
   fs.writeFileSync(path.join(project, 'scripts', 'verify-backup.mjs'), verifierBytes);
+  const launcherBytes = fs.readFileSync('scripts/launcher-owner.mjs');
+  fs.writeFileSync(path.join(project, 'scripts', 'launcher-owner.mjs'), launcherBytes);
   for (const file of [
     '.gitignore', 'EDGEVIEW_ARCHITECTURE.md', 'EDGEVIEW_LICENSING_DESIGN.md', 'EDGEVIEW_OPERATIONS.md',
     'EdgeView.bat', 'README.md', 'index.html',
@@ -136,6 +138,8 @@ try {
   assert.equal(unpack.status, 0, unpack.stderr);
   assert.deepEqual(fs.readFileSync(path.join(extracted,'EdgeView-V1-Windows','LICENSE')), license);
   assert.deepEqual(fs.readFileSync(path.join(extracted,'EdgeView-V1-Windows','scripts','verify-backup.mjs')), verifierBytes);
+  assert.deepEqual(fs.readFileSync(path.join(extracted,'EdgeView-V1-Windows','scripts','launcher-owner.mjs')), launcherBytes);
+  assert.equal(manifest.files.find(entry => entry.path === 'scripts/launcher-owner.mjs')?.sha256, crypto.createHash('sha256').update(launcherBytes).digest('hex'));
   for (const relative of legacySourcePaths) {
     assert.equal(fs.existsSync(path.join(stage,relative)), false, relative + ' must not enter the staged package');
     assert.equal(fs.existsSync(path.join(extracted,'EdgeView-V1-Windows',relative)), false, relative + ' must not enter the ZIP');
