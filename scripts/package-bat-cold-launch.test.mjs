@@ -96,12 +96,14 @@ try {
   const invokeLauncher = cwd => spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'call EdgeView.bat'],
     { cwd, env, encoding:'utf8', timeout:20000, windowsHide:true });
   const duplicate = invokeLauncher(installed);
-  assert.equal(duplicate.status,0, duplicate.stderr || duplicate.stdout || duplicate.error?.message);
+  assert.equal(duplicate.status,0, [duplicate.error?.message, duplicate.stdout, duplicate.stderr].filter(Boolean).join('\n'));
   assert.doesNotMatch(duplicate.stdout || '', /Starting EdgeView|Installing or repairing/);
   const other = path.join(root,'Separate installation');fs.mkdirSync(other);
   fs.copyFileSync(path.join(installed,'EdgeView.bat'),path.join(other,'EdgeView.bat'));
+  fs.mkdirSync(path.join(other,'scripts'));
+  fs.copyFileSync(path.join(installed,'scripts/launcher-owner.mjs'),path.join(other,'scripts/launcher-owner.mjs'));
   const rejected = invokeLauncher(other);
-  assert.equal(rejected.status,2,rejected.stderr || rejected.stdout || rejected.error?.message);
+  assert.equal(rejected.status,2,[rejected.error?.message, rejected.stdout, rejected.stderr].filter(Boolean).join('\n'));
   assert.match(rejected.stdout,/Another EdgeView installation already owns port 3901/);
   console.log(JSON.stringify({ phase:'same-root relaunch and separate-root refusal passed' }));
   const postRelaunch = await fetchLocal('/api/health');

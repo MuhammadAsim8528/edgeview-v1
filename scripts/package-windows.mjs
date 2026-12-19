@@ -112,7 +112,7 @@ try {
 fs.mkdirSync(stage, { recursive: true });
 for (const directory of includedDirectories) copyTree(path.join(root, directory), path.join(stage, directory), directory);
 fs.mkdirSync(path.join(stage, 'scripts'), { recursive: true });
-for (const script of ['build-if-needed.mjs','verify-package.mjs','dev-server.mjs','ensure-dependencies.mjs','doctor.mjs','backup-runtime.mjs','verify-backup.mjs','build-metadata.mjs']) { if (!tracked.has('scripts/' + script)) throw new Error('Required package script is not tracked.'); copyFile(path.join(root,'scripts',script), path.join(stage,'scripts',script)); }
+for (const script of ['build-if-needed.mjs','launcher-owner.mjs','verify-package.mjs','dev-server.mjs','ensure-dependencies.mjs','doctor.mjs','backup-runtime.mjs','verify-backup.mjs','build-metadata.mjs']) { if (!tracked.has('scripts/' + script)) throw new Error('Required package script is not tracked.'); copyFile(path.join(root,'scripts',script), path.join(stage,'scripts',script)); }
 for (const file of includedFiles) { if (!tracked.has(file)) throw new Error('Required package source is not tracked.'); copyFile(path.join(root, file), path.join(stage, file)); }
 
 const prohibited = [];

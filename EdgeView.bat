@@ -1,7 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-powershell -NoProfile -Command "$expected=[IO.Path]::GetFullPath((Get-Location).Path).TrimEnd('\'); try {$h=Invoke-RestMethod -TimeoutSec 2 'http://127.0.0.1:3901/api/health'; $actual=[IO.Path]::GetFullPath([string]$h.app.project_root).TrimEnd('\'); if($h.status -eq 'ok' -and $actual -eq $expected){exit 0}; if($h.status -eq 'ok'){exit 2}} catch {}; exit 1" >nul 2>&1
+node scripts\launcher-owner.mjs
+if errorlevel 3 goto :error
 if errorlevel 2 (
   echo Another EdgeView installation already owns port 3901.
   echo Close that EdgeView instance before starting this copy.
