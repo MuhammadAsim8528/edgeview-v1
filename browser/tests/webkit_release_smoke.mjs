@@ -74,6 +74,18 @@ try {
   assert.deepEqual(reviewed.rows.map(row=>row['Source row indices (zero-based)']),['1;4','99999']);
   assert.ok(reviewed.rows.every(row=>row['Source worksheet']==='Visible source' && row['Worksheet formula cache provenance'].includes('not recalculated and may be stale')));
   assert.equal(reviewed.sourceInfo.formulas,0);
+  await page.locator('#persist-confirm').check();
+  await page.locator('#persist').click();
+  await page.locator('#workspace-status').filter({hasText:'Local workspace saved on this browser'}).waitFor();
+  await page.reload();
+  await page.locator('#resume').click();
+  await page.locator('#workspace-status').filter({hasText:'Saved workspace resumed with its reviewed mapping'}).waitFor();
+  await page.locator('#rows tr').first().locator('td').nth(5).filter({hasText:/^9007199254740993\.000003$/}).waitFor();
+  const [savedOriginal]=await Promise.all([page.waitForEvent('download'),page.locator('#saved-original').click()]);
+  const savedPath=path.join(downloadDir,'backup.xlsx');await savedOriginal.saveAs(savedPath);
+  assert.deepEqual(await fs.readFile(savedPath),xlsx);
+  await page.locator('#delete-confirm').check();await page.locator('#delete-workspace').click();
+  await page.locator('#workspace-status').filter({hasText:'No saved workspace remains'}).waitFor();
   // The DBF raw-byte parser remains lazy and runs inside the restricted worker.
   await page.locator('#clear').click();
   const dbfBytes=makeDbfFixture();

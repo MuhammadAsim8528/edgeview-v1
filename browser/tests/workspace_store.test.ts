@@ -29,6 +29,34 @@ test('explicit write commits original bytes, mapping and version; reopen reparse
   assert.equal(await readSavedWorkspace(db), null);
 });
 
+test('a browser that rejects Blob storage falls back to exact bytes without weakening revision checks', async () => {
+  const db = newFactory();
+  const first = snapshotFor(file, mapping);
+  await saveWorkspace(first, null, db);
+  const replacement = snapshotFor(file, { ...mapping, semantics: 'line' });
+  const put = IDBObjectStore.prototype.put;
+  let blobAttempts = 0;
+  try {
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (value.original instanceof Blob) {
+        blobAttempts++;
+        throw new DOMException('Fixture browser cannot prepare Blob storage','UnknownError');
+      }
+      return put.call(this,value,key);
+    };
+    await assert.rejects(saveWorkspace(replacement, null, db), /already exists/);
+    assert.equal(blobAttempts,0);
+    await saveWorkspace(replacement, first.revision, db);
+  } finally { IDBObjectStore.prototype.put = put; }
+  assert.equal(blobAttempts,1);
+  const raw = await readSavedWorkspace(db) as {original: ArrayBuffer};
+  assert.ok(raw.original instanceof ArrayBuffer);
+  assert.deepEqual(new Uint8Array(await originalFile(raw).arrayBuffer()), data);
+  assert.equal(originalFile(raw).type,file.type);
+  assert.equal(validateSnapshot(raw).revision,replacement.revision);
+  assert.throws(()=>validateSnapshot({ ...raw, original:new ArrayBuffer(0) }),/metadata or bytes are invalid/);
+});
+
 test('same-store replacement requires exact revision and concurrent writers cannot overwrite silently', async () => {
   const db = newFactory();
   const first = snapshotFor(file, mapping);

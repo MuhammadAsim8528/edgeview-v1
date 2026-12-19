@@ -24,7 +24,12 @@ function object(value: unknown): Record<string, unknown> {
 function validateOriginal(value: unknown): { name: string; original: Blob; lastModified: number } {
   const raw = object(value);
   if (raw.schema !== VERSION) throw new Error('Saved workspace schema is unsupported. Nothing was changed.');
-  const { name, original, lastModified } = raw;
+  const { name, original: stored, lastModified } = raw;
+  // Browser stores without working Blob serialization can keep bounded bytes
+  // instead. Keep legacy Blob snapshots readable and validate both shapes.
+  const original = stored instanceof ArrayBuffer && stored.byteLength > 0 && stored.byteLength <= LIMITS.bytes
+    && typeof raw.originalType === 'string' && /^[ -~]{0,255}$/.test(raw.originalType)
+    ? new Blob([stored], { type: raw.originalType }) : stored;
   if (typeof name !== 'string' || name.length > 300 || !supportedLocalFileName(name) || /[\\/\u0000-\u001f]/.test(name)
     || !(original instanceof Blob) || original.size <= 0 || original.size > LIMITS.bytes
     || typeof lastModified !== 'number' || !Number.isSafeInteger(lastModified) || lastModified < 0) {
@@ -135,8 +140,10 @@ export async function readSavedWorkspace(factory: IDBFactory = globalThis.indexe
   });
 }
 
-export async function saveWorkspace(snapshot: Snapshot, expectedRevision: string | null, factory: IDBFactory = globalThis.indexedDB): Promise<void> {
-  const checked = validateSnapshot(snapshot);
+type StoredSnapshot = Snapshot | (Omit<Snapshot, 'original'> & { original: ArrayBuffer; originalType: string });
+class BlobStorageError extends Error {}
+
+function writeWorkspace(checked: StoredSnapshot, expectedRevision: string | null, factory: IDBFactory): Promise<void> {
   return transaction<void>(factory, 'readwrite', (store, value, abort) => {
     const request = store.get(WORKSPACE_KEY);
     request.onerror = () => abort(request.error);
@@ -147,12 +154,34 @@ export async function saveWorkspace(snapshot: Snapshot, expectedRevision: string
         if (current !== undefined ? object(current).revision !== expectedRevision || expectedRevision === null : expectedRevision !== null) {
           throw new Error('Saved workspace changed or already exists. Resume it or explicitly delete it before replacing. Nothing was overwritten.');
         }
-        const write = store.put(checked, WORKSPACE_KEY);
-        write.onerror = () => abort(write.error);
-        write.onsuccess = () => value(undefined);
+        const writeFailed = (error: unknown) => {
+          // WebKit can abort a Blob write while supporting ordinary structured
+          // cloning. Do not retry quota, permission, or revision failures.
+          abort(checked.original instanceof Blob && error instanceof Error && error.name === 'UnknownError'
+            ? new BlobStorageError(error.message) : error);
+        };
+        try {
+          const write = store.put(checked, WORKSPACE_KEY);
+          write.onerror = () => writeFailed(write.error);
+          write.onsuccess = () => value(undefined);
+        } catch (error) { writeFailed(error); }
       } catch (error) { abort(error); }
     };
   });
+}
+
+export async function saveWorkspace(snapshot: Snapshot, expectedRevision: string | null, factory: IDBFactory = globalThis.indexedDB): Promise<void> {
+  const checked = validateSnapshot(snapshot);
+  try { await writeWorkspace(checked, expectedRevision, factory); }
+  catch (error) {
+    if (!(error instanceof BlobStorageError)) throw error;
+    const original = await checked.original.arrayBuffer();
+    // The first transaction aborted. Retry under the original compare-and-swap
+    // condition so a newer version from another tab still cannot be overwritten.
+    if (original.byteLength !== checked.original.size) throw new Error('Original file changed before it could be saved.');
+    const originalType = checked.original.type.length <= 255 ? checked.original.type : '';
+    await writeWorkspace({ ...checked, original, originalType }, expectedRevision, factory);
+  }
 }
 
 // A damaged mapping/schema can still be deleted if the exact existing copy has
