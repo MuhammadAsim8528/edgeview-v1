@@ -1,0 +1,36 @@
+name: EdgeView production dependency monitoring
+
+# Scheduled checks run on the repository's default branch. This complements,
+# rather than replaces, the release workflow's existing dependency gates.
+on:
+  schedule:
+    - cron: '37 3 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - directory: .
+            node: 24
+          - directory: browser
+            node: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # Read the checked-in lockfile only; do not install or execute packages,
+      # modify dependencies, access application credentials or publish artifacts.
+      - name: Audit locked production dependencies
+        working-directory: ${{ matrix.directory }}
+        run: npm audit --package-lock-only --omit=dev --audit-level=high --ignore-scripts
