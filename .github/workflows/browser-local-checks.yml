@@ -41,6 +41,8 @@ jobs:
       # Only synthetic data. Smoke server accepts static GET assets and the
       # browser blocks all other requests; no package publication or deployment.
       - run: npm run test:browser
+      - run: npx playwright install --with-deps webkit
+      - run: node --import tsx tests/webkit_release_smoke.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: EdgeView-Browser-Local
