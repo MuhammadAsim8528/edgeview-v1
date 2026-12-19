@@ -62,8 +62,8 @@ try {
   const verifierBytes = Buffer.from('synthetic read-only backup verifier fixture');
   fs.writeFileSync(path.join(project, 'scripts', 'verify-backup.mjs'), verifierBytes);
   for (const file of [
-    '.gitignore', 'EDGEVIEW_ARCHITECTURE.md', 'EDGEVIEW_ENGINEERING_AUDIT.md', 'EDGEVIEW_CONTROL_AUDIT.md', 'EDGEVIEW_LICENSING_DESIGN.md', 'EDGEVIEW_OPERATIONS.md',
-    'EDGEVIEW_QA_REPORT.md', 'EDGEVIEW_SECURITY_AUDIT.md', 'EDGEVIEW_V1_VERIFICATION.md', 'EdgeView.bat', 'README.md', 'index.html',
+    '.gitignore', 'EDGEVIEW_ARCHITECTURE.md', 'EDGEVIEW_LICENSING_DESIGN.md', 'EDGEVIEW_OPERATIONS.md',
+    'EdgeView.bat', 'README.md', 'index.html',
     'package-lock.json', 'package.json', 'tsconfig.json', 'vite.config.ts', 'server.ts', 'eslint.config.js',
   ]) fs.writeFileSync(path.join(project, file), 'synthetic');
   const license = fs.readFileSync('LICENSE');
