@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { normalizeRow, groupShipmentRows, type ShipmentGroupingOptions } from './grouping';
+import { normalizeFileRows, groupShipmentRows, type ShipmentGroupingOptions } from './grouping';
 import { fileAmountMapping, groupingOptionsForMapping, type AmountMappingFile, type FileAmountMappingState } from './amount_mapping';
 import { ExportValidationError } from './export_validation';
 
@@ -16,11 +16,8 @@ export function selectFileViewRows(rawRows: Record<string, any>[], query: Record
     const endDate = (query.end_date as string || '').trim();
 
     const rowIndexes = new Map<Record<string, any>, number>();
-    let rows = rawRows.map((row, index) => {
-      const normalized = normalizeRow(row);
-      rowIndexes.set(normalized, index);
-      return normalized;
-    });
+    let rows = normalizeFileRows(rawRows);
+    rows.forEach((row, index) => rowIndexes.set(row, index));
 
     if (countryFilter) {
       rows = rows.filter((r) => String(r.Country || r.country || '').toLowerCase() === countryFilter);

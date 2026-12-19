@@ -78,6 +78,13 @@ export function normalizeRow(row: Row): Row {
   return normalizeWithLookup(row, createHeadingLookup());
 }
 
+// A file view normalizes many rows of one source schema. Share only the
+// bounded heading lookup for this call; returned rows and values are not cached.
+export function normalizeFileRows(rows: readonly Row[]): Row[] {
+  const lookup = createHeadingLookup();
+  return rows.map(row => normalizeWithLookup(row, lookup));
+}
+
 function normalizeWithLookup(row: Row, lookup: HeadingLookup): Row {
   if (!row || typeof row !== 'object') return {};
   const mapped = { ...row };

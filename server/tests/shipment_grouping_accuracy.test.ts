@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { EXPRESS_COLUMN_MAP, groupShipmentRows, normalizeRow } from '../grouping.ts';
+import { EXPRESS_COLUMN_MAP, groupShipmentRows, normalizeFileRows, normalizeRow } from '../grouping.ts';
 
 const base = { FC: 'USD', Date: '2026-11-02', Country: 'Kenya', Importer: 'Example importer', Exporter: 'Example supplier' };
 const row = (fields: Record<string, unknown>) => ({ ...base, ...fields });
@@ -109,5 +109,17 @@ assert.equal(groupShipmentRows(mutable, exactOptions)[0]._edgeview_amount_decima
 // pure-helper inputs beyond supported import widths, without changing limits.
 const manyHeadings = Object.fromEntries(Array.from({ length: 4200 }, (_, index) => ['Synthetic metric ' + index, String(index)]));
 assert.equal(normalizeRow({ ...manyHeadings, BE_DATE: 20261102, 'be-date': '20261102' }).Date, 20261102);
+
+// The desktop prefilter batch must preserve exact scalar types, order, and
+// isolation while sharing the bounded lookup across heterogeneous rows.
+const batchInputs = [aliasFirstNumber, aliasFirstText, conflicting, {}, { ...manyHeadings, country_name: 'Kenya' }];
+const batchOriginal = structuredClone(batchInputs);
+assert.equal(JSON.stringify(normalizeFileRows(batchInputs)), JSON.stringify(batchInputs.map(normalizeRow)));
+assert.deepEqual(batchInputs, batchOriginal);
+EXPRESS_COLUMN_MAP[syntheticAlias] = 'Item';
+try {
+  assert.equal(normalizeFileRows([{ [syntheticAlias]: 'One' }, { [syntheticAlias]: 'Two' }])[1].Item, 'Two');
+} finally { delete EXPRESS_COLUMN_MAP[syntheticAlias]; }
+assert.equal(normalizeFileRows([{ [syntheticAlias]: 'One' }])[0].Item, undefined);
 
 console.log('Shipment grouping accuracy regression passed (synthetic rows only).');
