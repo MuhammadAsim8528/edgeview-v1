@@ -1,37 +1,50 @@
 # EdgeView V1
 
-EdgeView turns an exact company name and country into a bounded, inspectable research run.
+EdgeView is a local-first workspace for reviewing trade records, reconciling shipment totals, and exporting the reviewed results. There are two separate builds:
 
-## Frozen V1 architecture
+| Build | Use it for | Where data is processed |
+| --- | --- | --- |
+| Windows desktop | File review, history, exports, and optional configured research workflows | Local EdgeView server and storage. Provider operations require separate configuration and network access. |
+| [Browser worksheet](browser/README.md) | No-signup file review, country summaries, and filtered exports | In a browser worker. Files stay on the device; local workspace saves are opt-in. |
 
-1. EdgeView supplies the exact company name and country.
-2. AI generates only a compact set of identity-anchored search queries.
-3. Deterministic code calls configured search and retrieval providers.
-4. Every attempted provider request stores its complete raw response or a structured failure record.
-5. Results are normalized without deleting the immutable raw evidence.
-6. The Research UI exposes queries, provider, rank, title, URL, snippet, captured content, links, metadata, latency, status, errors, raw records, and timeline.
+**Release status:** The integration branch produces CI-tested candidates; they are not a published production release or a live website. The browser worksheet is not desktop feature parity. The Windows package is not a standalone executable or a signed Store installer.
 
-Bulk enrichment is resumable. Importers, exporters, all companies, or a manual selection can be started immediately; there is no 25-company pilot or second approval gate.
+## Start on Windows
 
-## Windows launch
+1. Use a verified Windows candidate built for the commit you intend to test. Extract it to a fresh, writable folder.
+2. With Node.js and npm installed (release CI uses Node.js 24), run `EdgeView.bat`. The first run can require internet access for the locked dependencies. The launcher opens the local app at `http://127.0.0.1:3901`.
+3. Open the file viewer and import a synthetic or authorized trade file. Review the mapped amount column, currency, and whether values are line amounts or repeated document totals before relying on aggregates or exports.
+4. For an upgrade, keep the previous installation and use the [backup and recovery guide](EDGEVIEW_OPERATIONS.md#backup-and-restore). Don’t overwrite the only copy of your data.
 
-Requirements: Windows and Node.js 20 or newer.
+Leave the desktop server on loopback; it is not a public web service. Optional provider features are separate from local file review. Keep credentials and user files out of source control, shared logs, and build artifacts.
 
-1. Extract the package to a writable folder.
-2. Double-click `EdgeView.bat`.
-3. The launcher installs dependencies only when missing, uses the included production build, starts the loopback-only server, and opens `http://127.0.0.1:3901`.
-4. Enter API keys in Settings. Live keys and user datasets are deliberately excluded from distributable packages.
-5. Upload an NVL/DBF/CSV/Excel file, open Contacts, select a scope, and click **Enrich Selection**.
+## Build the browser worksheet
 
-To stop EdgeView, close the launcher window or press `Ctrl+C` in it.
-
-## Development verification
-
-```powershell
-npm ci
-npm run lint
-npm run test:v1
+```sh
+cd browser
+npm ci --ignore-scripts
+npm run typecheck
+npm test
 npm run build
+npm run verify:static
 ```
 
-The packaged build is not claimed to work offline: provider enrichment requires working API credentials, provider quota, and network access.
+The browser supports bounded UTF-8 CSV/TSV and documented subsets of XLSX and DBF. An explicit saved workspace is unencrypted browser storage tied to the current origin and browser profile. Clearing site data or switching origins can make the saved copy unavailable. Keep the original file and any exports you need. There is no signup, hardware fingerprint, or account sync. See the [browser guide](browser/README.md) for file limits, HTTPS hosting, caching, and rollback.
+
+## Develop and verify the desktop build
+
+```sh
+npm ci --ignore-scripts
+npm run check
+npm run build
+npm run test:release
+```
+
+For local health and storage checks, run `npm run doctor`. It reads local diagnostics without needing a monitoring account or API key. It does not replace dependency audits or monitored hosting.
+
+- [Operations, backup, and recovery](EDGEVIEW_OPERATIONS.md)
+- [Architecture reference](EDGEVIEW_ARCHITECTURE.md)
+- [Deferred licensing design](EDGEVIEW_LICENSING_DESIGN.md) (not active enforcement)
+- [CI runs and candidate artifacts](https://github.com/MuhammadAsim8528/edgeview-v1/actions)
+
+EdgeView is licensed under [AGPL-3.0](LICENSE).
