@@ -49,3 +49,10 @@ jobs:
           path: browser/dist
           if-no-files-found: error
           retention-days: 14
+      - name: Install Firefox for the local-only compatibility check
+        run: npx playwright install --with-deps firefox
+      - name: Check local import, storage and export in Firefox
+        timeout-minutes: 3
+        env:
+          EDGEVIEW_TEST_ENGINE: firefox
+        run: node --import tsx tests/webkit_release_smoke.mjs

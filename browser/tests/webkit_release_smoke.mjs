@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import http from 'node:http';
 import os from 'node:os';
-import { webkit } from 'playwright';
+import { firefox, webkit } from 'playwright';
 import { fileURLToPath } from 'node:url';
 import { parseLocalFile } from '../src/local_projection.ts';
 import { makeDbfFixture } from '../../server/tests/fixtures/dbf_fixture.ts';
@@ -34,9 +34,11 @@ const server = http.createServer(async (req,res) => {
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin = 'http://127.0.0.1:'+server.address().port;
 const downloadDir = await fs.mkdtemp(path.join(os.tmpdir(),'edgeview-browser-smoke-'));
+const engine = process.env.EDGEVIEW_TEST_ENGINE ?? 'webkit';
+assert.ok(engine === 'webkit' || engine === 'firefox', 'Expected webkit or firefox');
 let browser;
 try {
-  browser = await webkit.launch({headless:true});
+  browser = await (engine === 'webkit' ? webkit : firefox).launch({headless:true,timeout:30000});
   const context = await browser.newContext({acceptDownloads:true});
   const external = [];
   // WebKit's interception can mis-handle local blob reads. Observe actual
@@ -130,7 +132,7 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
   assert.deepEqual(requests.filter(req=>req.method!=='GET'||!staticPaths.has(req.url)),[]);
-  console.log('PASS WebKit',browser.version(),'phone layout, XLSX import and exact filtered XLSX export, DBF source evidence and CSV export, no outbound requests or errors.');
+  console.log('PASS',engine,browser.version(),'phone layout, XLSX import and exact filtered XLSX export, DBF source evidence and CSV export, no outbound requests or errors.');
 } finally {
   if(browser)await browser.close();
   server.close();
