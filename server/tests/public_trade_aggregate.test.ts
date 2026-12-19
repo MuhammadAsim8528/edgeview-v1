@@ -48,3 +48,43 @@ assert.equal(projected.records.reduce((sum, row) => sum + BigInt(row['Total Valu
 assert.deepEqual(resolveFileExportSource(file, {fileId: file.id, mode: 'raw', expectedCount: 12}).records, original);
 assert.throws(() => resolveFileExportSource(file, {fileId: file.id, mode: 'view', expectedCount: 12, revision: before.revision, filters}), /Dataset changed/);
 console.log('PASS public Census-derived 12 monthly aggregate import, reviewed amounts, matching chart/export, source rounding and stale revision guard');
+
+// Synthetic values the file viewer displays as a mix of numbers and exact
+// strings. The table and its view export must sort the same exact amounts.
+const sortableCsv = Buffer.from([
+  'Date,Importer,Exporter,Country,Item,Published export USD',
+  '2024-01-01,Aggregate A,Aggregate B,Pakistan,Micro A,10000000000.000002',
+  '2024-02-01,Aggregate A,Aggregate B,Pakistan,Micro B,10000000000.000001',
+  '2024-03-01,Aggregate A,Aggregate B,Pakistan,Single digits,9',
+  '2024-04-01,Aggregate A,Aggregate B,Pakistan,Missing amount,',
+  '2024-05-01,Aggregate A,Aggregate B,Pakistan,Refund,-2.001',
+  '2024-06-01,Aggregate A,Aggregate B,Pakistan,Zero,0',
+  '2024-07-01,Aggregate A,Aggregate B,Pakistan,Tied micro,10000000000.0000010',
+].join('\r\n'));
+const sortableParsed = await parseFile('synthetic-sort.csv', sortableCsv);
+assert.equal(sortableParsed.error, undefined);
+const sortableFile: FileRecord = {
+  ...file, id: 'synthetic-exact-amount-sort', name: 'synthetic-sort.csv', rows: sortableParsed.rows,
+  columns: sortableParsed.columns, source_columns: sortableParsed.source_columns, amount_mapping: null,
+  summary: computeSummary(sortableParsed.columns, sortableParsed.rows),
+};
+const sortableMapping = fileAmountMapping(sortableFile);
+sortableFile.amount_mapping = reviewAmountMapping(sortableFile, {
+  expected_source_revision: sortableMapping.source_revision, expected_mapping_revision: sortableMapping.mapping_revision,
+  mapping: {column: 'Published export USD', currency: 'USD', semantics: 'line', reviewed: true},
+});
+for (const group_shipments of ['false', 'true']) {
+  for (const [sort_dir, expected] of [
+    ['asc', ['Refund', 'Zero', 'Single digits', 'Micro B', 'Tied micro', 'Micro A', 'Missing amount']],
+    ['desc', ['Micro A', 'Micro B', 'Tied micro', 'Single digits', 'Zero', 'Refund', 'Missing amount']],
+  ] as const) {
+    const filters = { group_shipments, sort_by: 'total_fc_usd', sort_dir };
+    const sorted = selectDatasetView(sortableFile, filters);
+    assert.deepEqual(sorted.rows.map(row => row.Item), expected);
+    const exported = resolveFileExportSource(sortableFile, {
+      fileId: sortableFile.id, mode: 'view', expectedCount: expected.length, revision: sorted.revision, filters,
+    });
+    assert.deepEqual(exported.records.map(row => row.Item), expected);
+  }
+}
+console.log('PASS exact ascending and descending amount sorting, stable ties, unknowns last, and sorted export');

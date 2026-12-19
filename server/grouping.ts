@@ -225,6 +225,19 @@ export function sumGroupedDecimalTexts(values: readonly string[]): string | null
   return decimalText(sumDecimal(parsed));
 }
 
+// Parse the exact grouped representation once per sortable row.
+export function groupedDecimalSortKey(value: unknown): Decimal | null {
+  if (typeof value !== 'string' || value.length > 300 || !/^-?\d+(?:\.\d+)?$/.test(value)) return null;
+  return parseDecimalWithLimit(value, 300);
+}
+
+export function compareDecimalSortKeys(a: Decimal, b: Decimal): number {
+  const scale = Math.max(a.scale, b.scale);
+  const left = a.unscaled * (10n ** BigInt(scale - a.scale));
+  const right = b.unscaled * (10n ** BigInt(scale - b.scale));
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 function readDecimal(row: Row, keys: readonly string[], lookup: HeadingLookup): Decimal | null {
   const values = valuesFor(row, keys, lookup);
   const parsed = values.map(parseDecimal);
