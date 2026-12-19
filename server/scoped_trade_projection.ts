@@ -1,6 +1,6 @@
-import { selectDatasetView } from './file_view';
+import { selectFileViewRows } from './file_view';
 import { projectShipmentRows, sumExactDecimals, STATS_COLUMNS } from './stats_projection';
-import type { AmountMappingFile } from './amount_mapping';
+import { fileAmountMapping, groupingOptionsForMapping, type AmountMappingFile } from './amount_mapping';
 
 type File = AmountMappingFile & { name?: string };
 export const CROSS_FILE_REASON = 'cross-file-overlap-unchecked';
@@ -15,8 +15,11 @@ export function scopedTradeRows(files: Iterable<File>, fileId?: string) {
   const chosen = [...files].filter(file => !fileId || file.id === fileId);
   const overlap = chosen.length > 1;
   const rows = chosen.flatMap(file => {
-    const view = selectDatasetView(file, { group_shipments: 'true' });
-    return projectShipmentRows(view.rows, file.rows).map(row => ({
+    // These summaries do not return a view revision. Keep the reviewed source
+    // mapping check, without computing an unused digest of the projected rows.
+    const options = groupingOptionsForMapping(fileAmountMapping(file));
+    const rows = selectFileViewRows(file.rows, { group_shipments: 'true' }, options);
+    return projectShipmentRows(rows, file.rows).map(row => ({
       ...row,
       source_file_id: file.id, source_file_name: file.name ?? file.id,
       source_amount_decimal: row.total_value_decimal,

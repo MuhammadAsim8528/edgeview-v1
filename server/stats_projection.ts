@@ -126,8 +126,9 @@ export function fileStatsAnalysis(file: FileData, filters: { country?: string; i
     })).sort((a, b) => a.importer.localeCompare(b.importer));
   const importer = text(filters.importer);
   const viewFilters = { group_shipments: 'true', country, importer, start_date: text(filters.start_date), end_date: text(filters.end_date) };
-  const selectedRows = countryRows.length && importer
-    ? selectDatasetView(file, viewFilters, mappingState).rows : [];
+  const selectedView = countryRows.length && importer
+    ? selectDatasetView(file, viewFilters, mappingState) : null;
+  const selectedRows = selectedView?.rows ?? [];
   const shipments = projectShipmentRows(selectedRows, file.rows);
   const total = totalFor(shipments);
   const summary = {
@@ -152,7 +153,7 @@ export function fileStatsAnalysis(file: FileData, filters: { country?: string; i
   products.sort((a, b) => (b.total_value ?? -Infinity) - (a.total_value ?? -Infinity));
   exporters.sort((a, b) => (b.total_value ?? -Infinity) - (a.total_value ?? -Infinity));
   return { overview, countries, importers, summary, products, exporters, shipments,
-    view_filters: viewFilters, view_revision: fileViewRevision(selectedRows, file.columns, mappingState),
+    view_filters: viewFilters, view_revision: selectedView?.revision ?? fileViewRevision(selectedRows, file.columns, mappingState),
     amount_mapping: mappingState.mapping, mapping_revision: mappingState.mapping_revision,
     overview_view_revision: overviewView.revision, overview_view_filters: overviewFilters };
 }
