@@ -28,7 +28,7 @@ async function portIsFree() {
 }
 assert.ok(await portIsFree(), 'Port 3901 is occupied; refusing to start or stop another installation.');
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview launcher QA '));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "edgeview operator's launcher QA "));
 const installed = path.join(root, 'EdgeView-V1-Windows');
 let child;
 let output = '';
@@ -83,6 +83,21 @@ try {
   for (const provider of Object.values(health.providers)) assert.equal(provider.configured, false);
   assert.ok(fs.existsSync(path.join(installed,'node_modules/.edgeview-install.json')), 'launcher must finish locked installation');
 
+  // A second click must reuse this installation, even in an ordinary folder
+  // containing spaces and an apostrophe. A different folder must stop early.
+  const invokeLauncher = cwd => spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'call EdgeView.bat'],
+    { cwd, env, encoding:'utf8', timeout:20000, windowsHide:true });
+  const duplicate = invokeLauncher(installed);
+  assert.equal(duplicate.status,0, duplicate.stderr || duplicate.stdout || duplicate.error?.message);
+  assert.doesNotMatch(duplicate.stdout || '', /Starting EdgeView|Installing or repairing/);
+  const other = path.join(root,'Separate installation');fs.mkdirSync(other);
+  fs.copyFileSync(path.join(installed,'EdgeView.bat'),path.join(other,'EdgeView.bat'));
+  const rejected = invokeLauncher(other);
+  assert.equal(rejected.status,2,rejected.stderr || rejected.stdout || rejected.error?.message);
+  assert.match(rejected.stdout,/Another EdgeView installation already owns port 3901/);
+  const stillRunning = await (await fetch(base+'/api/health',{signal:AbortSignal.timeout(2000)})).json();
+  assert.equal(stillRunning.app.pid,health.app.pid,'both launcher checks leave the running process untouched');
+
   const shellResponse = await fetch(base + '/', { signal: AbortSignal.timeout(10000) });
   assert.equal(shellResponse.status, 200);
   const shell = await shellResponse.text();
@@ -101,7 +116,7 @@ try {
 
   evidence = { passed: true, testedZipSha256, buildId: build.buildId,
     platform: process.platform, node: process.version,
-    evidence: 'Fresh ZIP + actual EdgeView.bat + launcher dependency installation + production-owned database lock + health + HTML/JS + no imported customer files. Browser rendering, user interaction and graceful shutdown are not covered.' };
+    evidence: 'Fresh ZIP + actual EdgeView.bat + launcher dependency installation + production-owned database lock + same-root relaunch and separate-root collision refusal + health + HTML/JS + no imported customer files. Browser rendering, user interaction and graceful shutdown are not covered.' };
 } catch (error) {
   console.error('Launcher diagnostic tail:\n' + output);
   throw error;
