@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 17,
+  "revision": 18,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-20T15:19:03.210Z",
+  "updated_at": "2026-12-20T15:24:29.505Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -78,6 +78,14 @@
       "decision": "Owner reconfirmed routine remediation and protected-copy testing on this laptop only. Preserve originals. Never transmit records or confidential data. No destructive operations, major migration, new paid resources, main merge or public deployment. No live calls in this batch. Only after offline acceptance, verified pricing and quotas and trustworthy enforceable aggregate spend and request caps, a subsequent narrow diagnostic may spend at most USD 5 total. Stop before any request if uncertain. Use configured QA credentials through normal settings without copying or exposing keys. Synthetic queries or public organization facts only, no individual or private contact collection.",
       "evidence": [
         "Owner direction at af8b276, independent offline acceptance batch"
+      ]
+    },
+    {
+      "id": "DEC-005",
+      "date": "2026-12-20",
+      "decision": "Preserve all existing specialist roster entries and ledger assignments. Independent UI/browser, API/backend, data reconciliation, security/privacy, performance and release QA remain distinct responsibilities. Only the lead implements and writes. Bounded read-only review via existing orchestration, no recursive spawning, parallel writers, automatic paid fallback or repeated broad audits. Synthetic browser and deterministic offline scripts first. No real inputs or credentials to reviewers. Bedrock audit agents remain paused until current credit balance and actual pricing verified, owner grants a separate bounded AWS audit budget and an enforceable cap exists. DEC-004 USD 5 applies only to later application diagnostics. No push, merge, production change or other gate waived.",
+      "evidence": [
+        "Owner directive following 4410c10. Existing OpenCode roster preserved, historical sessions not resumed."
       ]
     }
   ],
@@ -242,13 +250,15 @@
         "Hand-calculated adversarial grouping fixtures independently verify exact contributor occurrences, repeated products, equal-value ambiguity, blank-vs-zero and currency labels; not derived by invoking production grouping as oracle",
         "Lossless /api/files/:id/source-export verified exact original 15,095,093 DBF bytes and manifest; six-column presentation export remains separately labeled",
         "UI source+provenance download available when immutable bytes exist; no provider calls or live mutation",
-        "2026-12-20 Independent protected-copy rerun: original and scratch before/after SHA256 c85ba4919de8c9a615274183231fdcb713cb617cd6fb2623aa95f586344b4276. No HTTP or provider use. Python DBF oracle vs in-process app, 17612 rows, 41 fields, 722092 cells, 789 duplicate occurrences, 140896 numeric blanks. Zero cell, ID, order, manifest, date, alias, FC-bucket Decimal total, contributor or partition differences. Preserved bytes matched. Raw and grouped presentation CSV parsed independently, zero roundtrip/text/rounded amount differences. CP1252 semantics remain provisional. Disposable Python SQLite backup compared reference records, not app recovery."
+        "2026-12-20 Independent protected-copy rerun: original and scratch before/after SHA256 c85ba4919de8c9a615274183231fdcb713cb617cd6fb2623aa95f586344b4276. No HTTP or provider use. Python DBF oracle vs in-process app, 17612 rows, 41 fields, 722092 cells, 789 duplicate occurrences, 140896 numeric blanks. Zero cell, ID, order, manifest, date, alias, FC-bucket Decimal total, contributor or partition differences. Preserved bytes matched. Raw and grouped presentation CSV parsed independently, zero roundtrip/text/rounded amount differences. CP1252 semantics remain provisional. Disposable Python SQLite backup compared reference records, not app recovery.",
+        "2026-12-20 /root/data_qa reviewed only source with rg -n \"time|elapsed|count|assert|equal|match|pass|sample|hash|limit\" scripts/protected_reference.py scripts/protected-reconciliation.mjs scripts/dbf_source_oracle.py and Get-Content scripts/protected-reconciliation.mjs; Get-Content scripts/protected_reference.py | Select-Object -Last 16. Found omission risk in self-derived CSV headers. Lead pinned six-column order and two projections. python -B scripts/protected_reference.py --test-headers passed 4 cases; node --import tsx scripts/protected-reconciliation.mjs on previously protected copy passed 17612 rows/6876 groups/722092 cells, zero CSV schema, text, amount and row differences, copy unchanged. Sanitized counts only."
       ],
       "commits": [
         "2940b13 feat: reconcile imported trade records with source evidence",
         "f40382b test: strengthen independent source reconciliation",
         "901d7ec feat: preserve lossless source exports and grouping truth fixtures",
-        "ff1cd60"
+        "ff1cd60",
+        "7bbcabf"
       ],
       "blockers": [
         "Verified scope is the isolated deletion-free expconfig.nvl plus synthetic deleted/malformed fixtures, not every DBF variant or all real customer datasets",
@@ -313,11 +323,13 @@
         "Latest isolated QA verified at http://127.0.0.1:3903/ PID 11924, build 7113b9086a1db20ed3365ba6f1c666d93e8feca0c5525867de7aea9a44b3838a, commit 8ebd824, healthy isolated storage and no Vite/React-refresh; existing 3901 preserved until owner-authorized cutover",
         "Previous initial 3901 verified at PID 12336 build fc0807411e13da4128dd1addeecc6a168a057cabd1cd2991f1c35d1ecbc05bd6; no imported customer data existed at first boot",
         "Owner acceptance feedback remains to be captured in this ledger after personal workflows",
-        "2026-12-20 Reproduced immediate stop/resume returning true before old worker drained. Fixed ownership and cancellation checks around retries, projection and completion. scripts/job-lifecycle.test.mjs passed 9.065 s with Node experimental module mocks: duplicate start, delayed result discarded after stop, no cancelled retry/profile mutation, resume with exactly 3 attempts, interrupted SQL reopen to PAUSED/pending and completed count retained. In-flight provider transport itself is not aborted."
+        "2026-12-20 Reproduced immediate stop/resume returning true before old worker drained. Fixed ownership and cancellation checks around retries, projection and completion. scripts/job-lifecycle.test.mjs passed 9.065 s with Node experimental module mocks: duplicate start, delayed result discarded after stop, no cancelled retry/profile mutation, resume with exactly 3 attempts, interrupted SQL reopen to PAUSED/pending and completed count retained. In-flight provider transport itself is not aborted.",
+        "2026-12-20 /root/runtime_qa backend: git show 1d218f6 -- server/job_manager.ts scripts/job-lifecycle.test.mjs and git show 1d218f6:server/job_manager.ts (filtered). Found early ownership release and manual-stop precedence. Lead reproduced before fix: overlapping restart returned true after injected checkpoint rejection. node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs exit 0 in 9.939s including gated sibling, stop during automatic pause, bounded retries, DB reopen. Synthetic checkpoint error expected."
       ],
       "commits": [
         "8ebd824 latest QA build",
-        "1d218f6"
+        "1d218f6",
+        "4d029a9"
       ],
       "blockers": [
         "Owner personal acceptance and explicit production-data cutover remain separate gates"
@@ -351,7 +363,8 @@
         "Lossless source-export download verified exact 3,981 bytes and manifest; generic export modal click timed out once and is not counted as a completed modal workflow",
         "2026-12-20 Chrome: before fix, manual refresh with three HTTP 503 responses caused health requests at 0/6/7/9/25 ms. After fix, excluding independent SystemHealthPanel requests by shared metrics AbortSignal, foreground resource starts at 0/5011/10021/20028/24559/26574 ms. Fourth response delayed 2500 ms. Stale alert appeared then cleared, peak concurrency 1, zero requests for 3.3 s after unmount. Diagnostics previously exposed profile path. Actual Chrome downloads 4502 and 4487 bytes, one synthetic PARTIAL job each, no company/country/key/domain/profile canaries, test logging disabled. Separate disposable production-mode endpoint check (2.420 s) returned 8 log entries with only timestamp, level and subsystem, no injected message or path.",
         "2026-12-20 Browser synthetic 3921 navigation: all eight shell tabs, research empty state, file pages 25/25/11, filter reset and 31 matches, importer search 1 of 87, country search 62 matches and page 2. At 390 px open sidebar left 134 px main, manually collapsed main 320 px without page overflow. Generic CSV downloads parsed 5/31/61 rows x 6. Filtered 31 distinct matches sum 496; ZIP CSV SHA256 matched full CSV, XLSX 62 rows. DOCX strict XML parsing failed at column 817, investigation follows.",
-        "2026-12-20 Synthetic browser acceptance: original Tab escaped into background filter and Escape left modal open. Native modal plus explicit restoration verified Enter opens, Tab stays inside, Escape returns to Export Full, Enter reopens. Injected local 503 announced in role=alert, retry downloaded 5498 bytes / 61 rows / 6 fields with matching SHA256 37b4da7fdcaadea59d84cbcecb0e1bc748f770eaac722094163b65426596d32e. Synthetic upload remained after QA server restart. Initial shell zero console errors on clean test. Stale file selection deliberately does not silently switch datasets."
+        "2026-12-20 Synthetic browser acceptance: original Tab escaped into background filter and Escape left modal open. Native modal plus explicit restoration verified Enter opens, Tab stays inside, Escape returns to Export Full, Enter reopens. Injected local 503 announced in role=alert, retry downloaded 5498 bytes / 61 rows / 6 fields with matching SHA256 37b4da7fdcaadea59d84cbcecb0e1bc748f770eaac722094163b65426596d32e. Synthetic upload remained after QA server restart. Initial shell zero console errors on clean test. Stale file selection deliberately does not silently switch datasets.",
+        "2026-12-20 /root/ui_release_qa flagged potential focus reset on replacement payload. Lead inspected src/store/appStore.ts setter call sites (only open/close), used preview_status/open/snapshot/act/evaluate on incognito synthetic 3922. Format change preserved XLSX focus with zero dialog open mutations, Escape restored Export Full. Equivalent-object replacement not reproduced, no speculative UI change."
       ],
       "commits": [
         "f2fa822",
@@ -429,7 +442,8 @@
         "six native explore investigations and architecture liaison completed",
         "Bedrock amazon-bedrock/qwen.qwen3-coder-next completed in 52 seconds; executedModel not exposed, cost/quota unknown",
         "Windows x64, 8 CPUs, 16.9 GB total RAM, about 3.2 GB free, 22.3 GB disk free; current pressure initially high",
-        "current Kimi model is amazon-bedrock/global.moonshotai.kimi-k3.1; no inference of unlimited access or zero actual billing"
+        "current Kimi model is amazon-bedrock/global.moonshotai.kimi-k3.1; no inference of unlimited access or zero actual billing",
+        "2026-12-20 Lead /root Codex gpt-6.3-astra low sole writer. Three native read-only reviewers, same inherited model and effort, 4 bounded assignments with no data or runtime access. T3 orchestrator_capabilities reported Codex; codex login status confirmed ChatGPT login. Estimated incremental AWS/application spend USD 0; actual invocations 0 for both, no billed statement queried. Agent token counts, remaining ChatGPT allowance and estimated/actual model charges unavailable. No Bedrock call or automatic fallback. Historical assignee strings are retained for attribution, not current model claims."
       ],
       "commits": [],
       "blockers": [
@@ -465,11 +479,13 @@
         "Typecheck, lint, nine V1 suites and contact-directory export suite passed",
         "Real-data identity QA: 2,139 groups affected by old stale-first-line transform; current transform matches grouped projection with zero mismatches",
         "test:release now explicitly invokes existing tsx loader after independent review found native TypeScript compatibility gap",
-        "2026-12-20 Reproduced malformed document XML in browser ZIP and new strict release assertion 1:818. Fixed shared spacing attributes, XML-invalid characters and double escaping. Direct dev dependency saxes 5.0.1 already in lock via ExcelJS. Three synthetic DOCX variants, all 24 XML/relationship parts passed in 0.806 s. Rebuilt browser ZIP 27066 bytes CRC pass, generic DOCX 8 valid parts/61 items, XLSX 10 valid parts/62 rows, unchanged CSV checksum, PDF 3 pages with 31 Alpha and 30 Beta items. Visual Office layout not asserted."
+        "2026-12-20 Reproduced malformed document XML in browser ZIP and new strict release assertion 1:818. Fixed shared spacing attributes, XML-invalid characters and double escaping. Direct dev dependency saxes 5.0.1 already in lock via ExcelJS. Three synthetic DOCX variants, all 24 XML/relationship parts passed in 0.806 s. Rebuilt browser ZIP 27066 bytes CRC pass, generic DOCX 8 valid parts/61 items, XLSX 10 valid parts/62 rows, unchanged CSV checksum, PDF 3 pages with 31 Alpha and 30 Beta items. Visual Office layout not asserted.",
+        "2026-12-20 /root/ui_release_qa UI and release review: git show 4410c10 -- src/components/GlobalExportModal.tsx; git show c9381b4 --stat; git show c9381b4 -- scripts server/docx_stream.ts. Empty country section and unasserted spacing identified. Lead node --import tsx scripts/docx-xml.test.mjs passed 3 containers/24 parts with ampersand heading and before/after spacing."
       ],
       "commits": [
         "f1867e3585ae0165fc84c8e6d3c583355275712f fix: preserve grouped values in dataset exports",
-        "c9381b4"
+        "c9381b4",
+        "7bbcabf"
       ],
       "blockers": [
         "PDF visual readability and business aggregate semantics remain separate EV-QA-001/EV-GRP-001 gates"
@@ -617,10 +633,12 @@
         "Audit: launcher does not set HOST; server honors arbitrary process.env.HOST",
         "Production now rejects non-loopback HOST before listen and launcher pins 127.0.0.1",
         "loopback-host.test.mjs uses isolated paths and proves HOST=0.0.0.0 fails closed without answering a request; test:release includes it",
-        "No LAN listener or customer data was modified"
+        "No LAN listener or customer data was modified",
+        "2026-12-20 /root/runtime_qa separate privacy assignment: git show 4410c10:server/tests/fixtures/provider-transport-mock.mjs 4410c10:scripts/provider-routing-acceptance.test.mjs. No exposure established; unnecessary full URL, inherited environment and stderr capture identified. Lead restricted fields and environment, suppressed stderr and settings payload in errors. node scripts/provider-routing-acceptance.test.mjs passed 2.081s, 4 cases, 5 chat, 16 search and 4 synthetic DNS events. Fixture-specific evidence only."
       ],
       "commits": [
-        "b1c9dbf fix: preserve unknown persistence and enforce loopback binding"
+        "b1c9dbf fix: preserve unknown persistence and enforce loopback binding",
+        "7bbcabf"
       ],
       "blockers": []
     },
@@ -842,7 +860,8 @@
         "2026-12-20 12 focused passes: historical_evidence_preservation, evidence_projection_recovery, batch_snapshot, ordered_failure_tracker, provider_response, provider_transport_boundary, runtime_log_security, credential_store, ssrf_security_guard, model_credential_origin, provider_diagnostic_payload, excel_parser_security. Lifecycle release gates all exit 0 seconds: typecheck 8.323, lint 10.334, test:v1 11.477 (17), build 9.368, test:release 13.169 (2), package:windows 5.665, verify:package 0.826.",
         "2026-12-20 After cleanup all exit 0: build 6.714s, release 8.507s, typecheck 8.179s, lint 6.401s, V1 11.763s, package 3.917s, verify 0.897s.",
         "2026-12-20 DOCX release gates passed seconds build 7.049, release 8.492, typecheck 8.109, lint 5.857, V1 13.288, package 4.361, verify 1.120 (144 files). Synthetic 3921 build 15f0e2f80b79182da2c672e9dc9de78faa143f93a7d78022c332c6209d4dced3.",
-        "2026-12-20 Final isolated QA http://127.0.0.1:3921 PID 22616, build 2dff431c8837d28128ef608675661defe2146a33c1b4f2e2db38df7d8a936fb6. All exit 0 seconds build 6.833, release 8.553 (2 scripts), typecheck 10.583, lint 8.567, V1 13.101 (17 scripts), package 4.819, verify 1.398 (144 files). No paid calls. Real input and scratch rehashed unchanged after browser tests."
+        "2026-12-20 Final isolated QA http://127.0.0.1:3921 PID 22616, build 2dff431c8837d28128ef608675661defe2146a33c1b4f2e2db38df7d8a936fb6. All exit 0 seconds build 6.833, release 8.553 (2 scripts), typecheck 10.583, lint 8.567, V1 13.101 (17 scripts), package 4.819, verify 1.398 (144 files). No paid calls. Real input and scratch rehashed unchanged after browser tests.",
+        "2026-12-20 Lead npm run gates passed at backend change, seconds: build 6.441, test:release 10.003 (2), typecheck 8.286, lint 6.269, test:v1 16.479 (17), package:windows 3.751, verify:package 0.957 (144 files). Synthetic http://127.0.0.1:3922 build 4efa883601ce538485c39eba6b6f120fd54b76ec8bace9e06473dbf7aa4d1ff3 built from 4410c10 with pending backend changes. Subsequent fixture-only changes independently tested. No previous QA port modified."
       ],
       "commits": [
         "f2fa822 contains gap",
@@ -1030,7 +1049,8 @@
         "Historical 100-request 39ms p95 is limited to health/companies/runtime on empty isolated server",
         "DEC-004 permits local protected-copy testing only. No owner dataset used in synthetic acceptance.",
         "2026-12-20 Protected offline run 19.209 s including Python reference, parse 2619 ms, group 446 ms, both CSV projections 1773 ms, sampled Node RSS 371 MiB (not peak or combined). DBF and grouping fixtures passed 1.790/0.187 s.",
-        "2026-12-20 Synthetic 3921 load smoke 100 requests concurrency 12, 0 failures, p50 17 ms p95/max 40 ms, RSS 124 to 126.4 MiB. No production scale inference."
+        "2026-12-20 Synthetic 3921 load smoke 100 requests concurrency 12, 0 failures, p50 17 ms p95/max 40 ms, RSS 124 to 126.4 MiB. No production scale inference.",
+        "2026-12-20 /root/data_qa static review of timing boundaries (commands in EV-REAL-001). Lead protected-copy rerun 20.206s wall clock. Single-stage samples exclude source read/hash and Python validation, Node RSS is neither combined nor peak. No scale claim."
       ],
       "commits": [
         "f2fa822 baseline"
