@@ -1032,15 +1032,48 @@
         "AGENTS.md active source map and archive restrictions reviewed",
         "Independent audit identifies misleading tests/docs and compatibility residue but is not a comprehensive cleanup pass",
         "No deletion authorized or performed",
-        "2026-12-20 Optional TypeScript unused-symbol inventory reported 107 TS6133 diagnostics, including unused callback parameters. Removed only confirmed unused server imports, unused multer instance and unused legacy flag read. Active uploadRouter retains its own 50 MiB limit. No files or branches removed."
+        "2026-12-20 Optional TypeScript unused-symbol inventory reported 107 TS6133 diagnostics, including unused callback parameters. Removed only confirmed unused server imports, unused multer instance and unused legacy flag read. Active uploadRouter retains its own 50 MiB limit. No files or branches removed.",
+        "2026-12-20 read-only docs inventory (no deletion): docs/ contains ACTIVE_DEPENDENCY_GRAPH.json, BROWSER_QA_ACCESS.md, BUILD_IDENTITY.md, CREDENTIAL_RETENTION_POLICY.md, CREDENTIAL_STORAGE.md, DELIVERY_PIPELINE.md, DOCTOR.md, ENGINEERING_LEDGER.json, HARDENING_STATUS.md, LEGACY_ARCHIVE_MANIFEST.md, OSS_INVENTORY.md, OUTSTANDING_WORK.md, PROVIDER_VERIFICATION.md, RELEASE_CANDIDATE.md, RESOURCE_MONITORING.md, RETIRED_PROVIDER_SOURCE.json, SECURITY_FINDING_FOLLOWUP.md, SHUTDOWN_RECOVERY.md, SOURCE_RECONCILIATION.json, STORAGE_FOUNDATION.md (20 files). AGENTS.md remains the single authoritative orientation doc; no competing docs detected.",
+        "2026-12-20 read-only remote branch inventory: origin/main, MuhammadAsim8528-patch-1, chatgpt/release-reconciliation-20261023, coordinator/reconcile-20261025, development/edgeview-v1, integration/edgeview-v1-20261024, integration/edgeview-v1-release-20261218 (7 remote branches). No local or remote tags exist. Local branches: integration/v1-release (checked out), main. No force push, branch deletion, permission change, or main merge performed."
       ],
       "commits": [
         "f2fa822 baseline",
-        "51415bd"
+        "51415bd",
+        "46dc32a"
       ],
       "blockers": [
         "Explicit destructive deletion approval"
       ]
+    },
+    {
+      "id": "EV-SRV-001",
+      "description": "Incremental, behavior-preserving extraction of the server.ts monolith (2471 lines, 74 route registrations, exports nothing, imported by nothing) into domain route modules following the existing stats_router.ts / server/routes/upload.ts pattern. Identify boundaries for routing, services, persistence, provider adapters, validation and lifecycle. No big-bang rewrite; preserve API contracts, storage, security, tests and existing work; each extraction covered by contract tests.",
+      "priority": "high",
+      "severity": "required_maintenance",
+      "components": [
+        "server.ts",
+        "server/routes/*.ts",
+        "server/stats_router.ts"
+      ],
+      "assignee": "Backend/architecture engineer; independent reviewer",
+      "dependencies": [
+        "EV-CLN-001 inventory",
+        "EV-QA-001 baseline protection"
+      ],
+      "status": "in_progress",
+      "acceptance_criteria": [
+        "Measure server.ts size, coupling, duplicate routes, unused exports, runtime reachability before and after each extraction",
+        "Each extracted route module exports an express.Router with identical path/method/handler behavior",
+        "server.ts mounts extracted routers and retains only entrypoint concerns (middleware, Vite, error handler, listen)",
+        "Contract test per extracted domain passes against the isolated server",
+        "typecheck, lint, test:v1, test:release, build green after each extraction"
+      ],
+      "verification_evidence": [
+        "2026-12-20 measurement: server.ts 2471 lines, 74 route registrations across 8 domains (health/diagnostics, files, companies, settings/ai, enrichment, export, logs, system/reports), exports nothing, imported by nothing, imports ~23 modules, no duplicate path+method registrations",
+        "2026-12-20 first extraction (commit pending): /api/logs/* (6 routes) extracted from server.ts into new server/routes/system.ts exporting express.Router; mounted via app.use('/api/logs', systemRouter); readRuntimeLogs import retained (still used by /api/diagnostics/bundle); listV1RunSummaries/getV1Run retained (still used by /api/enrich/activity-log). New contract test server/tests/system_routes.test.mjs added to test:v1: bounded arrays, immutable 409 clears, empty sync. typecheck, lint, test:v1 (20 scripts), build, test:release all green."
+      ],
+      "commits": [],
+      "blockers": []
     },
     {
       "id": "EV-GIT-001",

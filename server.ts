@@ -9,6 +9,7 @@ import { db } from './server/db';
 import { normalizeRow, groupShipmentRows, matchesTradeFilter } from './shared/grouping';
 import { statsRouter } from './server/stats_router';
 import { uploadRouter } from './server/routes/upload';
+import { systemRouter } from './server/routes/system';
 import {
   saveFileToDb,
   loadAllFilesFromDb,
@@ -285,6 +286,9 @@ app.get('/api/health', async (req, res) => {
 
 // Stats Router
 app.use('/api/stats', statsRouter);
+
+// System Router (logs, immutability guards)
+app.use('/api/logs', systemRouter);
 
 // Upload Router (Handles /api/files/upload, /api/upload, /upload, /files/upload)
 app.use(['/api/upload', '/api/files/upload', '/upload', '/files/upload'], uploadRouter);
@@ -1654,33 +1658,6 @@ app.get('/api/diagnostics/bundle', async (_req, res) => {
 app.get('/api/enrich/activity-log', async (req, res) => {
   const runs = listV1RunSummaries(20).map(summary => getV1Run(summary.id)).filter(Boolean) as NonNullable<ReturnType<typeof getV1Run>>[];
   res.json(runs.flatMap(run => run.timeline.map(event => ({ ...event, run_id: run.id, company_name: run.company_name }))));
-});
-
-app.get('/api/logs/system', async (req, res) => {
-  const requested = Number(req.query.tail ?? 500);
-  const tail = Number.isFinite(requested) ? Math.max(1, Math.min(1000, Math.trunc(requested))) : 500;
-  res.json(readRuntimeLogs(tail));
-});
-
-app.post('/api/logs/system/clear', async (req, res) => {
-  res.status(409).json({ success: false, error: 'V1 records are immutable and cannot be cleared.' });
-});
-
-app.get('/api/logs/enrichment', async (req, res) => {
-  const runs = listV1RunSummaries(20).map(summary => getV1Run(summary.id)).filter(Boolean) as NonNullable<ReturnType<typeof getV1Run>>[];
-  res.json(runs.flatMap(run => run.timeline.map(event => ({ ...event, run_id: run.id, company_name: run.company_name }))));
-});
-
-app.post('/api/logs/enrichment/clear', async (req, res) => {
-  res.status(409).json({ success: false, error: 'V1 records are immutable and cannot be cleared.' });
-});
-
-app.get('/api/logs/sync', async (req, res) => {
-  res.json([]);
-});
-
-app.post('/api/logs/sync/clear', async (req, res) => {
-  res.status(409).json({ success: false, error: 'V1 records are immutable and cannot be cleared.' });
 });
 
 // 2. Summary Endpoint
