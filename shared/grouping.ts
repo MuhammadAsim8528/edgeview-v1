@@ -1,3 +1,5 @@
+import { canonicalCompanyIdentityKey, canonicalCountryIdentityKey } from '../server/company_identity';
+
 export const EXPRESS_COLUMN_MAP: Record<string, string> = {
   BE_DATE: 'Date', be_date: 'Date', shipment_date: 'Date', SHIP_DATE: 'Date', BE_DATE_1: 'Date',
   ITEM: 'Item', item: 'Item', product_name: 'Item', Drug_Class: 'Item', CAT_NUMBER: 'Item',
@@ -14,14 +16,23 @@ export function normalizeRow(row: Record<string, any>): Record<string, any> {
   if (!row || typeof row !== 'object') return {};
   const mapped: Record<string, any> = { ...row };
   for (const [k, v] of Object.entries(row)) {
-    if (EXPRESS_COLUMN_MAP[k]) {
-      mapped[EXPRESS_COLUMN_MAP[k]] = v;
-    } else if (EXPRESS_COLUMN_MAP[k.toUpperCase()]) {
-      mapped[EXPRESS_COLUMN_MAP[k.toUpperCase()]] = v;
+    const target = EXPRESS_COLUMN_MAP[k] || EXPRESS_COLUMN_MAP[k.toUpperCase()];
+    // Parsed rows already carry standardized dates and numeric totals alongside raw aliases.
+    if (typeof target === 'string' && (mapped[target] == null || mapped[target] === '')) {
+      mapped[target] = v;
     }
   }
   return mapped;
 }
+
+const REFERENCE_FIELDS = [
+  ['BE_LINK', 'be_link', 'BE Link', 'Be_Link', 'BE_LINK_1'],
+  ['LC_NO', 'lc_no', 'LC No'], ['BE_NO', 'be_no', 'BE No'],
+  ['INVOICE_NO', 'invoice_no', 'Invoice No', 'Invoice Number', 'INV_NO', 'inv_no', 'invoice_num', 'INVOICE_NUM'],
+  ['BILL_NO', 'bill_no', 'Bill No'], ['IGM_NO', 'igm_no', 'IGM No'],
+  ['SHIPMENT_ID', 'shipment_id', 'Shipment ID', 'Shipment No', 'shipment_no', 'SHIPMENT_NO'],
+  ['GROUP_LINK', 'group_link'],
+];
 
 const QTY_KEYS = ['Qty', 'qty', 'QTY', 'Quantity', 'quantity', 'QUANTITY'];
 
@@ -38,8 +49,8 @@ function readQty(normR: Record<string, any>, row: Record<string, any>): number {
 
 export function groupShipmentRows(rows: Record<string, any>[]): Record<string, any>[] {
   const groupsMap = new Map<string, {
-    key: string;
-    items: string[];
+    count: number;
+    items: Set<string>;
     date: string;
     country: string;
     importer: string;
@@ -52,37 +63,30 @@ export function groupShipmentRows(rows: Record<string, any>[]): Record<string, a
   for (const row of rows) {
     const normR = normalizeRow(row);
 
-    let groupKey = '';
-    const possibleKeys = [
-      'BE_LINK', 'be_link', 'LC_NO', 'lc_no', 'BE_NO', 'be_no',
-      'INVOICE_NO', 'invoice_no', 'BILL_NO', 'bill_no', 'IGM_NO', 'igm_no',
-      'SHIPMENT_ID', 'shipment_id', 'group_link', 'GROUP_LINK'
-    ];
-
-    for (const k of possibleKeys) {
-      if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
-        groupKey = String(row[k]).trim();
-        break;
+    const references = REFERENCE_FIELDS.map(fields => {
+      for (const field of fields) {
+        const value = String(row[field] ?? '').trim();
+        if (value && !/^(?:null|undefined|n\/?a|unknown|[-?\u2014])$/i.test(value)) return value;
       }
-    }
+      return '';
+    });
 
     const dateVal = String(normR['Date'] || normR['BE_DATE'] || row['Date'] || '').trim();
     const countryVal = String(normR['Country'] || normR['COUNTRY'] || row['Country'] || '').trim();
     const importerVal = String(normR['Importer'] || normR['IMPORTER'] || row['Importer'] || '').trim();
     const exporterVal = String(normR['Exporter'] || normR['EXPORTER'] || row['Exporter'] || '').trim();
 
-    if (!groupKey) {
-      groupKey = `${dateVal}_${countryVal}_${importerVal}_${exporterVal}`.toLowerCase().trim();
-    }
-
-    if (!groupKey || groupKey === '___') {
-      groupKey = `row_${Math.random()}`;
-    }
+    const importer = canonicalCompanyIdentityKey(importerVal);
+    const exporter = canonicalCompanyIdentityKey(exporterVal);
+    // A reference can recur across parties and days. Keep conflicting fields separate.
+    const groupKey = references.some(Boolean) || (dateVal && importer && exporter)
+      ? JSON.stringify([dateVal, canonicalCountryIdentityKey(countryVal) || countryVal, importer, exporter, references])
+      : 'unidentified-' + groupsMap.size;
 
     if (!groupsMap.has(groupKey)) {
       groupsMap.set(groupKey, {
-        key: groupKey,
-        items: [],
+        count: 0,
+        items: new Set(),
         date: dateVal,
         country: countryVal,
         importer: importerVal,
@@ -96,9 +100,8 @@ export function groupShipmentRows(rows: Record<string, any>[]): Record<string, a
     const group = groupsMap.get(groupKey)!;
 
     const itemVal = String(normR['Item'] || normR['ITEM'] || row['Item'] || '').trim();
-    if (itemVal && !group.items.includes(itemVal)) {
-      group.items.push(itemVal);
-    }
+    group.count++;
+    if (itemVal) group.items.add(itemVal);
 
     const fcVal = normR['Total Value (USD)'] || normR['Total FC (USD)'] || normR['TOT_FC'] || row['Total Value (USD)'] || row['Total FC (USD)'];
     const numFc = Number(fcVal);
@@ -114,7 +117,7 @@ export function groupShipmentRows(rows: Record<string, any>[]): Record<string, a
 
   const groupedResult: Record<string, any>[] = [];
   for (const grp of groupsMap.values()) {
-    const combinedItems = grp.items.join(', ');
+    const combinedItems = Array.from(grp.items).join(', ');
 
     let totFc = 0;
     if (grp.tot_fc_values.length > 0) {
@@ -134,6 +137,8 @@ export function groupShipmentRows(rows: Record<string, any>[]): Record<string, a
 
     groupedResult.push({
       ...grp.sampleRow,
+      _isGroupedRow: true,
+      _groupCount: grp.count,
       Date: grp.date,
       Country: grp.country,
       Importer: grp.importer,

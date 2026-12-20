@@ -141,6 +141,24 @@ try {
   const history = await jsonGet('/api/stats/history-files');
   assert.ok(!history.data.some(file => file.file_name === validName), 'test-mode records must remain excluded from the real history listing');
 
+  const shipmentUpload = new FormData();
+  shipmentUpload.append('file', new Blob([[
+    'Date,Importer,Exporter,Country,Item,TOT_FC,Invoice No',
+    '2026-01-01,Alpha Co.,Supplier,PK,Tea,40,001',
+    '2026-01-01,Alpha Co,Supplier,Pakistan,Rice,60,001',
+    '2026-01-01,Alpha Co,Supplier,PK,Spices,80,002',
+    '2026-01-01,Alpha Co,Supplier,AE,Oil,90,001',
+  ].join('\n')]), 'shipment-boundaries.csv');
+  const shipmentResponse = await fetch(base + '/api/files/upload', { method: 'POST', body: shipmentUpload });
+  assert.equal(shipmentResponse.status, 201);
+  const shipmentBody = await shipmentResponse.json();
+  const shipmentRoute = '/api/files/' + (shipmentBody.data?.id || shipmentBody.id) + '/data';
+  const grouped = await jsonGet(shipmentRoute + '?group_shipments=true&limit=1');
+  assert.equal(grouped.total_count, 3);
+  assert.equal(grouped.rows[0].item, 'Tea, Rice');
+  assert.equal(grouped.rows[0].total_fc_usd, 100);
+  assert.equal((await jsonGet(shipmentRoute)).total_count, 4);
+
   const exportRecords = [
     { id: 'chosen', Date: '2026-01-01', Importer: 'Chosen Company', Country: 'Niger', Exporter: 'Fixture Exporter', Item: 'Fixture Product', TOT_FC: 100 },
     { id: 'excluded', Date: '2026-01-02', Importer: 'Excluded Company', Country: 'Nigeria', Exporter: 'Fixture Exporter', Item: 'Fixture Product', TOT_FC: 200 },

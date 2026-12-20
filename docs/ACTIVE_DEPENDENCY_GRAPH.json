@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-20T18:33:05.240Z",
+  "generated_at": "2026-12-20T08:14:45.569Z",
   "backend": {
     "files": [
       "server.ts",
@@ -15,9 +15,9 @@
       "server/docx_report.ts",
       "server/docx_stream.ts",
       "server/export_manager.ts",
+      "server/export_temp.ts",
       "server/export_validation.ts",
       "server/fatal_errors.ts",
-      "server/grouping.ts",
       "server/international_importer_directory.ts",
       "server/job_manager.ts",
       "server/official_site_crawl.ts",
@@ -36,6 +36,7 @@
       "server/stats_router.ts",
       "server/storage_mutation_guard.ts",
       "server/summary.ts",
+      "server/text_parse_budget.ts",
       "server/trade_relationship_resolver.ts",
       "server/url_safety.ts",
       "server/utils/header_encoder.ts",
@@ -43,15 +44,19 @@
       "server/v1_engine.ts",
       "server/v1_identity.ts",
       "shared/build_identity.mjs",
+      "shared/grouping.ts",
       "shared/provider_telemetry.ts",
       "shared/v1_contact_contract.ts",
       "src/utils/countryNormalizer.ts"
     ],
-    "count": 44,
-    "lines": 15241
+    "count": 46,
+    "lines": 15166
   },
   "frontend": {
     "files": [
+      "server/company_identity.ts",
+      "shared/grouping.ts",
+      "shared/provider_telemetry.ts",
       "src/App.tsx",
       "src/components/BatchEnrichmentModal.tsx",
       "src/components/Contacts.tsx",
@@ -78,21 +83,21 @@
       "src/index.css",
       "src/main.tsx",
       "src/store/appStore.ts",
+      "src/utils/batchSnapshot.ts",
       "src/utils/countryNormalizer.ts",
       "src/utils/exportValidator.ts",
       "src/utils/formatters.ts",
       "src/utils/safeFetch.ts",
       "src/utils/telemetryFormat.ts"
     ],
-    "count": 31,
-    "lines": 10548
+    "count": 35,
+    "lines": 10644
   },
   "retired_inputs": 0,
   "archive": {
-    "verified": true,
-    "files": 148,
-    "sha256": "16df37792decac386c420334440c64b4fc385de300b804e006c98bd94fec3fc6"
+    "verified": false,
+    "reason": "Local archive not present; CI still verifies no retired imports or source paths."
   },
-  "supplemental_archive_verified": true,
+  "supplemental_archive_verified": false,
   "note": "esbuild dependency closure including literal dynamic imports; CSS excluded from source line count. No runtime data read."
 }

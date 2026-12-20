@@ -6,7 +6,7 @@ import compression from 'compression';
 import { createServer as createViteServer } from 'vite';
 import { db } from './server/db';
 import { parseFile } from './server/parsers';
-import { normalizeRow, groupShipmentRows } from './server/grouping';
+import { normalizeRow, groupShipmentRows } from './shared/grouping';
 import { computeSummary } from './server/summary';
 import { statsRouter } from './server/stats_router';
 import { uploadRouter } from './server/routes/upload';
