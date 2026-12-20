@@ -19,7 +19,18 @@
     "restart_and_raw_api": {
       "rows": 17612,
       "unique_source_ids": 17612,
-      "build": "5fab17773c766f4186b22ede1d7d91a4a79c3724a1e40e4820f1f97d6fd7d3f0"
+      "build": "5fab17773c766f4186b22ede1d7d91a4a79c3724a1e40e4820f1f97d6fd7d3f0",
+  "ui_verification": {
+    "url": "http://127.0.0.1:3903/",
+    "uploaded_dbf_rows": 30,
+    "country_filter": "Kenya",
+    "filtered_rows": 15,
+    "second_page_rows": 5,
+    "source_export_exact_bytes": 3981,
+    "xlsx_rows_including_header": 31,
+    "console_errors": 0,
+    "limitation": "The generic export modal click timed out during one interaction; source download was verified through the supported source-export path, not claimed as a completed generic-modal workflow."
+  },
     },
     "grouped_api": {
       "grouped_rows": 6876,

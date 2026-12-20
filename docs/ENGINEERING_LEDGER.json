@@ -238,7 +238,7 @@
       "commits": [
         "2940b13 feat: reconcile imported trade records with source evidence",
         "f40382b test: strengthen independent source reconciliation",
-        "pending lossless export/truth fixtures"
+        "901d7ec feat: preserve lossless source exports and grouping truth fixtures"
       ],
       "blockers": [
         "Verified scope is the isolated deletion-free expconfig.nvl plus synthetic deleted/malformed fixtures, not every DBF variant or all real customer datasets",
@@ -334,17 +334,16 @@
         "Responsive, keyboard, downloads and failure UX evidence recorded"
       ],
       "verification_evidence": [
-        "supported preview tab tab_3_c2603401-9785-4d31-aeeb-479c168c7871",
-        "rendered File view and Settings at 1280x800; zero console entries in inspected snapshots",
-        "no committed Playwright harness; current supported preview succeeds on 3901",
-        "Playwright research session ses_d6d449077ffeMYpUu12XPKYg3n"
+        "Latest isolated QA at http://127.0.0.1:3903/ from 901d7ec build 5fab17773c766f4186b22ede1d7d91a4a79c3724a1e40e4820f1f97d6fd7d3f0; rendered File view and Settings with zero console errors",
+        "Uploaded disposable DBF 30 rows: UI shows Source + Provenance, Kenya filter returns 15 rows, second filtered page contains Buyer 26–Buyer 30, XLSX has header+30 rows and six declared columns",
+        "Lossless source-export download verified exact 3,981 bytes and manifest; generic export modal click timed out once and is not counted as a completed modal workflow"
       ],
       "commits": [
         "f2fa822"
       ],
       "blockers": [
-        "Full browser acceptance, downloads and responsive/mutation coverage not yet performed",
-        "Do not rely on exports or contact facts before EV-EXP-001 and EV-DATA-001"
+        "Generic export modal still needs a successful end-to-end click/download verification; source-export path is separately verified",
+        "Responsive/mobile and full real NVL UI acceptance remain pending"
       ]
     },
     {
