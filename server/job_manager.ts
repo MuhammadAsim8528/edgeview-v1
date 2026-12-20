@@ -523,6 +523,8 @@ export interface ResearchJob {
 
 // In-memory registry of currently active background jobs to allow graceful stopping
 const activeJobs = new Set<string>();
+// Retain ownership until the old workers drain, including during a stop.
+const cancelledJobs = new Set<string>();
 const runningTasks = new Set<Promise<void>>();
 let shuttingDown = false;
 export async function stopJobsForShutdown(): Promise<void> {
@@ -682,27 +684,37 @@ export async function updateJob(jobId: string, updates: Partial<ResearchJob>, du
 }
 
 export async function stopJob(jobId: string): Promise<void> {
-  activeJobs.delete(jobId);
+  if (activeJobs.has(jobId)) cancelledJobs.add(jobId);
   await updateJob(jobId, { status: 'STOPPED' }, true);
 }
 
 export function isJobActive(jobId: string): boolean {
-  return activeJobs.has(jobId);
+  return activeJobs.has(jobId) && !cancelledJobs.has(jobId);
 }
 
 export async function runJobLoop(jobId: string, forceFetch = false): Promise<boolean> {
   if (shuttingDown) return false;
   if (activeJobs.has(jobId)) return false;
   activeJobs.add(jobId);
-  const job = await getJob(jobId);
-  if (shuttingDown) { activeJobs.delete(jobId); return false; }
-  if (!job) {
+  const release = () => {
     activeJobs.delete(jobId);
-    return false;
+    cancelledJobs.delete(jobId);
+  };
+  let job: ResearchJob;
+  try {
+    const current = await getJob(jobId);
+    if (!current || shuttingDown || cancelledJobs.has(jobId)) { release(); return false; }
+    job = current;
+    await updateJob(jobId, { status: 'PENDING' }, true);
+    if (shuttingDown || cancelledJobs.has(jobId)) {
+      await updateJob(jobId, { status: 'STOPPED' }, true);
+      release();
+      return false;
+    }
+  } catch (error) {
+    release();
+    throw error;
   }
-
-  await updateJob(jobId, { status: 'PENDING' }, true);
-  if (shuttingDown) { activeJobs.delete(jobId); return false; }
 
   // Five bounded workers improve throughput while persisted checkpoints keep
   // the job resumable after a server or browser restart.
@@ -736,7 +748,7 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
       let pausedForTransport = false;
       let persistChain: Promise<void> = Promise.resolve();
       const checkpoint = (stage: string) => {
-        persistChain = persistChain.then(() => updateJob(jobId, {
+        persistChain = persistChain.then(() => cancelledJobs.has(jobId) ? undefined : updateJob(jobId, {
           status: 'DISCOVERING',
           completed_companies: job.completed_companies,
           current_company: job.current_company,
@@ -748,7 +760,7 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
       };
 
       const worker = async () => {
-        while (activeJobs.has(jobId)) {
+        while (isJobActive(jobId) && !pausedForTransport) {
           const position = cursor++;
           if (position >= permittedIds.length) return;
           const companyId = permittedIds[position];
@@ -760,7 +772,6 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
             const decision = transportFailures.record(position, false);
             if (decision.newlyPaused) {
               pausedForTransport = true;
-              activeJobs.delete(jobId);
             }
             continue;
           }
@@ -775,7 +786,9 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
             if (!country) throw new Error('Exact country is required for identity-anchored V1 enrichment');
             let run: V1Run | undefined;
             for (let attempt = 1; attempt <= 3; attempt++) {
+              if (cancelledJobs.has(jobId)) return;
               run = await runV1Enrichment(companyName, country, { profile: 'bulk' });
+              if (cancelledJobs.has(jobId)) return;
               const errors = run.timeline.map(event => String(event.error || '')).filter(Boolean);
               const transientTransportFailure = run.status === 'FAILED' && errors.length > 0
                 && errors.every(message => /fetch failed|aborted|timeout|econn|enotfound|socket|network/i.test(message));
@@ -843,21 +856,26 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
             }
             for (const provider of RESEARCH_PROVIDERS) job.resource_usage[provider] += companyState.resourceUsage[provider] || 0;
           } catch (error: any) {
+            if (cancelledJobs.has(jobId) && companyState.status === 'processing') return;
             transportOutcome = /fetch failed|aborted|timeout|econn|enotfound|socket|network/i.test(String(error?.message || error));
             companyState.status = 'failed';
             companyState.stage = 'V1 failure captured';
             companyState.error = String(error?.message || error);
             companyState.outcome = 'FAILED';
           } finally {
-            const decision = transportFailures.record(position, transportOutcome);
-            if (decision.newlyPaused) {
-              pausedForTransport = true;
-              activeJobs.delete(jobId);
-              companyState.stage = `${companyState.stage}; safety pause after ${decision.streak} ordered transport failures`;
+            if (cancelledJobs.has(jobId) && companyState.status === 'processing') {
+              companyState.status = 'pending';
+              companyState.stage = 'Stopped before result acceptance';
+            } else {
+              const decision = transportFailures.record(position, transportOutcome);
+              if (decision.newlyPaused) {
+                pausedForTransport = true;
+                companyState.stage = `${companyState.stage}; safety pause after ${decision.streak} ordered transport failures`;
+              }
+              companyState.durationMs = Date.now() - startedAt;
+              job.completed_companies++;
+              if (job.completed_companies % 5 === 0 || cursor >= permittedIds.length) await checkpoint(companyState.stage);
             }
-            companyState.durationMs = Date.now() - startedAt;
-            job.completed_companies++;
-            if (job.completed_companies % 5 === 0 || cursor >= permittedIds.length) await checkpoint(companyState.stage);
           }
         }
       };
@@ -865,7 +883,7 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
       await checkpoint('Starting bounded V1 worker pool');
       await Promise.all(Array.from({ length: Math.min(5, permittedIds.length || 1) }, () => worker()));
       await persistChain;
-      if (!activeJobs.has(jobId)) {
+      if (!isJobActive(jobId) || pausedForTransport) {
         await updateJob(jobId, {
           status: pausedForTransport ? 'RESOURCE_LIMITED' : 'STOPPED',
           current_stage: pausedForTransport ? 'Paused after repeated network failures; remaining companies stay queued' : job.current_stage,
@@ -881,7 +899,7 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
       console.error(`Fatal crash in V1 job loop for ${jobId}:`, err);
       await updateJob(jobId, { status: 'FAILED', error_message: String(err?.message || err), company_states: job.company_states, completed_companies: job.completed_companies, resource_usage: job.resource_usage }, true);
     } finally {
-      activeJobs.delete(jobId);
+      release();
     }
   })();
   runningTasks.add(task);
