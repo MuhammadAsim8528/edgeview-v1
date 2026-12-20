@@ -76,6 +76,12 @@ jobs:
       - run: node --import tsx server/tests/provider_diagnostic_payload.test.ts
       - run: node --import tsx server/tests/runtime_capability_recovery.test.ts
       - run: node --import tsx server/tests/batch_snapshot.test.ts
+      - name: Verify cancellation, checkpoint failure and restart with synthetic workers
+        run: node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs
+      - name: Validate generated DOCX parts and text
+        run: node --import tsx scripts/docx-xml.test.mjs
+      - name: Check CSV header oracle with synthetic columns only
+        run: python -B scripts/protected_reference.py --test-headers
       - run: node --import tsx server/tests/dotenv_test_isolation.test.ts
       - run: node --import tsx server/tests/v1_evidence_maintenance.test.ts
       - run: node --import tsx server/tests/raw_trade_warehouse.test.ts
@@ -83,6 +89,8 @@ jobs:
       - run: node scripts/verify-release-graph.mjs
       - run: npm run test:v1
       - run: npm run build
+      - name: Verify provider routing against the isolated built server
+        run: node scripts/provider-routing-acceptance.test.mjs
       - run: node scripts/build-identity-runtime.test.mjs
       - run: node scripts/telemetry-runtime.test.mjs
       - run: node scripts/history-production-runtime.test.mjs

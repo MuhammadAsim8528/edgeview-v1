@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 19,
+  "revision": 20,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-20T15:25:19.408Z",
+  "updated_at": "2026-12-20T15:26:49.253Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -332,7 +332,8 @@
         "Previous initial 3901 verified at PID 12336 build fc0807411e13da4128dd1addeecc6a168a057cabd1cd2991f1c35d1ecbc05bd6; no imported customer data existed at first boot",
         "Owner acceptance feedback remains to be captured in this ledger after personal workflows",
         "2026-12-20 Reproduced immediate stop/resume returning true before old worker drained. Fixed ownership and cancellation checks around retries, projection and completion. scripts/job-lifecycle.test.mjs passed 9.065 s with Node experimental module mocks: duplicate start, delayed result discarded after stop, no cancelled retry/profile mutation, resume with exactly 3 attempts, interrupted SQL reopen to PAUSED/pending and completed count retained. In-flight provider transport itself is not aborted.",
-        "2026-12-20 /root/runtime_qa backend: git show 1d218f6 -- server/job_manager.ts scripts/job-lifecycle.test.mjs and git show 1d218f6:server/job_manager.ts (filtered). Found early ownership release and manual-stop precedence. Lead reproduced before fix: overlapping restart returned true after injected checkpoint rejection. node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs exit 0 in 9.939s including gated sibling, stop during automatic pause, bounded retries, DB reopen. Synthetic checkpoint error expected."
+        "2026-12-20 /root/runtime_qa backend: git show 1d218f6 -- server/job_manager.ts scripts/job-lifecycle.test.mjs and git show 1d218f6:server/job_manager.ts (filtered). Found early ownership release and manual-stop precedence. Lead reproduced before fix: overlapping restart returned true after injected checkpoint rejection. node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs exit 0 in 9.939s including gated sibling, stop during automatic pause, bounded retries, DB reopen. Synthetic checkpoint error expected.",
+        "2026-12-20 Additional synthetic lifecycle checks: cancellation during backoff prevents dispatch of retry, leaves completed count zero and STOPPED after reopen. Permanent invalid-configuration error produces one attempt and failed company state retained after reopen. Node 24 experimental module mocks only in QA."
       ],
       "commits": [
         "8ebd824 latest QA build",
@@ -870,7 +871,8 @@
         "2026-12-20 After cleanup all exit 0: build 6.714s, release 8.507s, typecheck 8.179s, lint 6.401s, V1 11.763s, package 3.917s, verify 0.897s.",
         "2026-12-20 DOCX release gates passed seconds build 7.049, release 8.492, typecheck 8.109, lint 5.857, V1 13.288, package 4.361, verify 1.120 (144 files). Synthetic 3921 build 15f0e2f80b79182da2c672e9dc9de78faa143f93a7d78022c332c6209d4dced3.",
         "2026-12-20 Final isolated QA http://127.0.0.1:3921 PID 22616, build 2dff431c8837d28128ef608675661defe2146a33c1b4f2e2db38df7d8a936fb6. All exit 0 seconds build 6.833, release 8.553 (2 scripts), typecheck 10.583, lint 8.567, V1 13.101 (17 scripts), package 4.819, verify 1.398 (144 files). No paid calls. Real input and scratch rehashed unchanged after browser tests.",
-        "2026-12-20 Lead npm run gates passed at backend change, seconds: build 6.441, test:release 10.003 (2), typecheck 8.286, lint 6.269, test:v1 16.479 (17), package:windows 3.751, verify:package 0.957 (144 files). Synthetic http://127.0.0.1:3922 build 4efa883601ce538485c39eba6b6f120fd54b76ec8bace9e06473dbf7aa4d1ff3 built from 4410c10 with pending backend changes. Subsequent fixture-only changes independently tested. No previous QA port modified."
+        "2026-12-20 Lead npm run gates passed at backend change, seconds: build 6.441, test:release 10.003 (2), typecheck 8.286, lint 6.269, test:v1 16.479 (17), package:windows 3.751, verify:package 0.957 (144 files). Synthetic http://127.0.0.1:3922 build 4efa883601ce538485c39eba6b6f120fd54b76ec8bace9e06473dbf7aa4d1ff3 built from 4410c10 with pending backend changes. Subsequent fixture-only changes independently tested. No previous QA port modified.",
+        "2026-12-20 Lead Codex gpt-6.3-astra low, no paid audit agents. Windows CI offline gate wiring. Local PyYAML comparison confirmed exactly four new steps, routing after build, all prior steps and permissions unchanged. Executed locally: node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs 11.709s; node --import tsx scripts/docx-xml.test.mjs 0.601s (24 parts); python -B scripts/protected_reference.py --test-headers 0.172s (4 synthetic checks, no dataset); node scripts/provider-routing-acceptance.test.mjs 2.217s (mocked built child). All exit 0. No hosted jobs, push, deployment or live calls. No AWS or application-provider usage, estimated incremental provider spend USD 0, billing not queried; ChatGPT token/charge figures unavailable."
       ],
       "commits": [
         "f2fa822 contains gap",

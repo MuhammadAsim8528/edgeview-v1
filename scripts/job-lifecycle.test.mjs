@@ -14,6 +14,7 @@ Object.assign(process.env, {
 });
 globalThis.fetch = async () => { throw Error('offline'); };
 let attempts = 0;
+let failure = 'fetch failed';
 let gate;
 let sibling;
 let pause;
@@ -35,7 +36,7 @@ mock.module('../server/v1_engine.ts', { namedExports: {
     attempts++;
     if (gate) await gate.promise;
     return { id: 'synthetic-' + attempts, company_name, country, results: [], raw_records: [],
-      status: 'FAILED', timeline: [{ error: 'fetch failed' }] };
+      status: 'FAILED', timeline: [{ error: failure }] };
   },
 } });
 const jobs = await import('../server/job_manager.ts');
@@ -108,6 +109,20 @@ assert.equal(await jobs.runJobLoop(id), true);
 await until(async () => (await jobs.getJob(id)).status === 'COMPLETED');
 assert.equal(attempts, 4);
 assert.equal((await jobs.getJob(id)).completed_companies, 1);
+// Cancel after the first response, while the worker is sleeping before retry.
+const backingOff = await create();
+await jobs.runJobLoop(backingOff);
+await until(() => attempts === 5);
+await jobs.stopJob(backingOff);
+await until(async () => (await jobs.getJob(backingOff)).company_states.sample.stage === 'Stopped before result acceptance');
+assert.equal(attempts, 5, 'stop during backoff must suppress the next attempt');
+assert.equal((await jobs.getJob(backingOff)).completed_companies, 0);
+failure = 'Invalid provider configuration';
+const permanent = await create();
+await jobs.runJobLoop(permanent);
+await until(async () => (await jobs.getJob(permanent)).status === 'COMPLETED');
+assert.equal(attempts, 6, 'permanent failures must not retry');
+assert.equal((await jobs.getJob(permanent)).company_states.sample.status, 'failed');
 const interrupted = await create();
 const state = (await jobs.getJob(interrupted)).company_states;
 state.sample.status = 'processing';
@@ -117,6 +132,8 @@ await jobs.initializeJobsState();
 assert.equal((await jobs.getJob(interrupted)).status, 'PAUSED');
 assert.equal((await jobs.getJob(interrupted)).company_states.sample.status, 'pending');
 assert.equal((await jobs.getJob(id)).completed_companies, 1);
+assert.equal((await jobs.getJob(backingOff)).status, 'STOPPED');
+assert.equal((await jobs.getJob(permanent)).company_states.sample.status, 'failed');
 await jobs.stopJobsForShutdown();
 sql.resetDbInstanceForTests();
-console.log('PASS duplicate start, cancellation, stale result, bounded retry, resume, interrupted database reopen');
+console.log('PASS checkpoint drain, stop precedence, duplicate start, stale result, retry limits, stop during backoff, permanent failure, resume and database reopen');
