@@ -13,30 +13,40 @@
     "history": {
       "rows": 17612,
       "missing_required_fields": 0,
-      "nonzero_quantities": 17602
+      "nonzero_quantities": 17602,
+      "value_mismatches": 0
     },
     "restart_and_raw_api": {
       "rows": 17612,
       "unique_source_ids": 17612,
-      "build": "f006a094c751873a77ff1f22c35840d3e9606a7ec59a2e05a3cf666a42ebf580"
+      "build": "7113b9086a1db20ed3365ba6f1c666d93e8feca0c5525867de7aea9a44b3838a"
     },
     "grouped_api": {
       "grouped_rows": 6876,
       "contributors": 17612,
       "distinct_contributors": 17612,
-      "raw_count": 17612
+      "raw_count": 17612,
+      "aggregation_mismatches": 0
     },
     "raw_http_export": {
       "status": 200,
       "contract": "six-column presentation export, not a lossless source-byte export",
       "note": "Full 17,612-row API export is tested through actual /api/export with a file ID, not a direct function shortcut.",
       "rows": 17612,
-      "columns": 6
+      "columns": 6,
+      "filtered_rows": 5,
+      "value_mismatches": 0
     }
   },
-  "elapsed_ms": 27761,
+  "elapsed_ms": 35961,
   "original_sha256_after": "c85ba4919de8c9a615274183231fdcb713cb617cd6fb2623aa95f586344b4276",
   "independent_oracle": "scripts/dbf_source_oracle.py (Python stdlib byte-first decoder)",
+  "verified_facts": [
+    "All 722,092 source cells were compared with the independent Python oracle before and after restart.",
+    "History values matched every projected BE_LINK, BE_DATE, HS_CODE, item, party, country, amount, quantity, unit and agent field under the declared SQL projection.",
+    "Grouped contributors exactly equal the independent source-row ID set; grouped items, quantities and values match the named aggregation policy with zero mismatches. Expected aggregation is computed with the same declared policy, not independently proven shipment semantics.",
+    "HTTP 200 was required for full and filtered CSV exports; quoted CSV parsing reconciled every declared six-column cell value."
+  ],
   "limitations": [
     "Verified scope is the isolated deletion-free expconfig.nvl plus synthetic deleted/malformed fixtures, not every DBF variant or all customer datasets.",
     "USD/currency semantics require a source codebook/conversion rule; existing labels are not independently validated.",
