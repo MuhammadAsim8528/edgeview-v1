@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 12,
+  "revision": 13,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-20T14:49:22.571Z",
+  "updated_at": "2026-12-20T15:05:46.709Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -241,7 +241,8 @@
         "Redacted durable report at Temp/opencode/edgeview-source-reconciliation-report.json; no provider/network calls or confidential rows in report",
         "Hand-calculated adversarial grouping fixtures independently verify exact contributor occurrences, repeated products, equal-value ambiguity, blank-vs-zero and currency labels; not derived by invoking production grouping as oracle",
         "Lossless /api/files/:id/source-export verified exact original 15,095,093 DBF bytes and manifest; six-column presentation export remains separately labeled",
-        "UI source+provenance download available when immutable bytes exist; no provider calls or live mutation"
+        "UI source+provenance download available when immutable bytes exist; no provider calls or live mutation",
+        "2026-12-20 Independent protected-copy rerun: original and scratch before/after SHA256 c85ba4919de8c9a615274183231fdcb713cb617cd6fb2623aa95f586344b4276. No HTTP or provider use. Python DBF oracle vs in-process app, 17612 rows, 41 fields, 722092 cells, 789 duplicate occurrences, 140896 numeric blanks. Zero cell, ID, order, manifest, date, alias, FC-bucket Decimal total, contributor or partition differences. Preserved bytes matched. Raw and grouped presentation CSV parsed independently, zero roundtrip/text/rounded amount differences. CP1252 semantics remain provisional. Disposable Python SQLite backup compared reference records, not app recovery."
       ],
       "commits": [
         "2940b13 feat: reconcile imported trade records with source evidence",
@@ -642,7 +643,8 @@
       "verification_evidence": [
         "Audit: equal $100 lines remain $100 and unequal values summed; equal quantity 10 remains 10",
         "Same invoice with omitted bill number on one line splits into two groups",
-        "Committed cases establish implementation behavior, not business correctness"
+        "Committed cases establish implementation behavior, not business correctness",
+        "2026-12-20 6876 independent partitions matched, 206 repeated positive totals, 2 mixed FC-code groups, 93 distinct FC buckets, no mixed units. 298 quantity/value comparisons showed sub-millionth drift, zero differences at two decimals. No codebook or shipment rule inferred. Existing USD labeling remains unverified."
       ],
       "commits": [
         "4197b73",
@@ -747,7 +749,8 @@
         "Ported reviewed backup implementation and complete isolated suite passed: override/test-layout refusal, stale-lock safety, previous config/legacy state, external destinations, unsafe-path rejection and isolated SQLite/JSON/evidence restore",
         "Actual production snapshot verified 10,665 files/2,609,921,049 bytes, manifest SHA256 1d947787193ea226b132ce3a0b0ff9beca6c8a72b062002bd161588d33e12372",
         "Real snapshot restored into isolated QA storage, but current build reports schema 3 newer than supported schema 1 and refuses unsafe downgrade; original untouched",
-        "verify-runtime-backup.mjs included in Windows package build inputs"
+        "verify-runtime-backup.mjs included in Windows package build inputs",
+        "2026-12-20 Synthetic backup/restore suite passed 3.878 s and schema safety suite 0.609 s including version 3 rejection with original bytes unchanged. Previously recorded real snapshot v3 exceeds supported v1. No original backup reopened or migration performed."
       ],
       "commits": [
         "f2fa822 contains limitation"
@@ -1012,7 +1015,8 @@
         "Three idle health observations at 2026-12-20T09:15:48-59Z: PID stable, RSS 105.0→105.8 MB, CPU 0–0.95% of one core, disk 20.7GB free, system RAM 3.5→3.2GB free",
         "This is not a load/leak/capacity test",
         "Historical 100-request 39ms p95 is limited to health/companies/runtime on empty isolated server",
-        "DEC-004 permits local protected-copy testing only. No owner dataset used in synthetic acceptance."
+        "DEC-004 permits local protected-copy testing only. No owner dataset used in synthetic acceptance.",
+        "2026-12-20 Protected offline run 19.209 s including Python reference, parse 2619 ms, group 446 ms, both CSV projections 1773 ms, sampled Node RSS 371 MiB (not peak or combined). DBF and grouping fixtures passed 1.790/0.187 s."
       ],
       "commits": [
         "f2fa822 baseline"
