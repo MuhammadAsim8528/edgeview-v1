@@ -4,15 +4,11 @@
 // for report_type 'both'.
 
 import * as assert from 'assert';
-import fs from 'fs';
-import path from 'path';
 import JSZip from 'jszip';
 import ExcelJS from 'exceljs';
 import { processExportRequest } from '../export_manager';
 import { countPdfPages, extractPdfText, pdfTextContains } from './pdf_inspect';
 
-const SCRATCH = 'C:/Users/asimh/AppData/Local/Temp/opencode/edgeview_tests';
-fs.mkdirSync(SCRATCH, { recursive: true });
 
 const fixture: any[] = [
   {
@@ -84,7 +80,6 @@ async function main() {
   assert.ok(pdfTextContains(pdfText, 'ZETA PHARMA'), 'PDF missing company (uppercased)');
   assert.ok(pdfTextContains(pdfText, 'Ayesha Khan'), 'PDF missing leadership person');
   assert.ok(countPdfPages(pdfBuf) >= 1, 'PDF page count >= 1');
-  fs.writeFileSync(path.join(SCRATCH, 'contact_directory_export_importer.pdf'), pdfBuf);
 
   // PDF exporter title
   const pdfExp = await processExportRequest({
@@ -107,7 +102,6 @@ async function main() {
   assert.ok(docxXml.includes('Importer Name'), 'DOCX missing column header');
   assert.ok(docxXml.includes('Previous Exporters / Import History'), 'DOCX missing history header');
   assert.ok(docxXml.includes('ZETA PHARMA'), 'DOCX missing company');
-  fs.writeFileSync(path.join(SCRATCH, 'contact_directory_export.docx'), docxBuf);
 
   // CSV importer — 5 columns
   const csv = await processExportRequest({
@@ -119,7 +113,6 @@ async function main() {
     assert.ok(csvStr.includes(h), `CSV missing header: ${h}`);
   }
   assert.ok(csvStr.includes('Zeta Pharma (Pvt) Ltd'), 'CSV missing company');
-  fs.writeFileSync(path.join(SCRATCH, 'contact_directory_export.csv'), Buffer.from(csvStr, 'utf8'));
 
   // CSV exporter header
   const csvExp = await processExportRequest({
@@ -143,7 +136,6 @@ async function main() {
   for (const h of ['S.No', 'Importer Name', 'Previous Exporters / Import History']) {
     assert.ok(headers.includes(h), `XLSX missing header: ${h}`);
   }
-  fs.writeFileSync(path.join(SCRATCH, 'contact_directory_export.xlsx'), xlsxBuf);
 
   // 'both' + pdf -> ZIP of importer + exporter PDFs
   const both = await processExportRequest({
@@ -153,7 +145,6 @@ async function main() {
   const bothZip = await JSZip.loadAsync(assertBuffer(both.buffer, 1000, 'both PDF ZIP'));
   const pdfNames = Object.keys(bothZip.files).filter((n) => n.endsWith('.pdf'));
   assert.ok(pdfNames.length === 2, `both PDF: expected 2 pdf files, got ${pdfNames.length}`);
-  fs.writeFileSync(path.join(SCRATCH, 'contact_directory_export_both_pdf.zip'), both.buffer as Buffer);
 
   // 'both' + all -> ZIP with importer+exporter csv/xlsx/docx/pdf
   const allBoth = await processExportRequest({
@@ -167,7 +158,6 @@ async function main() {
     names.filter((n) => n.endsWith('.csv')).length +
     names.filter((n) => n.endsWith('.xlsx')).length;
   assert.ok(extCount === 8, `both ALL: expected 8 assets, got ${extCount}`);
-  fs.writeFileSync(path.join(SCRATCH, 'contact_directory_export_both_all.zip'), allBoth.buffer as Buffer);
 
   console.log('contact_directory_export OK');
 }
