@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 8,
+  "revision": 9,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
@@ -169,7 +169,7 @@
       "dependencies": [
         "EV-ENV-001"
       ],
-      "status": "blocked",
+      "status": "verification_pending",
       "acceptance_criteria": [
         "Existing application stopped normally before filesystem backup",
         "Effective storage paths captured without printing secrets",
@@ -179,13 +179,14 @@
       ],
       "verification_evidence": [
         "Owner explicitly requires verified backup before production-data changes",
-        "2026-12-20T09:41:33Z supported backup completed at C:\\Users\\asimh\\antigravity\\Pharma-AI-File-Viewer-2026-08-13-3b80f\\backups\\EdgeView-2026-12-20T09-41-33-028Z-88f4ce14-89ea-45b5-b704-5a73f7fdc502: 10,665 files, 2,609,921,049 bytes; stale-lock safeguard used, original not edited",
-        "Backup is not yet independently hash-verified/restored and remains inside the old installation root; do not treat as completed recovery",
-        "Development synthetic tests continue independently and do not mutate the reported production dataset"
+        "2026-12-20T09:41:33Z supported backup completed: 10,665 files, 2,609,921,049 bytes; stale-lock safeguard used, original not edited",
+        "Independent verify-runtime-backup passed all manifest/hash checks and isolated restore copy completed",
+        "Current latest build refuses schema 3 newer than supported schema 1; application-level restored runtime is not accepted"
       ],
       "commits": [],
       "blockers": [
-        "Current live 3901 not attached to original dataset/config; controlled attachment not yet approved/implemented",
+        "Application restore/schema compatibility decision required before production-data use",
+        "Current live 3901 remains on previous data/config; latest QA 3903 uses isolated synthetic storage",
         "Independent backup manifest verification and isolated restore still required"
       ]
     },
@@ -231,7 +232,10 @@
         "Deleted-record and malformed-structure regression passes physical identity and fail-closed behavior; original SHA256 unchanged after every run",
         "Redacted durable report at Temp/opencode/edgeview-source-reconciliation-report.json; no provider/network calls or confidential rows in report"
       ],
-      "commits": [],
+      "commits": [
+        "2940b13 feat: reconcile imported trade records with source evidence",
+        "f40382b test: strengthen independent source reconciliation"
+      ],
       "blockers": [
         "Verified scope is the isolated deletion-free expconfig.nvl plus synthetic deleted/malformed fixtures, not every DBF variant or all real customer datasets",
         "USD/currency semantics require a source codebook/conversion rule; existing labels remain unsupported",
@@ -716,7 +720,7 @@
         "EV-STORE-001",
         "OWNER-REMEDIATION-APPROVAL"
       ],
-      "status": "confirmed",
+      "status": "verification_pending",
       "acceptance_criteria": [
         "Backup covers effective override paths, legacy persistence when active, reset recovery material as policy requires, DB/evidence/uploads",
         "External destination selection and symlink/integrity checks",
@@ -724,16 +728,18 @@
         "Stopped-app restore and rollback proven on isolated realistic data; incomplete backups unusable"
       ],
       "verification_evidence": [
-        "Audit: pharma_db.json, config.prev.json and effective override paths omitted; backups remain under installation root",
-        "Existing backup manifest/copy integrity tests are useful but do not prove application-level restore",
-        "Qwen liaison backup suggestion not adopted without code/policy reconciliation"
+        "Ported reviewed backup implementation and complete isolated suite passed: override/test-layout refusal, stale-lock safety, previous config/legacy state, external destinations, unsafe-path rejection and isolated SQLite/JSON/evidence restore",
+        "Actual production snapshot verified 10,665 files/2,609,921,049 bytes, manifest SHA256 1d947787193ea226b132ce3a0b0ff9beca6c8a72b062002bd161588d33e12372",
+        "Real snapshot restored into isolated QA storage, but current build reports schema 3 newer than supported schema 1 and refuses unsafe downgrade; original untouched",
+        "verify-runtime-backup.mjs included in Windows package build inputs"
       ],
       "commits": [
         "f2fa822 contains limitation"
       ],
       "blockers": [
-        "Owner remediation approval",
-        "EV-AMB-003 credential backup policy decision"
+        "Application-level restore requires an explicit reviewed schema-compatibility/migration decision; not an approved database migration",
+        "Backup default includes protected config only under same Windows user DPAPI; no portable secret recovery claim",
+        "Restore of current real dataset remains blocked, not marked successful"
       ]
     },
     {
