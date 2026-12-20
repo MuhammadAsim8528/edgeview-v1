@@ -1070,9 +1070,11 @@
       ],
       "verification_evidence": [
         "2026-12-20 measurement: server.ts 2471 lines, 74 route registrations across 8 domains (health/diagnostics, files, companies, settings/ai, enrichment, export, logs, system/reports), exports nothing, imported by nothing, imports ~23 modules, no duplicate path+method registrations",
-        "2026-12-20 first extraction (commit pending): /api/logs/* (6 routes) extracted from server.ts into new server/routes/system.ts exporting express.Router; mounted via app.use('/api/logs', systemRouter); readRuntimeLogs import retained (still used by /api/diagnostics/bundle); listV1RunSummaries/getV1Run retained (still used by /api/enrich/activity-log). New contract test server/tests/system_routes.test.mjs added to test:v1: bounded arrays, immutable 409 clears, empty sync. typecheck, lint, test:v1 (20 scripts), build, test:release all green."
+        "2026-12-20 first extraction (commit 5c87b17): /api/logs/* (6 routes) extracted from server.ts into new server/routes/system.ts exporting express.Router; mounted via app.use('/api/logs', systemRouter); readRuntimeLogs import retained (still used by /api/diagnostics/bundle); listV1RunSummaries/getV1Run retained (still used by /api/enrich/activity-log). New contract test server/tests/system_routes.test.mjs added to test:v1: bounded arrays, immutable 409 clears, empty sync. typecheck, lint, test:v1 (20 scripts), build, test:release all green."
       ],
-      "commits": [],
+      "commits": [
+        "5c87b17"
+      ],
       "blockers": []
     },
     {
