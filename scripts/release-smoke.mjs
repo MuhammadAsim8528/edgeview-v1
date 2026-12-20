@@ -86,6 +86,9 @@ try {
   assert.equal(diagnostics.privacy.provider_responses, false);
   assert.equal(diagnostics.privacy.credentials, false);
   assert.equal(diagnostics.privacy.config_values, false);
+  assert.deepEqual(Object.keys(diagnostics.health.app).sort(), ['name', 'runtime_mode']);
+  assert.ok(diagnostics.logs.every(entry => Object.keys(entry).every(key => ['timestamp', 'level', 'subsystem'].includes(key))));
+  assert.ok(diagnostics.runtime.jobs.every(job => Object.keys(job).every(key => ['status', 'started_at'].includes(key))));
   assert.equal(diagnostics.health.app.name, 'edgeview');
   assert.ok(diagnostics.capabilities && diagnostics.runtime && Array.isArray(diagnostics.logs));
 

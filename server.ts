@@ -1643,15 +1643,17 @@ app.get('/api/runtime/state', async (req, res) => {
 app.get('/api/diagnostics/bundle', async (_req, res) => {
   try {
     const healthResponse = await fetch(`http://127.0.0.1:${PORT}/api/health`, { signal: AbortSignal.timeout(5000) });
-    const health = await healthResponse.json();
+    if (!healthResponse.ok) throw new Error('Health unavailable');
+    const { status, api_version, timestamp, uptime_seconds, app, database, providers } = await healthResponse.json();
+    const health = { status, api_version, timestamp, uptime_seconds, app: { name: app.name, runtime_mode: app.runtime_mode }, database, providers };
     const bundle = {
       format: 1,
       generated_at: new Date().toISOString(),
       privacy: { raw_trade_rows: false, evidence_contents: false, provider_responses: false, credentials: false, config_values: false },
       health,
       capabilities: buildV1Capabilities(buildV1ProviderReport()),
-      runtime: { resources: sampleResources(), build: runningBuild, jobs: listV1RunSummaries(20).map(summary => ({ id: summary.id, company_name: summary.company_name, country: summary.country, status: summary.status, started_at: summary.started_at })) },
-      logs: readRuntimeLogs(50),
+      runtime: { resources: sampleResources(), build: runningBuild, jobs: listV1RunSummaries(20).map(summary => ({ status: summary.status, started_at: summary.started_at })) },
+      logs: readRuntimeLogs(50).map(({ timestamp, level, subsystem }) => ({ timestamp, level, subsystem })),
     };
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Content-Disposition', getSafeContentDisposition(`edgeview-diagnostics-${new Date().toISOString().slice(0, 10)}.json`));

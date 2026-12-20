@@ -38,10 +38,9 @@ export function RuntimeResourcesPanel() {
   const [build, setBuild] = useState<BuildSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [pollErrorCount, setPollErrorCount] = useState(0);
+  const failures = useRef(0);
   const active = useRef<AbortController | null>(null);
-  const mounted = useRef(true);
-  const lastSampledAt = useRef('');
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refresh = useCallback(async () => {
     if (active.current) return;
     const controller = new AbortController(); active.current = controller;
@@ -53,40 +52,40 @@ export function RuntimeResourcesPanel() {
       if (result.ok && valid(result.data?.resources)) {
         const next = result.data.resources;
         setResources(next); setBuild(parseBuildSummary(result.data?.app?.build));
-        lastSampledAt.current = next.sampledAt;
-        setPollErrorCount(0);
+        failures.current = 0;
         setError(null);
       } else {
-        setPollErrorCount(count => count + 1);
+        failures.current++;
         setError('Resource measurements are unavailable. Previously loaded measurements may be stale.');
       }
     } catch {
       if (active.current === controller) {
-        setPollErrorCount(count => count + 1);
+        failures.current++;
         setError('Resource measurements could not be refreshed. Previously loaded measurements may be stale.');
       }
     } finally {
       clearTimeout(timeout);
-      if (active.current === controller) { active.current = null; setLoading(false); }
+      if (active.current === controller) {
+        active.current = null;
+        setLoading(false);
+        if (timer.current) clearTimeout(timer.current);
+        const poll = () => {
+          if (document.visibilityState === 'hidden') timer.current = setTimeout(poll, 3000);
+          else void refresh();
+        };
+        timer.current = setTimeout(poll, failures.current >= 3 ? 10000 : failures.current ? 5000 : 2000);
+      }
     }
   }, []);
   useEffect(() => {
-    mounted.current = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let running = false;
-    const schedule = (delay: number) => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(async () => {
-        if (!mounted.current) return;
-        if (document.visibilityState === 'hidden') { schedule(3000); return; }
-        if (!running) { running = true; await refresh(); running = false; }
-        if (mounted.current) schedule(pollErrorCount >= 3 ? 10000 : pollErrorCount > 0 ? 5000 : 2000);
-      }, delay);
-    };
     void refresh();
-    schedule(2000);
-    return () => { mounted.current = false; if (timer) clearTimeout(timer); const controller = active.current; active.current = null; controller?.abort(); };
-  }, [refresh, pollErrorCount]);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+      const controller = active.current;
+      active.current = null;
+      controller?.abort();
+    };
+  }, [refresh]);
   const rows = resources ? [
     ['Process CPU', resources.cpuPercent === null ? 'Unknown — refresh after one second' : `${resources.cpuPercent.toFixed(1)}%`],
     ['Process RAM (RSS)', mib(resources.rssBytes)], ['Heap used / total', `${mib(resources.heapUsedBytes)} / ${mib(resources.heapTotalBytes)}`],
