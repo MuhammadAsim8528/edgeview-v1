@@ -881,8 +881,17 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
       };
 
       await checkpoint('Starting bounded V1 worker pool');
-      await Promise.all(Array.from({ length: Math.min(5, permittedIds.length || 1) }, () => worker()));
+      const workers = Array.from({ length: Math.min(5, permittedIds.length || 1) }, () => worker());
+      try {
+        await Promise.all(workers);
+      } catch (error) {
+        // A failed checkpoint must not release the job while siblings can still publish.
+        cancelledJobs.add(jobId);
+        await Promise.allSettled(workers);
+        throw error;
+      }
       await persistChain;
+      if (cancelledJobs.has(jobId)) pausedForTransport = false;
       if (!isJobActive(jobId) || pausedForTransport) {
         await updateJob(jobId, {
           status: pausedForTransport ? 'RESOURCE_LIMITED' : 'STOPPED',
