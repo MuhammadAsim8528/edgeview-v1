@@ -22,7 +22,7 @@ discarding the existing release work. Canonical task state: docs/OUTSTANDING_WOR
   persisted projection/API/UI. Official-site discovery now follows relevant real
   links within the existing page budget. No autonomous planner reinstated.
 - Package manager/build: npm/package-lock; Vite frontend and esbuild Node bundle.
-  A tracked bun.lock also exists; npm is the demonstrated release authority.
+  The obsolete Bun lockfile was removed. npm is the release authority.
 
 ## Existing reusable infrastructure / dependencies
 
