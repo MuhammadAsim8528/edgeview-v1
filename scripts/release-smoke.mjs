@@ -158,6 +158,10 @@ try {
   assert.equal(grouped.rows[0].item, 'Tea, Rice');
   assert.equal(grouped.rows[0].total_fc_usd, 100);
   assert.equal((await jsonGet(shipmentRoute)).total_count, 4);
+  const byAlias = await jsonGet(shipmentRoute + '?group_shipments=true&country=Pakistan&importer=Alpha%20Co');
+  assert.equal(byAlias.total_count, 2);
+  assert.equal(byAlias.rows[0].total_fc_usd, 100);
+  assert.equal((await jsonGet(shipmentRoute + '?country=Pakistan')).total_count, 1);
 
   const exportRecords = [
     { id: 'chosen', Date: '2026-01-01', Importer: 'Chosen Company', Country: 'Niger', Exporter: 'Fixture Exporter', Item: 'Fixture Product', TOT_FC: 100 },

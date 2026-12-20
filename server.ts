@@ -6,7 +6,7 @@ import compression from 'compression';
 import { createServer as createViteServer } from 'vite';
 import { db } from './server/db';
 import { parseFile } from './server/parsers';
-import { normalizeRow, groupShipmentRows } from './shared/grouping';
+import { normalizeRow, groupShipmentRows, matchesTradeFilter } from './shared/grouping';
 import { computeSummary } from './server/summary';
 import { statsRouter } from './server/stats_router';
 import { uploadRouter } from './server/routes/upload';
@@ -400,11 +400,11 @@ app.get('/api/files/:id/data', (req, res) => {
     }
 
     if (countryFilter) {
-      rows = rows.filter((r) => String(r.Country || r.country || '').toLowerCase() === countryFilter);
+      rows = rows.filter((r) => matchesTradeFilter(String(r.Country || r.country || ''), countryFilter, 'country', isGrouped));
     }
 
     if (importerFilter) {
-      rows = rows.filter((r) => String(r.Importer || r.importer || '').toLowerCase() === importerFilter);
+      rows = rows.filter((r) => matchesTradeFilter(String(r.Importer || r.importer || ''), importerFilter, 'importer', isGrouped));
     }
 
     if (startDate || endDate) {

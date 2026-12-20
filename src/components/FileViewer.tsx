@@ -1,4 +1,4 @@
-import { normalizeRow, groupShipmentRows } from '../../shared/grouping';
+import { normalizeRow, groupShipmentRows, matchesTradeFilter } from '../../shared/grouping';
 import React, { useState, useMemo, useEffect } from 'react';
 import { safeFetchJson, fetchAllFileRows } from '../utils/safeFetch';
 import {
@@ -627,7 +627,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
       // Country Filter
       if (countryFilter) {
         const countryVal = String(getCellValue(row, { key: 'country', label: 'Country', actualCol: null }, fileColumns) || row['Country'] || '').toLowerCase();
-        if (countryVal !== countryFilter.toLowerCase()) {
+        if (!matchesTradeFilter(countryVal, countryFilter, 'country', isGrouped)) {
           return false;
         }
       }
@@ -635,7 +635,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
       // Importer Filter
       if (importerFilter) {
         const importerVal = String(getCellValue(row, { key: 'importer', label: 'Importer', actualCol: null }, fileColumns) || row['Importer'] || '').toLowerCase();
-        if (importerVal !== importerFilter.toLowerCase()) {
+        if (!matchesTradeFilter(importerVal, importerFilter, 'importer', isGrouped)) {
           return false;
         }
       }
@@ -661,7 +661,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
 
       return true;
     });
-  }, [processedData, productFilter, countryFilter, importerFilter, startDate, endDate, debouncedSearch, displayColumns, fileColumns]);
+  }, [processedData, isGrouped, productFilter, countryFilter, importerFilter, startDate, endDate, debouncedSearch, displayColumns, fileColumns]);
 
   // 3. Sorting
   const sortedRows = useMemo(() => {
@@ -1371,7 +1371,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
           <div className="p-3 bg-[#262626] border-t border-[#333333] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center space-x-3 text-xs text-[#9ca3af] font-mono">
               <span>
-                Page {currentPage} of {totalPages} ({sortedRows.length.toLocaleString()} items)
+                Page {currentPage} of {totalPages} ({effectiveTotalCount.toLocaleString()} items)
               </span>
 
               {/* Rows Per Page Selector */}

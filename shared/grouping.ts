@@ -47,6 +47,14 @@ function readQty(normR: Record<string, any>, row: Record<string, any>): number {
   return NaN;
 }
 
+export function matchesTradeFilter(value: string, filter: string, field: 'country' | 'importer', grouped: boolean): boolean {
+  if (value.trim().toLowerCase() === filter.trim().toLowerCase()) return true;
+  if (!grouped) return false;
+  const key = field === 'country' ? canonicalCountryIdentityKey : canonicalCompanyIdentityKey;
+  const expected = key(filter);
+  return Boolean(expected) && key(value) === expected;
+}
+
 export function groupShipmentRows(rows: Record<string, any>[]): Record<string, any>[] {
   const groupsMap = new Map<string, {
     count: number;
