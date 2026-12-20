@@ -237,3 +237,7 @@ A completion report should distinguish:
 - known limitations
 
 The objective is not to make EdgeView look sophisticated. The objective is to make its behavior reflect runtime truth.
+
+## 14. Durable engineering ledger
+
+`docs/ENGINEERING_LEDGER.json` is the sole authoritative cross-session requirements, remediation and verification ledger. Read and reconcile it at every provider/session transition and after each meaningful milestone. Do not treat session-only todos or historical Markdown reports as competing task authorities.

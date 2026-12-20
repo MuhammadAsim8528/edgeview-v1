@@ -259,12 +259,16 @@ export function transformFullDatasetRecords(records: any[]): Record<string, stri
       return null;
     };
 
-    const rawDate = getVal('BE_DATE', 'BE_DATE_1', 'be_date', 'BE_DT', 'shipment_date', 'SHIP_DATE', 'Date', 'date');
-    const rawImporter = getVal('IMPORTER', 'importer', 'importer_name', 'BUYER_NAME', 'Customer_Name', 'BUYER', 'CONSIGNEE', 'Importer');
-    const rawCountry = getVal('COUNTRY', 'country', 'ORIGIN', 'origin', 'country_name', 'Country');
-    const rawExporter = getVal('EXPORTER', 'exporter', 'exporter_name', 'SUPPLIER_NAME', 'Supplier_Name', 'SELLER', 'SUPPLIER', 'Exporter');
-    const rawItem = getVal('ITEM', 'item', 'product_name', 'Drug_Class', 'CAT_NUMBER', 'goods_description', 'Item');
-    const rawTotFc = getVal('TOT_FC', 'tot_fc', 'total_cost_usd', 'VAL_USD', 'Invoice_Value', 'Total Value (USD)', 'Total FC (USD)', 'total_fc_usd');
+    // Grouped rows retain the first source line's raw aliases for provenance.
+    // Prefer their explicit grouped projection so exports match the table;
+    // ungrouped records continue through the original raw-alias fallback.
+    const grouped = r._isGroupedRow === true;
+    const rawDate = grouped ? getVal('Date', 'date', 'BE_DATE', 'BE_DATE_1', 'be_date', 'BE_DT', 'shipment_date', 'SHIP_DATE') : getVal('BE_DATE', 'BE_DATE_1', 'be_date', 'BE_DT', 'shipment_date', 'SHIP_DATE', 'Date', 'date');
+    const rawImporter = grouped ? getVal('Importer', 'importer', 'IMPORTER', 'importer_name', 'BUYER_NAME', 'Customer_Name', 'BUYER', 'CONSIGNEE') : getVal('IMPORTER', 'importer', 'importer_name', 'BUYER_NAME', 'Customer_Name', 'BUYER', 'CONSIGNEE', 'Importer');
+    const rawCountry = grouped ? getVal('Country', 'country', 'COUNTRY', 'ORIGIN', 'origin', 'country_name') : getVal('COUNTRY', 'country', 'ORIGIN', 'origin', 'country_name', 'Country');
+    const rawExporter = grouped ? getVal('Exporter', 'exporter', 'EXPORTER', 'exporter_name', 'SUPPLIER_NAME', 'Supplier_Name', 'SELLER', 'SUPPLIER') : getVal('EXPORTER', 'exporter', 'exporter_name', 'SUPPLIER_NAME', 'Supplier_Name', 'SELLER', 'SUPPLIER', 'Exporter');
+    const rawItem = grouped ? getVal('Item', 'item', 'ITEM', 'product_name', 'Drug_Class', 'CAT_NUMBER', 'goods_description') : getVal('ITEM', 'item', 'product_name', 'Drug_Class', 'CAT_NUMBER', 'goods_description', 'Item');
+    const rawTotFc = grouped ? getVal('Total Value (USD)', 'Total FC (USD)', 'total_fc_usd', 'TOT_FC', 'tot_fc', 'total_cost_usd', 'VAL_USD', 'Invoice_Value') : getVal('TOT_FC', 'tot_fc', 'total_cost_usd', 'VAL_USD', 'Invoice_Value', 'Total Value (USD)', 'Total FC (USD)', 'total_fc_usd');
 
     return {
       'Date': formatDatasetDate(rawDate, r),

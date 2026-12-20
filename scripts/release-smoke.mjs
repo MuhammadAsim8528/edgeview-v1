@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
+import ExcelJS from 'exceljs';
 import { unusedTestPort } from './test-server-port.mjs';
+import { extractPdfText, pdfTextContains } from '../server/tests/pdf_inspect.ts';
 
 const port = Number(process.env.EDGEVIEW_RELEASE_TEST_PORT || await unusedTestPort());
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid isolated test port.');
@@ -162,6 +164,71 @@ try {
   assert.equal(byAlias.total_count, 2);
   assert.equal(byAlias.rows[0].total_fc_usd, 100);
   assert.equal((await jsonGet(shipmentRoute + '?country=Pakistan')).total_count, 1);
+
+  const groupedForExport = await jsonGet(shipmentRoute + '?group_shipments=true&country=Pakistan&importer=Alpha%20Co&search=Tea');
+  assert.equal(groupedForExport.total_count, 1);
+  assert.equal(groupedForExport.rows[0].ITEM, 'Tea', 'fixture must preserve the conflicting first raw item');
+  assert.ok([40, '40'].includes(groupedForExport.rows[0].TOT_FC), 'fixture must preserve the conflicting first raw value');
+  const groupedExportPayload = { dataset: 'files', title: 'Grouped Release Fixture', records: groupedForExport.rows, filenamePrefix: 'EdgeView_Grouped_QA' };
+  const assertGroupedCsv = csv => {
+    const rows = csv.trim().split('\r\n');
+    assert.equal(rows.length, 2, 'grouped CSV must contain one header and exactly one data row');
+    assert.equal(rows[1], '"01-01-2026","Alpha Co.","PK","Supplier","Tea, Rice","100.00"', 'grouped CSV must bind the grouped products and value to the same row');
+  };
+  const assertGroupedPdf = bytes => {
+    const text = extractPdfText(bytes);
+    const normalized = text.replace(/\s+/g, '');
+    assert.ok(normalized.includes('Tea,Rice100.00'), 'PDF must bind the grouped products and value to one row');
+    assert.ok(!normalized.includes('Tea40') && !normalized.includes('40.00'), 'PDF must not prefer the first raw line value');
+  };
+  const assertGroupedDocx = content => {
+    const texts = [...content.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map(match => match[1]);
+    assert.ok(texts.includes('Tea, Rice'), 'DOCX must preserve all grouped products');
+    assert.ok(texts.includes('100.00'), 'DOCX must preserve the grouped value');
+    assert.ok(!texts.includes('40.00') && !texts.includes('40'), 'DOCX must not contain the first raw line value');
+    assert.ok(texts.indexOf('100.00') > texts.indexOf('Tea, Rice'), 'DOCX must preserve row field order');
+  };
+  const assertGroupedXlsx = async bytes => {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(bytes);
+    assert.equal(workbook.worksheets.length, 1, 'grouped workbook must have exactly one worksheet');
+    const sheet = workbook.worksheets[0];
+    assert.deepEqual(sheet.getRow(1).values.slice(1).map(cell => cell?.text ?? cell), ['Date', 'Importer', 'Country', 'Exporter', 'Item', 'Total FC (USD)'], 'grouped workbook must retain the column/cell association');
+    assert.equal(sheet.actualRowCount, 2, 'grouped workbook must contain exactly one data row');
+    const row = sheet.getRow(2);
+    assert.equal(row.getCell(5).text, 'Tea, Rice', 'Item cell must contain the combined products');
+    assert.equal(row.getCell(6).text, '100.00', 'the same worksheet row must contain the grouped value');
+    assert.ok(![...row.values].includes('40') && ![...row.values].includes(40), 'the grouped worksheet row must not contain the first raw line value');
+  };
+  for (const format of ['csv', 'xlsx', 'docx', 'pdf', 'all']) {
+    const response = await fetch(`${base}/api/export`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...groupedExportPayload, format }) });
+    assert.equal(response.status, 200, `grouped export ${format}`);
+    assert.equal(response.headers.get('x-export-failed-formats'), null, `every grouped export format must succeed: ${format}`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (format === 'csv') assertGroupedCsv(bytes.toString('utf8'));
+    else if (format === 'xlsx') await assertGroupedXlsx(bytes);
+    else if (format === 'pdf') assertGroupedPdf(bytes);
+    else {
+      const archive = await JSZip.loadAsync(bytes);
+      if (format === 'all') {
+        for (const extension of ['csv', 'xlsx', 'docx', 'pdf']) {
+          const members = Object.entries(archive.files).filter(([member, data]) => !data.dir && member.endsWith(`.${extension}`));
+          assert.equal(members.length, 1, `ZIP must contain exactly one grouped ${extension} artifact`);
+          const [member, data] = members[0];
+          if (extension === 'csv') assertGroupedCsv(await data.async('string'));
+          else if (extension === 'xlsx') await assertGroupedXlsx(await data.async('nodebuffer'));
+          else if (extension === 'pdf') assertGroupedPdf(await data.async('nodebuffer'));
+          else {
+            const document = await JSZip.loadAsync(await data.async('nodebuffer'));
+            assertGroupedDocx(await document.file('word/document.xml').async('string'));
+          }
+        }
+      } else {
+        const document = await JSZip.loadAsync(bytes);
+        assertGroupedDocx(await document.file('word/document.xml').async('string'));
+      }
+    }
+  }
 
   const exportRecords = [
     { id: 'chosen', Date: '2026-01-01', Importer: 'Chosen Company', Country: 'Niger', Exporter: 'Fixture Exporter', Item: 'Fixture Product', TOT_FC: 100 },
