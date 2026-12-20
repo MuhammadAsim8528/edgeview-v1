@@ -12,6 +12,21 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from dbf_source_oracle import decode
 
+CSV_COLUMNS = ["Date", "Importer", "Country", "Exporter", "Item", "Total FC (USD)"]
+
+
+def header_diff(headers):
+    return int(headers != CSV_COLUMNS)
+
+
+if sys.argv[1:] == ["--test-headers"]:
+    assert not header_diff(CSV_COLUMNS.copy())
+    assert header_diff([name for name in CSV_COLUMNS if name != "Importer"])
+    assert header_diff(CSV_COLUMNS + ["Item"])
+    assert header_diff(CSV_COLUMNS[::-1])
+    print("PASS 4 CSV header checks")
+    sys.exit(0)
+
 data = json.load(sys.stdin, parse_float=Decimal)
 ref = decode(Path(sys.argv[1]))
 rows, groups = data["rows"], data["groups"]
@@ -96,14 +111,15 @@ for g in groups:
                                           != Decimal(g[alias]).quantize(Decimal(".01"), rounding=ROUND_HALF_UP))
             counts["group_policy_diff"] += abs(value - g[alias]) >= Decimal(".000001")
 counts["contributors_diff"] = sum(abs(contributors[k] - 1) for k in expected)
+counts["csv_exports_diff"] = abs(len(data["exports"]) - 2)
 for export, source in zip(data["exports"], (rows, groups)):
     reader = csv.reader(io.StringIO(export["csv"].lstrip("\ufeff"), newline=""))
-    headers = next(reader)
+    counts["csv_header_diff"] += header_diff(next(reader, []))
     records = list(reader)
     counts["csv_diff"] += abs(len(records) - len(source)) + abs(len(export["projection"]) - len(source))
     for record, view, row in zip(records, export["projection"], source):
         safe = lambda v: "'" + v if v.startswith(("=", "+", "-", "@", "\t", "\r")) else v
-        counts["csv_diff"] += record != [safe(view[k]) for k in headers]
+        counts["csv_diff"] += record != [safe(view[k]) for k in CSV_COLUMNS]
         for key in ("Importer", "Country", "Exporter", "Item"):
             counts["csv_text_diff"] += (row.get(key) or "N/A") != view[key]
         value = row.get("Total Value (USD)")

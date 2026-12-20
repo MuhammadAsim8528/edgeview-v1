@@ -12,7 +12,9 @@ fs.writeFileSync(requestLog, '[]', 'utf8');
 const port = await unusedTestPort();
 const base = `http://127.0.0.1:${port}`;
 const env = {
-  ...process.env,
+  ...Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+    /^(SystemRoot|WINDIR|PATH|PATHEXT|COMSPEC|USERPROFILE|HOME)$/i.test(key))),
+  TEMP: root, TMP: root, TMPDIR: root,
   PORT: String(port),
   HOST: '127.0.0.1',
   NODE_ENV: 'test',
@@ -28,16 +30,19 @@ const env = {
 const child = spawn(process.execPath, [
   '--import', pathToFileURL(path.resolve('server/tests/fixtures/provider-transport-mock.mjs')).href,
   'dist/server.cjs',
-], { cwd: process.cwd(), env, stdio: ['ignore', 'pipe', 'pipe'] });
-let stderr = '';
-child.stderr.on('data', chunk => { stderr += String(chunk); });
+], { cwd: process.cwd(), env, stdio: 'ignore' });
 const snapshot = () => {
   try { return JSON.parse(fs.readFileSync(requestLog, 'utf8') || '[]'); } catch { return []; }
 };
 const countBy = (requests, provider, model) => requests.filter(r => r.provider === provider && r.model === model).length;
 async function healthCheck() { const response = await fetch(`${base}/api/health`); assert.equal(response.status, 200); return response.json(); }
-async function waitForHealthCheck() { for (let i = 0; i < 120; i++) { try { return await healthCheck(); } catch { await new Promise(r => setTimeout(r, 250)); } } throw new Error(`provider test server did not start: ${stderr}`); }
-async function saveSettings(payload) { const response = await fetch(`${base}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); assert.equal(response.status, 200, JSON.stringify(payload)); return response.json(); }
+async function waitForHealthCheck() {
+  for (let i = 0; i < 120 && child.exitCode === null; i++) {
+    try { return await healthCheck(); } catch { await new Promise(r => setTimeout(r, 250)); }
+  }
+  throw new Error(`Provider fixture startup failed (exit: ${child.exitCode ?? 'timeout'})`);
+}
+async function saveSettings(payload) { const response = await fetch(`${base}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); assert.equal(response.status, 200, 'Synthetic settings save failed'); return response.json(); }
 async function runEnrichmentCheck() { const response = await fetch(`${base}/api/enrich/company`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company_name: 'Acme Pharma', country: 'Kenya' }) }); assert.equal(response.status, 200); return response.json(); }
 async function verifyProviderRouting() {
   assert.equal((await waitForHealthCheck()).app.pid, child.pid);
@@ -109,14 +114,9 @@ async function verifyProviderRouting() {
   for (const request of final) {
     if (request.provider === 'synthetic-dns') continue;
     assert.ok(!request.provider.startsWith('unexpected-'), request.provider);
-    assert.ok(
-      request.url.startsWith('https://provider.test/') ||
-      request.url.startsWith('https://api.groq.com/openai/v1/') ||
-      request.url.startsWith('https://google.serper.dev/') ||
-      request.url.startsWith('https://acme.example/'),
-      `no real external provider call allowed: ${request.url}`
-    );
-    assert.ok(!request.url.includes('integrate.api.nvidia.com'), 'real NVIDIA host must not be called');
+    assert.ok(['https://provider.test', 'https://api.groq.com', 'https://google.serper.dev',
+      'https://acme.example'].includes(request.origin), 'Unexpected provider origin');
+    assert.ok(Object.keys(request).every(key => ['origin', 'provider', 'model'].includes(key)));
   }
   console.log('PASS provider selection, transport model dispatch, fallback isolation and masked settings persistence');
 }

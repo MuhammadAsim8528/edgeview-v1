@@ -40,7 +40,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (url.startsWith('http://127.0.0.1:') || url.startsWith('http://localhost:')) {
     return nativeFetch(input, init);
   }
-  const baseRequest = { url, method: init.method || 'GET' };
+  const baseRequest = { origin: new URL(url).origin };
   const body = init.body ? JSON.parse(String(init.body)) : {};
   const chatContent = JSON.stringify(['Acme Pharma Kenya official website', 'Acme Pharma Kenya contact management leadership']);
   if (url === 'https://provider.test/v1/models') {
