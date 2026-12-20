@@ -21,7 +21,7 @@ try {
     links: [], metadata: {}, search_latency_ms: 1, status: 'success',
   };
   const html = '<a href="mailto:info@trustanchor.co.ke">Email</a><a href="tel:+254207658432">Call</a>'
-    + '<script type="application/ld+json">{"@type":"Organization","address":{"streetAddress":"22 Acacia Road","addressLocality":"Nairobi","addressCountry":"Kenya"},"employee":{"@type":"Person","name":"Jane Makori","jobTitle":"Managing Director"}}</script>';
+    + '<script type="application/ld+json">{"@type":"Organization","address":{"streetAddress":"22 Acacia Road","addressLocality":"Nairobi","addressCountry":"Kenya"},"employee":{"@type":"Person","name":"Jane Example","jobTitle":"Managing Director"}}</script>';
   base.results = [result, { ...result, id: 'official-page', provider: 'direct-http', html,
     text: 'Trustanchor Medical Limited Kenya Phone: +254207658432 Email: info@trustanchor.co.ke',
     links: ['https://www.linkedin.com/company/trustanchor-medical/'] }];
@@ -29,6 +29,28 @@ try {
   assert.equal(strong.website, 'https://trustanchor.co.ke');
   assert.ok(strong.addresses.length && strong.contact_persons.length && strong.social_links.length);
   persistV1Run(base);
+  const claimCompany = { company_name: 'Acme Pharmaceuticals', country: 'Kenya' };
+  const claimRun = {
+    ...base, ...claimCompany, id: 'run-trusted-claim', started_at: '2026-01-01T00:00:00.000Z',
+    identity_resolution: { official_domain: 'acme-pharmaceuticals.example', confidence: 'high' as const, candidates: [] },
+    results: [{ ...base.results[1], id: 'claim-result', run_id: 'run-trusted-claim', url: 'https://acme-pharmaceuticals.example/contact', text: 'Jane Example, Managing Director', html: '' }],
+    evidence_workspace: {
+      chunks: [{ id: 'claim-result-chunk-1', result_id: 'claim-result', url: 'https://acme-pharmaceuticals.example/contact', source_type: 'official' as const, text: 'Jane Example, Managing Director' }],
+      accepted_claims: [{ field: 'leader' as const, value: 'Jane Example', role: 'Managing Director', source_result_id: 'claim-result', source_url: 'https://acme-pharmaceuticals.example/contact', source_type: 'official' as const, quote: 'Jane Example, Managing Director' }], rejected_claims: [],
+    },
+  };
+  persistV1Run(claimRun);
+  const weakClaimRun = {
+    ...claimRun, id: 'run-weak-claim', started_at: '2026-02-01T00:00:00.000Z',
+    results: [{ ...base.results[1], id: 'weak-claim-result', run_id: 'run-weak-claim', text: 'Jane Example', html: '' }],
+    evidence_workspace: {
+      chunks: [{ id: 'weak-claim-result-chunk-1', result_id: 'weak-claim-result', url: 'https://acme-pharmaceuticals.example/contact', source_type: 'official' as const, text: 'Jane Example' }],
+      accepted_claims: [{ field: 'leader' as const, value: 'Jane Example', role: 'Chief Executive Officer', source_result_id: 'weak-claim-result', source_url: 'https://acme-pharmaceuticals.example/contact', source_type: 'official' as const, quote: 'Jane Example' }], rejected_claims: [],
+    },
+  };
+  persistV1Run(weakClaimRun);
+  const preservedTitle = projectHistoricalContactFields(weakClaimRun).contact_persons.find(person => person.name === 'Jane Example');
+  assert.equal(preservedTitle?.designation, 'Managing Director', 'a weaker current title-less projection must not erase a supported historical designation');
   for (let i = 0; i < 25; i += 1) persistV1Run({ ...base, id: `run-weak-history-${i}`, started_at: `2026-01-${String(i + 1).padStart(2,'0')}T00:00:00.000Z`, status: 'FAILED', results: [] });
   persistV1Run({ ...base, id: 'run-other-country', country: 'Uganda', results: [] });
   const projected = projectHistoricalContactFields({ ...base, id: 'run-current-weak', status: 'FAILED', started_at: '2026-10-19T00:00:00.000Z', results: [] });
@@ -36,7 +58,7 @@ try {
   assert.deepEqual(projected.emails_list, strong.emails_list);
   assert.deepEqual(projected.phones_list, strong.phones_list);
   assert.equal(projected.addresses[0].address, strong.addresses[0]);
-  assert.equal(projected.contact_persons[0].name, 'Jane Makori');
+  assert.equal(projected.contact_persons[0].name, 'Jane Example');
   assert.ok(projected.socials.some(item => /linkedin/.test(item.url)));
   const otherCountry = projectHistoricalContactFields({ ...base, id: 'run-uganda-weak', country: 'Uganda', results: [] });
   assert.equal(otherCountry.emails_list.length, 0, 'historical evidence must remain country-isolated');

@@ -6,6 +6,7 @@ import { isCountryCompatiblePhone } from './phone_country';
 import { canonicalEntityIdentityKey } from './company_identity';
 import { normalizeV1ContactOverlay } from '../shared/v1_contact_contract';
 import { OrderedFailureStreak } from './ordered_failure_tracker';
+import { validateV1Claim } from './v1_claims';
 
 const RESEARCH_PROVIDERS = ['serper', 'firecrawl', 'nvidia', 'groq', 'gemini', 'hunter', 'tavily', 'exa', 'linkup', 'apify'] as const;
 type ResearchProvider = typeof RESEARCH_PROVIDERS[number];
@@ -297,7 +298,11 @@ export function projectDeterministicContactFields(run: Pick<V1Run, 'company_name
     ...publicProfiles.map(result => String(result.url || '')),
     ...contactPages.flatMap(result => result.links || []),
   ].filter((url: string) => usefulSocialUrl(url, String(run.company_name || ''))).map(canonicalSocialUrl).filter(Boolean))].slice(0, 50);
-  const citedClaims = run.evidence_workspace?.accepted_claims || [];
+  // Persisted accepted_claims are proposals, not an admission bypass. Revalidate
+  // their retained chunk, result, URL, exact quote and independently cited role.
+  const citedClaims = (run.evidence_workspace?.accepted_claims || [])
+    .map(claim => validateV1Claim(claim, run.evidence_workspace?.chunks || []).accepted)
+    .filter(claim => claim !== undefined);
   const citedEmails = citedClaims.filter(claim => claim.field === 'email' && claim.source_type === 'official').map(claim => claim.value.toLowerCase()).filter(value => attributableEmail(value, officialDomain));
   const citedPhones = citedClaims.filter(claim => claim.field === 'phone' && claim.source_type === 'official').map(claim => claim.value).filter(value => validPhone(value) && isCountryCompatiblePhone(value, String(run.country || '')));
   const addresses = [...new Set([
@@ -317,11 +322,23 @@ export function projectDeterministicContactFields(run: Pick<V1Run, 'company_name
   }
   for (const claim of citedClaims.filter(item => item.field === 'leader' && Boolean(officialDomain))) {
     if (claim.source_type === 'linkedin' && /linkedin\.com\/(?:company|posts)\//i.test(claim.source_url)) continue;
-    const normalized = normalizeLeadershipPerson(claim.value, claim.role || '', companyName);
+      const normalized = (() => {
+        const person = String(claim.value || '').trim();
+        if (!claim.role) return plausiblePersonName(person)
+          ? { name: person, designation: '', key: person.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() }
+          : null;
+        // Do not reintroduce a title that validation deliberately removed from
+        // a role-prefixed/suffixed person value.
+        const withoutTitle = person.replace(/^(?:CEO|President|Chairman|Chairperson|Managing Director|General Manager|Director|Founder|Owner)\s+/i, '')
+          .replace(/\s+(?:CEO|President|Chairman|Chairperson|Managing Director|General Manager|Director|Founder|Owner)$/i, '').trim();
+        return normalizeLeadershipPerson(withoutTitle, claim.role, companyName);
+      })();
     if (!normalized) continue;
     const key = normalized.key;
     const role = normalized.designation;
-    if (!role && claim.source_type === 'official' && !/(?:team|management|board|leadership|director|chief|ceo|founder|md[-_ ]?(?:s[-_ ]?)?message|our[-_ ]people|who[-_ ]we[-_ ]are)/i.test(claim.source_url)) continue;
+    // A validated exact person quote is sufficient to retain a name with an
+    // unknown designation. The URL heuristic cannot decide that a person is
+    // absent from a generic contact page.
     if (claim.source_type === 'linkedin' && !LEADERSHIP_ROLE.test(role)) continue;
     const existing = leaderMap.get(key);
     const next = existing || { name: normalized.name, designation: role, source_url: claim.source_url };
@@ -339,7 +356,7 @@ export function projectDeterministicContactFields(run: Pick<V1Run, 'company_name
     });
     if (profile) leader.linkedin = String(profile.url);
   }
-  const contact_persons = [...leaderMap.values()].slice(0, 50);
+  const contact_persons = [...leaderMap.values()].map(person => ({ designation: '', ...person })).slice(0, 50);
   const finalEmails = [...new Set([...emails, ...citedEmails])].slice(0, 50);
   const finalPhones = [...new Set([...phones, ...citedPhones])].slice(0, 10);
   const website = officialDomain ? `https://${officialDomain}` : '';
@@ -383,7 +400,11 @@ export function projectHistoricalContactFields(run: V1Run) {
   const people = new Map<string, any>();
   for (const person of projections.flatMap((projection: any) => projection.contact_persons || [])) {
     const key = String(person?.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-    if (key && !people.has(key)) people.set(key, person);
+    if (!key) continue;
+    const existing = people.get(key);
+    // A weaker current title-less observation must not erase a supported
+    // historical designation or its evidence link.
+    if (!existing || (!existing.designation && person.designation)) people.set(key, existing ? { ...existing, ...person, designation: person.designation } : person);
   }
   const emails = strings('emails_list', 'email');
   const phones = strings('phones_list', 'phone');
@@ -399,7 +420,7 @@ export function projectHistoricalContactFields(run: V1Run) {
     website,
     social_links: [...new Set(strings('social_links').map(canonicalSocialUrl).filter(Boolean))].slice(0, 50),
     addresses: addresses.slice(0, 10), address: addresses[0] || '',
-    contact_persons: contactPersons,
+    contact_persons: contactPersons.map(person => ({ designation: '', ...person })),
     decision_makers: [], ceo: '',
     quality_status: website && hasChannel && hasOrganizationDetail ? 'COMPLETE' : website || hasChannel || hasOrganizationDetail ? 'PARTIAL' : 'NOT_FOUND',
     evidence: projections.flatMap((projection: any) => projection.evidence || []),
@@ -434,13 +455,10 @@ export async function hydrateV1ContactEnrichment(): Promise<number> {
     if (!contact) continue;
     try {
       const storedOverlay = JSON.parse(String(row.overlay_json || '{}'));
-      // Normalize old persisted field aliases/shapes exactly once at the
-      // storage boundary. Active UI/backend code sees only the V1 contract.
+      // Startup keeps the bounded historical projection. New enrichment must
+      // revalidate accepted claims before projection; never discard stronger
+      // historical or deterministic fields merely because this run is weaker.
       const overlay = normalizeV1ContactOverlay(storedOverlay);
-      // Startup must only hydrate the small persisted projection. Replaying
-      // multi-gigabyte immutable run history here kept port 3901 offline for
-      // minutes. A fresh enrichment reprojects the complete indexed history
-      // and persists the current schema without blocking application launch.
       Object.assign(contact, overlay, { edgeview_v1_run_id: row.run_id, last_updated: row.updated_at });
       if (String(row.company_id || '') !== String(contact.id || '')) {
         await persistV1ContactOverlay(String(contact.id), String(row.run_id || ''), overlay);

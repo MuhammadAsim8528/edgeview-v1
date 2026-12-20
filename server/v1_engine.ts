@@ -8,6 +8,7 @@ import { resolveOfficialDomain, type DomainResolution, sameDomainOrSubdomain } f
 import { externalizeV1RunForStorage, hydrateV1RunFromStorage } from './v1_blob_store';
 import { readProviderResponse, validateProviderEnvelope, providerSchemaError } from './provider_response';
 import { crawlOfficialPages } from './official_site_crawl';
+import { validateV1Claim } from './v1_claims';
 
 export type V1Status = 'pending' | 'success' | 'failed' | 'skipped';
 
@@ -760,15 +761,15 @@ async function extractStructuredEvidence(run: V1Run, profile: 'interactive' | 'b
         const claims = match ? JSON.parse(match[0])?.claims : undefined;
         if (!Array.isArray(claims)) throw providerSchemaError('AI extraction response lacks a claims array');
         for (const claim of Array.isArray(claims) ? claims : []) {
-          const chunk = batchChunks.find(item => item.id === claim?.source_chunk_id);
-          const field = cleanText(claim?.field) as 'address' | 'email' | 'phone' | 'leader';
-          const value = cleanText(claim?.value); const quote = cleanText(claim?.quote);
-          if (!chunk || !['address', 'email', 'phone', 'leader'].includes(field) || !value || !quote || !chunk.text.includes(quote) || !quote.toLowerCase().includes(value.toLowerCase()) || (chunk.source_type === 'linkedin' && field !== 'leader')) {
-            run.evidence_workspace.rejected_claims.push({ claim, reason: 'claim lacks an exact supporting quote in its cited evidence chunk' });
+          const validation = validateV1Claim(claim, run.evidence_workspace.chunks);
+          if (!validation.accepted) {
+            run.evidence_workspace.rejected_claims.push({ claim, reason: validation.reason || 'claim failed evidence validation' });
             continue;
           }
-          const accepted = { field, value, ...(claim?.role ? { role: cleanText(claim.role) } : {}), source_result_id: chunk.result_id, source_url: chunk.url, source_type: chunk.source_type, quote };
-          if (!run.evidence_workspace.accepted_claims.some(existing => existing.field === accepted.field && existing.value.toLowerCase() === accepted.value.toLowerCase())) run.evidence_workspace.accepted_claims.push(accepted);
+          const accepted = validation.accepted;
+          const duplicateIndex = run.evidence_workspace.accepted_claims.findIndex(existing => existing.field === accepted.field && existing.value.toLowerCase() === accepted.value.toLowerCase());
+          if (duplicateIndex < 0) run.evidence_workspace.accepted_claims.push(accepted);
+          else if (accepted.role && !run.evidence_workspace.accepted_claims[duplicateIndex].role) run.evidence_workspace.accepted_claims[duplicateIndex] = accepted;
         }
         run.timeline.push({ at: now(), stage: 'resolution', status: 'success', provider: provider.name, latency_ms: raw.latency_ms, message: `Evidence workspace batch ${batchIndex + 1}/${batches.length} processed` });
         batchSucceeded = true;

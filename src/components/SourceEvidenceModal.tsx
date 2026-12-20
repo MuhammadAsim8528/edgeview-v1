@@ -413,9 +413,9 @@ export const SourceEvidenceModal: React.FC<SourceEvidenceModalProps> = ({
                             <td className="px-3 py-2 font-bold text-[#10b981] font-mono">{ev.field}</td>
                             <td className="px-3 py-2">
                               <div className="font-semibold text-white font-mono break-all">{ev.value}</div>
-                              {ev.evidence_text && (
+                              {(ev.quote || ev.evidence_text) && (
                                 <div className="text-[10px] text-amber-200 italic bg-amber-950/20 p-2 rounded mt-1 border border-amber-800/30">
-                                  "{ev.evidence_text}"
+                                  "{ev.quote || ev.evidence_text}"
                                 </div>
                               )}
                             </td>
@@ -435,8 +435,8 @@ export const SourceEvidenceModal: React.FC<SourceEvidenceModalProps> = ({
                                 <span className="text-gray-500 italic">Direct API</span>
                               )}
                             </td>
-                            <td className="px-3 py-2 text-center font-bold text-emerald-400">
-                              Source-grounded
+                            <td className="px-3 py-2 text-center text-emerald-400">
+                              {(ev.quote || ev.evidence_text) ? 'Quoted evidence retained' : 'Quote not retained'}
                             </td>
                           </tr>
                         ))}

@@ -84,6 +84,7 @@ export interface SourceEvidence {
   source_type?: string;
   confidence?: number;
   evidence_text?: string;
+  quote?: string;
 }
 
 export interface IntelligenceClaim {
