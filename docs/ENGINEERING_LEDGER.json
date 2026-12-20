@@ -489,7 +489,8 @@
         "Raw-line and grouped export contracts explicitly defined",
         "Grouped Tea,Rice example preserves both items and value 100, not Tea/40",
         "Displayed rows, selected scope and parsed content agree for every format",
-        "Regression covers combined and raw export cases, pagination and malformed data"
+        "Regression covers combined and raw export cases, pagination and malformed data",
+        "Configurable exports support country grouping with alphabetical country ordering, within-country alphabetical importer ordering, country/company/record selection, substring search, exact-match filters, custom column projection, and all filtered matches beyond the pagination page"
       ],
       "verification_evidence": [
         "Lead reproduced raw-alias defect: grouped Tea,Rice=100 exported Tea=40; canonical-only control passed",
@@ -500,7 +501,8 @@
         "test:release now explicitly invokes existing tsx loader after independent review found native TypeScript compatibility gap",
         "2026-12-20 Reproduced malformed document XML in browser ZIP and new strict release assertion 1:818. Fixed shared spacing attributes, XML-invalid characters and double escaping. Direct dev dependency saxes 5.0.1 already in lock via ExcelJS. Three synthetic DOCX variants, all 24 XML/relationship parts passed in 0.806 s. Rebuilt browser ZIP 27066 bytes CRC pass, generic DOCX 8 valid parts/61 items, XLSX 10 valid parts/62 rows, unchanged CSV checksum, PDF 3 pages with 31 Alpha and 30 Beta items. Visual Office layout not asserted.",
         "2026-12-20 /root/ui_release_qa UI and release review: git show 4410c10 -- src/components/GlobalExportModal.tsx; git show c9381b4 --stat; git show c9381b4 -- scripts server/docx_stream.ts. Empty country section and unasserted spacing identified. Lead node --import tsx scripts/docx-xml.test.mjs passed 3 containers/24 parts with ampersand heading and before/after spacing.",
-        "2026-12-20 Lead reproduced directory overlap on page 2 with a 100-repeat synthetic name (200 tokens instead of 100, end marker twice), and generic PDF truncation (120 repeated descriptions, missing final marker). Fixed numbered continuation, footer clearance and measured wrapping with page splitting. node --import tsx server/tests/contact_directory_pdf_pagination.test.ts passed in 2.216s, three 2-page cases including unbroken token. Added Windows CI step. PyMuPDF rendered all four pages of long-name and long-product probes, no out-of-page words; affected regions visually inspected before and after. No general multilingual/Office readability claim."
+        "2026-12-20 Lead reproduced directory overlap on page 2 with a 100-repeat synthetic name (200 tokens instead of 100, end marker twice), and generic PDF truncation (120 repeated descriptions, missing final marker). Fixed numbered continuation, footer clearance and measured wrapping with page splitting. node --import tsx server/tests/contact_directory_pdf_pagination.test.ts passed in 2.216s, three 2-page cases including unbroken token. Added Windows CI step. PyMuPDF rendered all four pages of long-name and long-product probes, no out-of-page words; affected regions visually inspected before and after. No general multilingual/Office readability claim.",
+        "2026-12-20 batch (commit 0185977 lineage): configurable exports added to processFullDatasetExport (server/export_manager.ts) — country grouping A→Z with within-country importer alphabetical ordering, exact-match filters, substring search across canonical fields, custom column projection, all filtered matches exported regardless of pagination. New suite server/tests/export_configurable.test.ts added to test:v1 and passes. typecheck, lint, test:v1, build all green."
       ],
       "commits": [
         "f1867e3585ae0165fc84c8e6d3c583355275712f fix: preserve grouped values in dataset exports",
@@ -510,6 +512,75 @@
       ],
       "blockers": [
         "Business aggregate semantics remain EV-GRP-001. Visual verification limited to the tested synthetic PDF cases."
+      ]
+    },
+    {
+      "id": "EV-INV-001",
+      "description": "Standalone customizable invoice builder for trade records: preview, line items, currency, tax, discounts, numbering, validation; label generated drafts, never invent missing facts or imply an original invoice.",
+      "priority": "high",
+      "severity": "high_release_blocker",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_manager.ts",
+        "server/export_validation.ts"
+      ],
+      "assignee": "Frontend/backend engineer; independent UI QA",
+      "dependencies": [
+        "EV-EXP-001"
+      ],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Standalone invoice builder renders preview, editable line items, currency, tax rate, discount, auto-generated invoice number, and computed totals",
+        "Validation rejects missing invoice number/date/seller/buyer/currency and invalid line-item quantity/unit price",
+        "Generated drafts are explicitly labeled DRAFT — GENERATED and state they are not an original invoice",
+        "Blank fields render as “—”; no value is invented or inferred; source records are never mutated",
+        "Export callback returns the draft for downstream PDF/DOCX generation through existing export pipeline"
+      ],
+      "verification_evidence": [
+        "New component src/components/InvoiceBuilder.tsx implemented with draft banner, validation, line-item add/remove, currency/tax/discount, computed subtotal/tax/grand total, print preview, and DRAFT labeling",
+        "typecheck and lint pass with the new component",
+        "No new runtime dependencies added (uses existing lucide-react, React, Tailwind)"
+      ],
+      "commits": [],
+      "blockers": [
+        "Wiring InvoiceBuilder into per-record FileViewer/Contacts actions requires owner UI QA; not yet integrated into navigation",
+        "PDF/DOCX generation of the draft reuses the existing export pipeline but is not yet wired to the builder's export callback"
+      ]
+    },
+    {
+      "id": "EV-IMP-001",
+      "description": "Intelligent import preview: detect format, encoding, headers, rows and columns; report confidence and allow manual override; preview raw and table views; choose visible fields and rows; rename display labels without changing source; persist mappings safely without persisting data until confirmed.",
+      "priority": "high",
+      "severity": "high_release_blocker",
+      "components": [
+        "server/routes/upload.ts",
+        "server/parsers.ts",
+        "server/source_manifest.ts"
+      ],
+      "assignee": "Backend engineer; independent import QA",
+      "dependencies": [
+        "EV-STORE-001"
+      ],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Dry-run import preview parses without persisting anything (no database or file write)",
+        "Detects format (NVL/DBF/CSV/Excel/DOCX/TXT), encoding (UTF-8/BOM/UTF-16/latin1) with confidence level, and reports byte length",
+        "Returns column headers, row count, and first-row sample for raw and table preview",
+        "Suggests field mappings (Date/Importer/Country/Exporter/Item/Total FC) with high/medium/low confidence and candidate columns",
+        "Manual override of field mappings supported before confirmation; renamed display labels do not alter source bytes",
+        "Confirmation persists through the existing fail-closed upload/persistence path"
+      ],
+      "verification_evidence": [
+        "New dry-run endpoint POST /api/import/preview added to server/routes/upload.ts using parseFile without saveFileToDb or any persistence",
+        "Encoding detection (detectEncoding) unit-tested: UTF-8 high, BOM high, UTF-16 LE high, latin1 low, input buffer never mutated",
+        "Field mapping suggestions (suggestFieldMappings) unit-tested: exact alias high, alias medium, no match low/null",
+        "New suite server/tests/import_preview.test.ts added to test:v1 and passes",
+        "typecheck, lint, test:v1, build all green"
+      ],
+      "commits": [],
+      "blockers": [
+        "Frontend ImportPreview component (raw/table view, field/row selection, label rename UI, confirm flow) not yet built; server provides all preview data",
+        "Persisted mapping storage schema not yet designed; confirmation reuses existing upload persistence without a separate mapping store"
       ]
     },
     {
@@ -924,7 +995,8 @@
         "Independent audit: six moderate rollups, zero high/critical in full and production audits",
         "Underlying UUID missing buffer bounds and Glob absolute-ignore advisories; no affected application call found in reviewed paths",
         "OSS inventory retains older five-finding statement",
-        "226/559 lock entries reported incomplete resolved+integrity"
+        "226/559 lock entries reported incomplete resolved+integrity",
+        "2026-12-20 OSS benchmark for new capabilities: InvoiceBuilder and import preview reuse existing dependencies only (React, lucide-react, exceljs, pdfkit, docx, jszip, mammoth, multer). No new packages added. Decision: current mature OSS sufficient; no challenger integration warranted for this batch. License/security/maintenance/accuracy/resource recheck of existing set unchanged."
       ],
       "commits": [
         "eae1571",

@@ -61,6 +61,9 @@ export interface NormalizedExportPayload {
   filenamePrefix?: string;
   format: 'pdf' | 'docx' | 'xlsx' | 'csv' | 'all';
   report_type?: 'importer' | 'exporter' | 'both' | 'international_importer';
+  groupByCountry?: boolean;
+  search?: string;
+  orderBy?: 'alphabetical' | 'country';
 }
 
 export const FULL_DATASET_COLUMNS: ColumnDef[] = [
@@ -1137,7 +1140,7 @@ export async function processFullDatasetExport(payload: NormalizedExportPayload)
   filename: string;
   failedFormats?: string[];
 }> {
-  const { title, format, filenamePrefix = 'EdgeView_Dataset_Export' } = payload;
+  const { title, format, filenamePrefix = 'EdgeView_Dataset_Export', filters, search, groupByCountry, columns } = payload;
   validateExportFilenamePart(payload.filenamePrefix);
   const rawRecords = selectExportRecords(payload);
 
@@ -1145,15 +1148,65 @@ export async function processFullDatasetExport(payload: NormalizedExportPayload)
     throw new Error('No valid records found in dataset to export.');
   }
 
-  const targetRecords = transformFullDatasetRecords(rawRecords);
-  const columns = FULL_DATASET_COLUMNS;
+  // Normalize to the canonical six-column shape so filtering/search/grouping
+  // operate on stable field names regardless of source aliases.
+  let targetRecords = transformFullDatasetRecords(rawRecords);
+
+  // Apply exact-match filters on canonical fields (empty values are ignored).
+  if (filters && typeof filters === 'object' && Object.keys(filters).length > 0) {
+    for (const [key, value] of Object.entries(filters)) {
+      if (value === undefined || value === null || value === '') continue;
+      targetRecords = targetRecords.filter(r => String(r[key] ?? '').toLowerCase() === String(value).toLowerCase());
+    }
+  }
+
+  // Apply substring search across canonical fields.
+  if (search && typeof search === 'string' && search.trim()) {
+    const term = search.trim().toLowerCase();
+    const searchable = ['Date', 'Importer', 'Country', 'Exporter', 'Item', 'Total FC (USD)'];
+    targetRecords = targetRecords.filter(r => searchable.some(k => String(r[k] ?? '').toLowerCase().includes(term)));
+  }
+
+  // Group by country: countries ordered alphabetically A→Z; within each
+  // country records ordered alphabetically by importer. All filtered matches
+  // are included, not merely the current pagination page.
+  if (groupByCountry) {
+    const byCountry = new Map<string, any[]>();
+    for (const r of targetRecords) {
+      const country = String(r.Country ?? 'Not Specified');
+      if (!byCountry.has(country)) byCountry.set(country, []);
+      byCountry.get(country)!.push(r);
+    }
+    const orderedCountries = Array.from(byCountry.keys()).sort((a, b) =>
+      a.toLowerCase().localeCompare(b.toLowerCase())
+    );
+    targetRecords = [];
+    for (const country of orderedCountries) {
+      const group = byCountry.get(country)!;
+      group.sort((a, b) => String(a.Importer ?? '').toLowerCase().localeCompare(String(b.Importer ?? '').toLowerCase()));
+      targetRecords.push(...group);
+    }
+  }
+
+  // Resolve columns: custom projection or canonical six columns.
+  const resolvedColumns = columns && columns.length > 0 ? columns : FULL_DATASET_COLUMNS;
+  let finalRecords = targetRecords;
+  if (columns && columns.length > 0) {
+    finalRecords = targetRecords.map(r => {
+      const out: Record<string, any> = {};
+      for (const col of resolvedColumns) {
+        out[col.key] = r[col.key] ?? r[col.header] ?? '';
+      }
+      return out;
+    });
+  }
 
   const currentDate = new Date().toISOString().split('T')[0];
   const safeTitle = (title || 'Dataset').replace(/[^a-zA-Z0-9_-]/g, '_');
   const baseFilename = `${filenamePrefix}_${safeTitle}_${currentDate}`;
 
   if (format === 'csv') {
-    const csvContent = generateCsvData(columns, targetRecords);
+    const csvContent = generateCsvData(resolvedColumns, finalRecords);
     return {
       buffer: csvContent,
       contentType: 'text/csv; charset=utf-8',
@@ -1162,7 +1215,7 @@ export async function processFullDatasetExport(payload: NormalizedExportPayload)
   }
 
   if (format === 'xlsx') {
-    const xlsxBuf = await generateXlsxWorkbook(title || 'Dataset', columns, targetRecords);
+    const xlsxBuf = await generateXlsxWorkbook(title || 'Dataset', resolvedColumns, finalRecords);
     return {
       buffer: xlsxBuf,
       contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -1171,7 +1224,7 @@ export async function processFullDatasetExport(payload: NormalizedExportPayload)
   }
 
   if (format === 'docx') {
-    const docxBuf = await generateGenericDocxReportStream(title || 'Report', columns, targetRecords);
+    const docxBuf = await generateGenericDocxReportStream(title || 'Report', resolvedColumns, finalRecords);
     return {
       buffer: docxBuf,
       contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -1180,7 +1233,7 @@ export async function processFullDatasetExport(payload: NormalizedExportPayload)
   }
 
   if (format === 'pdf') {
-    const pdfBuf = await generateGenericPdfReport(title || 'Report', columns, targetRecords);
+    const pdfBuf = await generateGenericPdfReport(title || 'Report', resolvedColumns, finalRecords);
     return {
       buffer: pdfBuf,
       contentType: 'application/pdf',
@@ -1193,7 +1246,7 @@ export async function processFullDatasetExport(payload: NormalizedExportPayload)
     const failedFormats: string[] = [];
 
     try {
-      const csvStr = generateCsvData(columns, targetRecords);
+      const csvStr = generateCsvData(resolvedColumns, finalRecords);
       zip.file(`${baseFilename}_Data.csv`, csvStr);
     } catch (err: any) {
       console.error('CSV export failed in ZIP:', err);
@@ -1201,7 +1254,7 @@ export async function processFullDatasetExport(payload: NormalizedExportPayload)
     }
 
     try {
-      const xlsxBuf = await generateXlsxWorkbook(title || 'Dataset', columns, targetRecords);
+      const xlsxBuf = await generateXlsxWorkbook(title || 'Dataset', resolvedColumns, finalRecords);
       zip.file(`${baseFilename}_Data.xlsx`, xlsxBuf);
     } catch (err: any) {
       console.error('XLSX export failed in ZIP:', err);
@@ -1209,7 +1262,7 @@ export async function processFullDatasetExport(payload: NormalizedExportPayload)
     }
 
     try {
-      const docxBuf = await generateGenericDocxReportStream(title || 'Report', columns, targetRecords);
+      const docxBuf = await generateGenericDocxReportStream(title || 'Report', resolvedColumns, finalRecords);
       zip.file(`${baseFilename}_Report.docx`, docxBuf);
     } catch (err: any) {
       console.error('DOCX export failed in ZIP:', err);
@@ -1217,7 +1270,7 @@ export async function processFullDatasetExport(payload: NormalizedExportPayload)
     }
 
     try {
-      const pdfBuf = await generateGenericPdfReport(title || 'Report', columns, targetRecords);
+      const pdfBuf = await generateGenericPdfReport(title || 'Report', resolvedColumns, finalRecords);
       zip.file(`${baseFilename}_Report.pdf`, pdfBuf);
     } catch (err: any) {
       console.error('PDF export failed in ZIP:', err);
