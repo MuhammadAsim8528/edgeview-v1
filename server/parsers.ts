@@ -1,3 +1,4 @@
+import { createDbfSourceManifest, persistDbfSourceBytes, SourceDatasetManifest } from './source_manifest';
 import ExcelJS from 'exceljs';
 import mammoth from 'mammoth';
 import { checkTextColumnCount, TextParseBudget, TextParseLimitError, TEXT_PARSE_LIMITS } from './text_parse_budget';
@@ -9,6 +10,8 @@ export interface ParsedResult {
   raw_text?: string;
   doc_tables?: Array<{ title?: string; rows: string[][] }>;
   error?: string;
+  source_manifest?: SourceDatasetManifest;
+  source_byte_length?: number;
 }
 
 /**
@@ -233,9 +236,9 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
         .trim();
       const type = String.fromCharCode(buffer[offset + 11]);
       const len = buffer[offset + 16];
-      if (name) {
-        fields.push({ name, type, len });
-      }
+        if (name) {
+          fields.push({ name, type, len });
+        }
       offset += 32;
     }
 
@@ -261,16 +264,12 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
 
       for (const f of fields) {
         if (colOffset + f.len > recordBytes.length) break;
-        let valStr = recordBytes
-          .subarray(colOffset, colOffset + f.len)
-          .toString('latin1')
-          .replace(/[\0\r\n]/g, '')
-          .trim();
+        const rawBytes = recordBytes.subarray(colOffset, colOffset + f.len);
+        const rawText = rawBytes.toString('latin1');
+        const valStr = rawText.replace(/[\0\r\n]/g, '').trim();
         colOffset += f.len;
-
         if (f.type === 'N') {
-          const num = Number(valStr);
-          row[f.name] = isNaN(num) ? valStr : num;
+          row[f.name] = valStr === '' ? '' : (Number.isNaN(Number(valStr)) ? valStr : Number(valStr));
         } else {
           row[f.name] = valStr;
         }
@@ -491,7 +490,8 @@ export async function parseFile(
 
   // 1. NVL Files
   if (ext === 'nvl') {
-    // A) Try DBF Binary parsing first because customs .nvl files are DBF binary tables
+    // A) Binary customs NVL must pass structural validation before any text
+    // fallback. Legacy delimited text remains supported when no DBF signature exists.
     let dbfRes = { columns: [] as string[], rows: [] as Record<string, any>[] };
     try {
       dbfRes = parseDBFBuffer(buffer);
@@ -501,15 +501,24 @@ export async function parseFile(
 
     if (dbfRes.rows && dbfRes.rows.length > 0) {
       const normRows = normalizeRowsList(dbfRes.rows);
-      const colsSet = new Set<string>([...dbfRes.columns, 'Date', 'Country', 'Importer', 'Exporter', 'Total Value (USD)', 'Total FC (USD)', 'Item']);
-      return {
-        file_type: 'NVL',
-        columns: Array.from(colsSet),
-        rows: normRows,
-      };
-    }
+      const colsSet = new Set<string>([...dbfRes.columns, 'Date', 'Country', 'Importer', 'Exporter', 'Total Value (USD)', 'Total FC (USD)', 'Item', 'HS Code']);
+      const persistedManifest = persistDbfSourceBytes(buffer, createDbfSourceManifest(buffer));
+      const activeSourceRows = persistedManifest.rows.filter(row => !row.deleted);
+        normRows.forEach((row, index) => { row._source_row_id = activeSourceRows[index].source_row_id; });
+        return {
+          file_type: 'NVL',
+          columns: Array.from(colsSet),
+          rows: normRows,
+          source_manifest: persistedManifest,
+          source_byte_length: buffer.length,
+        };
+      }
 
-    // B) Text NVL parsing fallback
+    // B) Text NVL parsing fallback for legacy delimited text formats. If the
+    // input has a binary DBF signature, structural failure above is final.
+    if ([0x02, 0x03, 0x30, 0x31, 0x32, 0x43, 0x63, 0x83, 0x8b, 0xcb, 0xf5].includes(buffer[0]) && buffer.length >= 32) {
+      throw new Error('Invalid binary DBF/NVL structure; refusing text fallback.');
+    }
     let latin1Text = '';
     try {
       latin1Text = buffer ? buffer.toString('latin1') : '';
@@ -564,13 +573,18 @@ export async function parseFile(
   // 2. DBF Files
   if (ext === 'dbf') {
     const { columns, rows } = parseDBFBuffer(buffer);
-    const normRows = normalizeRowsList(rows);
-    const colsSet = new Set<string>([...columns, 'Date', 'Country', 'Importer', 'Exporter', 'Total Value (USD)', 'Total FC (USD)', 'Item']);
-    return {
-      file_type: 'DBF',
-      columns: Array.from(colsSet),
-      rows: normRows,
-    };
+      const normRows = normalizeRowsList(rows);
+      const colsSet = new Set<string>([...columns, 'Date', 'Country', 'Importer', 'Exporter', 'Total Value (USD)', 'Total FC (USD)', 'Item', 'HS Code']);
+      const sourceManifest = persistDbfSourceBytes(buffer, createDbfSourceManifest(buffer));
+      const activeSourceRows = sourceManifest.rows.filter(row => !row.deleted);
+      normRows.forEach((row, index) => { row._source_row_id = activeSourceRows[index].source_row_id; });
+      return {
+        file_type: 'DBF',
+        columns: Array.from(colsSet),
+        rows: normRows,
+        source_manifest: sourceManifest,
+        source_byte_length: buffer.length,
+      };
   }
 
   // 3. Excel Files (.xlsx, .xls)

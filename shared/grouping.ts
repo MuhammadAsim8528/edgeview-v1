@@ -58,7 +58,7 @@ export function matchesTradeFilter(value: string, filter: string, field: 'countr
 export function groupShipmentRows(rows: Record<string, any>[]): Record<string, any>[] {
   const groupsMap = new Map<string, {
     count: number;
-    items: Set<string>;
+    items: string[];
     date: string;
     country: string;
     importer: string;
@@ -66,6 +66,7 @@ export function groupShipmentRows(rows: Record<string, any>[]): Record<string, a
     tot_fc_values: number[];
     qty_values: number[];
     sampleRow: Record<string, any>;
+    contributors: string[];
   }>();
 
   for (const row of rows) {
@@ -94,7 +95,7 @@ export function groupShipmentRows(rows: Record<string, any>[]): Record<string, a
     if (!groupsMap.has(groupKey)) {
       groupsMap.set(groupKey, {
         count: 0,
-        items: new Set(),
+        items: [],
         date: dateVal,
         country: countryVal,
         importer: importerVal,
@@ -102,14 +103,17 @@ export function groupShipmentRows(rows: Record<string, any>[]): Record<string, a
         tot_fc_values: [],
         qty_values: [],
         sampleRow: normR,
+        contributors: [],
       });
     }
 
     const group = groupsMap.get(groupKey)!;
+    const sourceRowId = String(row._source_row_id || normR._source_row_id || '');
+    if (sourceRowId) group.contributors.push(sourceRowId);
 
     const itemVal = String(normR['Item'] || normR['ITEM'] || row['Item'] || '').trim();
     group.count++;
-    if (itemVal) group.items.add(itemVal);
+    if (itemVal) group.items.push(itemVal);
 
     const fcVal = normR['Total Value (USD)'] || normR['Total FC (USD)'] || normR['TOT_FC'] || row['Total Value (USD)'] || row['Total FC (USD)'];
     const numFc = Number(fcVal);
@@ -125,7 +129,7 @@ export function groupShipmentRows(rows: Record<string, any>[]): Record<string, a
 
   const groupedResult: Record<string, any>[] = [];
   for (const grp of groupsMap.values()) {
-    const combinedItems = Array.from(grp.items).join(', ');
+    const combinedItems = grp.items.join(', ');
 
     let totFc = 0;
     if (grp.tot_fc_values.length > 0) {
@@ -146,7 +150,10 @@ export function groupShipmentRows(rows: Record<string, any>[]): Record<string, a
     groupedResult.push({
       ...grp.sampleRow,
       _isGroupedRow: true,
+      _aggregationPolicy: 'REPEATED_VALUES_ASSUMED_SHIPMENT_TOTAL_V1',
+      _aggregationAmbiguous: true,
       _groupCount: grp.count,
+      _contributors: [...grp.contributors],
       Date: grp.date,
       Country: grp.country,
       Importer: grp.importer,

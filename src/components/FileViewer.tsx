@@ -1002,21 +1002,14 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
               if (file && onOpenExport) {
                 const baseName = file.name.replace(/\.[^/.]+$/, '');
                 let exportRecords = file.rows || [];
-                // In server-side pagination mode, file.rows is empty; fetch the
-                // complete dataset from the server so the export is not empty.
+                // Large server-side datasets are exported by file ID on the
+                // backend instead of posting all raw rows through the 5MB API.
                 if (exportRecords.length === 0) {
-                  try {
-                    const result = await fetchAllFileRows(file.id);
-                    if (!result.ok || !result.data) {
-                      window.alert(result.error || 'Could not load the complete dataset for export. Try again.');
-                      return;
-                    }
-                    exportRecords = result.data.rows;
-                  } catch (err) {
-                    console.warn('Failed to load full dataset for export:', err);
-                    window.alert('Could not load the complete dataset for export. Try again.');
-                    return;
-                  }
+                  onOpenExport({
+                    dataset: 'files', title: `${file.name} (Full Dataset)`, records: [],
+                    fileId: file.id, recordCount: effectiveTotalCount, filenamePrefix: `EdgeView_${baseName}_Full`,
+                  });
+                  return;
                 }
                 onOpenExport({
                   dataset: 'files',

@@ -22,6 +22,8 @@ export interface GlobalExportPayload {
   selectedRows?: any[];
   filters?: Record<string, any>;
   filenamePrefix?: string;
+  fileId?: string;
+  recordCount?: number;
 }
 
 export type ExportFormat = 'pdf' | 'docx' | 'xlsx' | 'csv' | 'all';
@@ -47,7 +49,7 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
 
   if (!isOpen || !payload) return null;
 
-  const totalRecords = payload.records ? payload.records.length : 0;
+  const totalRecords = payload.fileId ? (payload.recordCount || 1) : (payload.records ? payload.records.length : 0);
   const selectedCount = payload.selectedRows ? payload.selectedRows.length : 0;
   const effectiveCount = selectedCount > 0 ? selectedCount : totalRecords;
 
@@ -66,7 +68,8 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
       const requestBody = {
         dataset: payload.dataset,
         title: payload.title,
-        records: payload.records,
+        records: payload.fileId ? [] : payload.records,
+        file_id: payload.fileId,
         columns: payload.columns,
         selectedRows: payload.selectedRows,
         filters: payload.filters,

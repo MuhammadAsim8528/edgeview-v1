@@ -189,6 +189,12 @@ try {
   assert.equal(byAlias.rows[0].total_fc_usd, 100);
   assert.equal((await jsonGet(shipmentRoute + '?country=Pakistan')).total_count, 1);
 
+  const fullByFileId = await fetch(`${base}/api/export`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataset: 'files', file_id: uploadedId, format: 'csv', filenamePrefix: 'EdgeView_By_File' }) });
+  assert.equal(fullByFileId.status, 200, 'file-ID export must avoid a full browser-to-server row payload');
+  assert.match(await fullByFileId.text(), /Unicode Pharma/);
+  const missingFileExport = await fetch(`${base}/api/export`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataset: 'files', file_id: 'missing', format: 'csv' }) });
+  assert.equal(missingFileExport.status, 404, 'missing file export must not produce a wider dataset');
+
   const groupedForExport = await jsonGet(shipmentRoute + '?group_shipments=true&country=Pakistan&importer=Alpha%20Co&search=Tea');
   assert.equal(groupedForExport.total_count, 1);
   assert.equal(groupedForExport.rows[0].ITEM, 'Tea', 'fixture must preserve the conflicting first raw item');

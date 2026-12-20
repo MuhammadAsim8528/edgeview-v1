@@ -1776,6 +1776,12 @@ function sanitizeCSVCell(val: any): string {
 app.post('/api/export', async (req, res) => {
   try {
     const payload = req.body;
+    if (payload?.file_id) {
+      if (payload.dataset !== 'files' || typeof payload.file_id !== 'string' || payload.file_id.length > 200) return res.status(400).json({ error: 'Invalid dataset file export reference.', code: 'INVALID_EXPORT_REQUEST' });
+      const file = db.getFileById(payload.file_id);
+      if (!file) return res.status(404).json({ error: 'Dataset file not found.', code: 'EXPORT_FILE_NOT_FOUND' });
+      payload.records = file.rows || [];
+    }
     if (!payload || !payload.dataset || !payload.format) {
       return res.status(400).json({ error: 'Invalid export payload. Required: dataset and format.' });
     }

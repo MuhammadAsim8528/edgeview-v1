@@ -156,6 +156,9 @@ async function handleUpload(req: express.Request, res: express.Response) {
       summary,
       raw_text: parsed.raw_text,
       doc_tables: parsed.doc_tables,
+      source_manifest: parsed.source_manifest,
+      source_byte_length: parsed.source_byte_length,
+      source_row_ids: parsed.source_manifest?.rows.filter(row => !row.deleted).map(row => row.source_row_id),
     };
 
     // 7. Durable persistence must succeed before the in-memory dataset is
@@ -181,17 +184,17 @@ async function handleUpload(req: express.Request, res: express.Response) {
         `);
         for (const r of parsed.rows) {
           await stmt.run(
-            r.be_link || r['BE Link'] || '',
-            r.be_date || r['BE Date'] || '',
-            r.hs_code || r['HS Code'] || '',
+            r.be_link || r.BE_LINK || r['BE Link'] || '',
+            r.be_date || r.BE_DATE || r['BE Date'] || r.Date || '',
+            r.hs_code || r.HS_CODE || r['HS Code'] || '',
             r.item || r.Item || r.ITEM || '',
             r.importer || r.Importer || r.IMPORTER || r.BUYER || '',
             r.exporter || r.Exporter || r.EXPORTER || r.SUPPLIER || '',
             r.country || r.Country || r.COUNTRY || r.ORIGIN || '',
             typeof r['Total Value (USD)'] === 'number' ? r['Total Value (USD)'] : (typeof r['Total FC (USD)'] === 'number' ? r['Total FC (USD)'] : (typeof r.TOT_FC === 'number' ? r.TOT_FC : 0)),
-            typeof r.Qty === 'number' ? r.Qty : 0,
-            r.unit || r.Unit || r.UNIT || '',
-            r.agent_name || r['Agent Name'] || '',
+            typeof r.Qty === 'number' ? r.Qty : (typeof r.QTY === 'number' ? r.QTY : 0),
+            r.unit || r.UNT || r.Unit || r.UNIT || '',
+            r.agent_name || r.AGENT_NAME || r['Agent Name'] || '',
             originalName
           );
         }

@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "source_sha256": "c85ba4919de8c9a615274183231fdcb713cb617cd6fb2623aa95f586344b4276",
+  "isolated_storage": true,
+  "stages": {
+    "import": {
+      "rows": 17612,
+      "fields": 41,
+      "cells": 722092,
+      "source_ids": 17612,
+      "mismatches": 0
+    },
+    "history": {
+      "rows": 17612,
+      "missing_required_fields": 0,
+      "nonzero_quantities": 17602
+    },
+    "restart_and_raw_api": {
+      "rows": 17612,
+      "unique_source_ids": 17612,
+      "build": "f006a094c751873a77ff1f22c35840d3e9606a7ec59a2e05a3cf666a42ebf580"
+    },
+    "grouped_api": {
+      "grouped_rows": 6876,
+      "contributors": 17612,
+      "distinct_contributors": 17612,
+      "raw_count": 17612
+    },
+    "raw_http_export": {
+      "status": 200,
+      "contract": "six-column presentation export, not a lossless source-byte export",
+      "note": "Full 17,612-row API export is tested through actual /api/export with a file ID, not a direct function shortcut.",
+      "rows": 17612,
+      "columns": 6
+    }
+  },
+  "elapsed_ms": 27761,
+  "original_sha256_after": "c85ba4919de8c9a615274183231fdcb713cb617cd6fb2623aa95f586344b4276",
+  "independent_oracle": "scripts/dbf_source_oracle.py (Python stdlib byte-first decoder)",
+  "limitations": [
+    "Verified scope is the isolated deletion-free expconfig.nvl plus synthetic deleted/malformed fixtures, not every DBF variant or all customer datasets.",
+    "USD/currency semantics require a source codebook/conversion rule; existing labels are not independently validated.",
+    "Grouped business shipments and equal-value aggregation remain inferred and ambiguous, not verified business facts.",
+    "The six-column CSV is a presentation export; immutable source bytes are preserved separately.",
+    "The history numeric SQL projection does not fully preserve blank-versus-zero semantics; the source manifest is authoritative.",
+    "Encoding provenance is a documented CP1252 candidate, not independently proven for every high byte."
+  ]
+}

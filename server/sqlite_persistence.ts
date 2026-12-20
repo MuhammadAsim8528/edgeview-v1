@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { FileRecord } from './db';
+import type { SourceDatasetManifest } from './source_manifest';
 import { computeSummary } from './summary';
 import { getJsonPersistencePath, getJsonLegacyPersistencePath, isTestProcess } from './db_paths';
 
@@ -56,6 +57,9 @@ export interface UploadedFileRecord {
     summary?: any;
     raw_text?: string;
     doc_tables?: any[];
+    source_manifest?: SourceDatasetManifest;
+    source_byte_length?: number;
+    source_row_ids?: string[];
   };
 }
 
@@ -147,6 +151,9 @@ function readRecordsFromDisk(): UploadedFileRecord[] {
           summary: sum,
           raw_text: r.file_data?.raw_text || r.raw_text,
           doc_tables: r.file_data?.doc_tables || r.doc_tables,
+          source_manifest: r.file_data?.source_manifest,
+          source_byte_length: r.file_data?.source_byte_length,
+          source_row_ids: r.file_data?.source_row_ids,
         },
       };
     });
@@ -290,6 +297,9 @@ export async function saveFileToDb(fileRecord: FileRecord, fileHash: string, exp
       summary: fileRecord.summary || {},
       raw_text: undefined,
       doc_tables: fileRecord.doc_tables,
+      source_manifest: fileRecord.source_manifest,
+      source_byte_length: fileRecord.source_byte_length,
+      source_row_ids: fileRecord.source_row_ids,
     },
   };
 
@@ -328,6 +338,9 @@ export async function loadAllFilesFromDb(): Promise<FileRecord[]> {
       summary,
       raw_text: row.file_data?.raw_text,
       doc_tables: row.file_data?.doc_tables,
+      source_manifest: row.file_data?.source_manifest,
+      source_byte_length: row.file_data?.source_byte_length,
+      source_row_ids: row.file_data?.source_row_ids,
     };
   });
 }
