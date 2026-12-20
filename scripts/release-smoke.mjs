@@ -78,6 +78,17 @@ try {
   const badOrigin = await fetch(`${base}/api/health`, { headers: { Origin: 'https://evil.example' } });
   assert.equal(badOrigin.status, 403);
 
+  const diagnosticsResponse = await fetch(`${base}/api/diagnostics/bundle`);
+  assert.equal(diagnosticsResponse.status, 200, 'diagnostics bundle must be available locally');
+  const diagnostics = await diagnosticsResponse.json();
+  assert.equal(diagnostics.privacy.raw_trade_rows, false);
+  assert.equal(diagnostics.privacy.evidence_contents, false);
+  assert.equal(diagnostics.privacy.provider_responses, false);
+  assert.equal(diagnostics.privacy.credentials, false);
+  assert.equal(diagnostics.privacy.config_values, false);
+  assert.equal(diagnostics.health.app.name, 'edgeview');
+  assert.ok(diagnostics.capabilities && diagnostics.runtime && Array.isArray(diagnostics.logs));
+
   const sampleSeed = await fetch(`${base}/api/sample-data/seed`, { method: 'POST' });
   assert.equal(sampleSeed.status, 404, 'sample-data mutation must be unavailable in release mode');
 
