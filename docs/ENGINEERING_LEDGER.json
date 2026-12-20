@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 18,
+  "revision": 19,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-20T15:24:29.505Z",
+  "updated_at": "2026-12-20T15:25:19.408Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -86,6 +86,14 @@
       "decision": "Preserve all existing specialist roster entries and ledger assignments. Independent UI/browser, API/backend, data reconciliation, security/privacy, performance and release QA remain distinct responsibilities. Only the lead implements and writes. Bounded read-only review via existing orchestration, no recursive spawning, parallel writers, automatic paid fallback or repeated broad audits. Synthetic browser and deterministic offline scripts first. No real inputs or credentials to reviewers. Bedrock audit agents remain paused until current credit balance and actual pricing verified, owner grants a separate bounded AWS audit budget and an enforceable cap exists. DEC-004 USD 5 applies only to later application diagnostics. No push, merge, production change or other gate waived.",
       "evidence": [
         "Owner directive following 4410c10. Existing OpenCode roster preserved, historical sessions not resumed."
+      ]
+    },
+    {
+      "id": "DEC-006",
+      "date": "2026-12-20",
+      "decision": "Owner declined a separate AWS audit budget. No further Bedrock or paid audit-agent spend. Keep historical assignments and independent QA responsibilities. Continue local deterministic work and included ChatGPT or verified free-model review only, with no paid fallback. DEC-004 remains conditional and limited to subsequent live application diagnostics, never audit spend. No live provider calls in this batch.",
+      "evidence": [
+        "Owner direction following 4d7b1cf. Supersedes the pending AWS budget request in DEC-005."
       ]
     }
   ],
@@ -443,7 +451,8 @@
         "Bedrock amazon-bedrock/qwen.qwen3-coder-next completed in 52 seconds; executedModel not exposed, cost/quota unknown",
         "Windows x64, 8 CPUs, 16.9 GB total RAM, about 3.2 GB free, 22.3 GB disk free; current pressure initially high",
         "current Kimi model is amazon-bedrock/global.moonshotai.kimi-k3.1; no inference of unlimited access or zero actual billing",
-        "2026-12-20 Lead /root Codex gpt-6.3-astra low sole writer. Three native read-only reviewers, same inherited model and effort, 4 bounded assignments with no data or runtime access. T3 orchestrator_capabilities reported Codex; codex login status confirmed ChatGPT login. Estimated incremental AWS/application spend USD 0; actual invocations 0 for both, no billed statement queried. Agent token counts, remaining ChatGPT allowance and estimated/actual model charges unavailable. No Bedrock call or automatic fallback. Historical assignee strings are retained for attribution, not current model claims."
+        "2026-12-20 Lead /root Codex gpt-6.3-astra low sole writer. Three native read-only reviewers, same inherited model and effort, 4 bounded assignments with no data or runtime access. T3 orchestrator_capabilities reported Codex; codex login status confirmed ChatGPT login. Estimated incremental AWS/application spend USD 0; actual invocations 0 for both, no billed statement queried. Agent token counts, remaining ChatGPT allowance and estimated/actual model charges unavailable. No Bedrock call or automatic fallback. Historical assignee strings are retained for attribution, not current model claims.",
+        "2026-12-20 DEC-006: AWS audit authorization declined. Bedrock inactive, paid audit ceiling USD 0. No account lookup or billing action needed for ongoing offline work."
       ],
       "commits": [],
       "blockers": [
