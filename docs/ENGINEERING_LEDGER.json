@@ -366,14 +366,16 @@
         "Only active V1 providers requested: Serper, optional Hunter, NVIDIA and/or Groq",
         "Keys stored through local Settings using Windows DPAPI, never chat/Git/logs",
         "Masked configured state distinguished from verified authentication/quota",
-        "Individual tests explicitly budgeted before any live request"
+        "Individual tests explicitly budgeted before any live request",
+        "Subsequent (gated): bounded live routing test on isolated QA verifies selected primary dispatch, bounded ordered fallback, disabled-provider zero dispatch, duplicate request suppression, retries, cancellation, stale/late run isolation, restart persistence and preservation of previously verified facts; public company facts only, no confidential source rows; separately authorized before any live request"
       ],
       "verification_evidence": [
         "API at 2026-12-20T09:14:45Z: Serper/Hunter/NVIDIA/Groq configured=false, enabled=true; no live request made",
         "company/batch enrichment unavailable: Serper search is not configured",
         "AI query generation degraded; deterministic fallback available",
         "provider investigation ses_d6d4d3270ffeaYOflU54HfYND0",
-        "2026-12-20 batch (commit 2d14dd1): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock (server/tests/fixtures/provider-transport-mock.mjs) loaded into the isolated server child process via --import. The mock answers only an allowlisted provider-test host set and throws on any other outbound URL, so the run makes zero external calls and touches no paid service. Captured child-process requests verify NVIDIA/GROQ primary dispatch, fallback isolation, disabled-Groq suppression and masked settings persistence. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget."
+        "2026-12-20 batch (commit 2d14dd1): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock (server/tests/fixtures/provider-transport-mock.mjs) loaded into the isolated server child process via --import. The mock answers only an allowlisted provider-test host set and throws on any other outbound URL, so the run makes zero external calls and touches no paid service. Captured child-process requests verify NVIDIA/GROQ primary dispatch, fallback isolation, disabled-Groq suppression and masked settings persistence. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
+        "Owner reports NVIDIA, Groq, Serper and Hunter configured in isolated QA at http://127.0.0.1:3903/; prior masked settings indicated all present/enabled with NVIDIA primary. This is masked configured state only — NOT verified authentication or quota. No real provider request made in this offline batch."
       ],
       "commits": [
         "f2fa822",
@@ -383,7 +385,8 @@
         "Locate the separately reported existing environment and verify its masked provider state; do not request replacement keys unless genuinely missing/expired/inaccessible",
         "Hunter remains optional; confirm only its effective enabled state before any call",
         "Provider account quotas/cost limits require dashboard or provider-authorized evidence; local counters are not balances",
-        "Explicit minimal diagnostic budget is still required before live requests"
+        "Explicit minimal diagnostic budget is still required before live requests",
+        "Separate owner authorization and explicit budget required before any live routing test; masked configured state is not verified auth/quota"
       ]
     },
     {
@@ -476,7 +479,8 @@
         "Person and role separately bound to exact supporting evidence; unsupported designation remains unknown",
         "Persisted accepted_claims cannot bypass quote/chunk/source/URL checks",
         "Evidence UI shows actual quotes/linkage and acceptance/rejection/unknown states rather than unconditional source-grounded labels",
-        "Synthetic engine-to-profile adversarial cases pass; historical retention never upgrades unsupported facts"
+        "Synthetic engine-to-profile adversarial cases pass; historical retention never upgrades unsupported facts",
+        "Subsequent (gated): one deterministic validated profile projection with stable evidence/run/result/claim references and field-level source/date; dedup identical facts without losing supporting sources; unresolved conflicting claims exposed; progressive detail/pagination"
       ],
       "verification_evidence": [
         "Lead reproduced unsupported CEO title and orphaned persisted email before correction",
@@ -994,7 +998,8 @@
         "Before/after CPU/RSS/disk/network/provider/DB timings, repeated-cycle leaks and p95 latency",
         "Browser memory/responsiveness measured separately from Node",
         "Practical budgets derived from baseline; no arbitrary Panjiva-scale promise",
-        "DuckDB/Parquet or other warehouse candidate adopted only after actual Windows benchmark"
+        "DuckDB/Parquet or other warehouse candidate adopted only after actual Windows benchmark",
+        "Subsequent (gated): benchmark existing pipeline first; only if measured gaps warrant, compare Crawlee or Firecrawl Local and official registries/GLEIF as secondary corroboration on evidence precision, field coverage, latency, resource use and cost; paid challengers require owner approval; no architecture install/replace merely because suggested"
       ],
       "verification_evidence": [
         "Three idle health observations at 2026-12-20T09:15:48-59Z: PID stable, RSS 105.0→105.8 MB, CPU 0–0.95% of one core, disk 20.7GB free, system RAM 3.5→3.2GB free",
@@ -1006,7 +1011,8 @@
       ],
       "blockers": [
         "Isolated realistic data and owner-approved load duration/budget",
-        "No large-dataset acceptance target yet; EV-AMB-004"
+        "No large-dataset acceptance target yet; EV-AMB-004",
+        "Owner approval required before any paid challenger evaluation"
       ]
     },
     {
@@ -1033,12 +1039,14 @@
         "Independent authoritative-source truthsets measure identity/country/contact correctness, completeness, duplication and unsupported claims",
         "No validation by asking the original model whether it is correct",
         "Raw records, citations, failures, costs and abstention retained",
-        "Realistic business datasets and owner personal acceptance complete"
+        "Realistic business datasets and owner personal acceptance complete",
+        "Subsequent (gated): separately authorized live test bounded to public company facts — official website, offices, published organization-level business contact channels, public corporate roles and social links; distinguish verified / conflicting / not found / not checked; no confidential source rows transmitted; explicit budget approval before any live request"
       ],
       "verification_evidence": [
         "No live provider call made in this takeover",
         "Provider settings are unconfigured; previous 2026-10-20 checks are historical connectivity only",
-        "Current evidence-admission defects make live promotion unsafe until remediation"
+        "Current evidence-admission defects make live promotion unsafe until remediation",
+        "Isolated QA at http://127.0.0.1:3903/ reports NVIDIA, Groq, Serper and Hunter configured with masked settings present/enabled and NVIDIA primary — masked configured state only, NOT verified authentication or quota; no real provider request made in this offline batch"
       ],
       "commits": [],
       "blockers": [
