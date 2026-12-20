@@ -372,10 +372,12 @@
         "API at 2026-12-20T09:14:45Z: Serper/Hunter/NVIDIA/Groq configured=false, enabled=true; no live request made",
         "company/batch enrichment unavailable: Serper search is not configured",
         "AI query generation degraded; deterministic fallback available",
-        "provider investigation ses_d6d4d3270ffeaYOflU54HfYND0"
+        "provider investigation ses_d6d4d3270ffeaYOflU54HfYND0",
+        "2026-12-20 batch (commit 2d14dd1): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock (server/tests/fixtures/provider-transport-mock.mjs) loaded into the isolated server child process via --import. The mock answers only an allowlisted provider-test host set and throws on any other outbound URL, so the run makes zero external calls and touches no paid service. Captured child-process requests verify NVIDIA/GROQ primary dispatch, fallback isolation, disabled-Groq suppression and masked settings persistence. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget."
       ],
       "commits": [
-        "f2fa822"
+        "f2fa822",
+        "2d14dd1"
       ],
       "blockers": [
         "Locate the separately reported existing environment and verify its masked provider state; do not request replacement keys unless genuinely missing/expired/inaccessible",
@@ -1113,9 +1115,12 @@
       "verification_evidence": [
         "Existing bounded redacted logs/resource telemetry verified by source review and live settings display",
         "GitHub Student Sentry benefit advertised publicly; account entitlement unverified",
-        "No Sentry/PostHog activation or external error sent"
+        "No Sentry/PostHog activation or external error sent",
+        "2026-12-20 batch (commit 2d14dd1): /api/diagnostics/bundle endpoint and DiagnosticsCenter UI implemented. Release smoke against an isolated loopback server verifies privacy.raw_trade_rows, privacy.evidence_contents, privacy.provider_responses, privacy.credentials and privacy.config_values are all false; health, capabilities, runtime and logs are present; no credential values appear in the bundle. Loopback host guard fails closed on inherited non-loopback HOST. Diagnostics bundle is a verified stepping stone; full EV-HARD-001 remains pending on its dependencies and owner privacy/vendor approval."
       ],
-      "commits": [],
+      "commits": [
+        "2d14dd1"
+      ],
       "blockers": [
         "Local acceptance",
         "Owner privacy/vendor/budget approval and account configuration"
@@ -1300,6 +1305,7 @@
   "resource_notes": [
     "Provider billing, account credits, rate limits and subscription restrictions are not visible from local model catalogs. Only bounded execution success has been verified; no cost or unlimited-usage claim is made.",
     "OpenCode and T3 preserve thread/session evidence, but this JSON is the mission ledger. No custom agent/task database was created.",
-    "The source working tree was clean after runtime/read-only checks. Runtime logs, locks and first-run operational DB creation are expected application writes, not source edits."
+    "The source working tree was clean after runtime/read-only checks. Runtime logs, locks and first-run operational DB creation are expected application writes, not source edits.",
+    "2026-12-20 batch (commit 2d14dd1 on integration/v1-release, working tree clean): privacy-safe /api/diagnostics/bundle endpoint + DiagnosticsCenter UI and release-smoke privacy assertions; RuntimeResourcesPanel polling backoff (2s/5s/10s) with no-overlapping-requests mutex, abort and mounted cleanup; offline provider-routing acceptance test with repository-relative child-process fetch mock and zero external calls. Verified: typecheck, lint, test:v1 (all suites), build, test:release (release-smoke incl. diagnostics redaction + loopback-host), provider-routing-acceptance.test.mjs. Gaps: interactive React polling not covered by offline node suite (verified by inspection+build); EV-HARD-001/EV-PRV-001/EV-ACC-001 remain gated on dependencies, owner privacy/vendor approval and credentials. No production storage, credentials, paid service, live instance, branch or deploy touched."
   ]
 }
