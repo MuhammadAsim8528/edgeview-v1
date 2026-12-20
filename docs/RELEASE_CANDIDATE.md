@@ -18,3 +18,5 @@ The existing ExcelJS integration is retained with unzipper pinned to 0.12.5. Ful
 A local 100-request smoke at concurrency 12 recorded zero failures, 39 ms p95 and RSS from 119.4 to 122.8 MB on an empty isolated server. This measures health, companies and runtime state only. Live provider quality, interactive browser behavior and large warehouse capacity are outside this measurement.
 
 For updates, stop EdgeView, run the documented backup procedure and retain the prior ZIP. Extract to a fresh writable folder, verify the manifest before first launch and keep runtime data outside the distribution. Restore a matching backup if rolling back. Never unpack over a running installation.
+
+Chromium acceptance check on the production build: import three CSV lines for Alpha Co. in PK, Pakistan and AE, verify two shipments and the grouped footer count, turn grouping off and confirm the individual Rice line. In Contacts choose All companies and search for "Alpha Co, Pakistan". Only the Pakistan importer should appear. The default Researched filter excludes newly imported companies until a run exists.

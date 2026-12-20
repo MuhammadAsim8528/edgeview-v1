@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T08:14:45.569Z",
+  "generated_at": "2026-12-20T08:20:50.572Z",
   "backend": {
     "files": [
       "server.ts",
@@ -50,7 +50,7 @@
       "src/utils/countryNormalizer.ts"
     ],
     "count": 46,
-    "lines": 15166
+    "lines": 15174
   },
   "frontend": {
     "files": [
@@ -91,7 +91,7 @@
       "src/utils/telemetryFormat.ts"
     ],
     "count": 35,
-    "lines": 10644
+    "lines": 10659
   },
   "retired_inputs": 0,
   "archive": {
