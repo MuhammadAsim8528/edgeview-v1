@@ -18,5 +18,6 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx --no-install playwright install --with-deps chromium --only-shell
+      - run: node --import tsx --test server/tests/browser_safe_file_selection.test.ts
       - run: npm run build
       - run: node scripts/desktop-gui-smoke.mjs
