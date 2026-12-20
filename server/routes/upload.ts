@@ -214,13 +214,15 @@ async function handleUpload(req: express.Request, res: express.Response) {
           console.error('Failed to clean partial history_data upload state:', cleanupErr);
         }
       }
-      const code = dbErr?.code === 'DISK_FULL' ? 'DISK_FULL' : 'PERSISTENCE_WRITE_FAILED';
+      const code = dbErr?.code === 'PERSISTENCE_READ_FAILED' ? 'PERSISTENCE_READ_FAILED' : dbErr?.code === 'DISK_FULL' ? 'DISK_FULL' : 'PERSISTENCE_WRITE_FAILED';
       return res.status(507).json({
         success: false,
         code,
-        error: code === 'DISK_FULL'
-          ? 'EdgeView could not save the uploaded dataset because storage is full.'
-          : 'EdgeView could not durably save the uploaded dataset.',
+        error: code === 'PERSISTENCE_READ_FAILED'
+          ? 'EdgeView could not safely read the existing dataset database. Your original data was preserved; restore a verified backup before uploading.'
+          : code === 'DISK_FULL'
+            ? 'EdgeView could not save the uploaded dataset because storage is full.'
+            : 'EdgeView could not durably save the uploaded dataset.',
         recoverable: true,
         remediation: code === 'DISK_FULL' ? 'Free disk space and retry the upload.' : 'Check file permissions/storage health and retry.',
       });

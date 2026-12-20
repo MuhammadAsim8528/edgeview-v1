@@ -18,6 +18,8 @@ import {
   findFileByHash,
   deleteFileFromHistory,
   persistenceDatabaseExists,
+  getPersistenceReadError,
+  checkPersistenceHealth,
   isTestRecord,
 } from './server/sqlite_persistence';
 import {
@@ -221,7 +223,8 @@ app.use(['/api', '/upload', '/files'], (req, res, next) => {
 // Health Check — reports application/database/provider status without any
 // secret material and WITHOUT network calls, so it stays healthy (HTTP 200)
 // even when every provider is down or a provider circuit has tripped.
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
+  if (persistenceDatabaseExists()) await checkPersistenceHealth();
   const database: any = { status: 'ok', files: 0, persistence: false };
   try {
     database.files = db.files.size;
@@ -231,6 +234,11 @@ app.get('/api/health', (req, res) => {
     database.message = err?.message || 'Database status check failed';
   }
   database.operational = getOperationalDatabaseStatus();
+  const persistenceReadError = getPersistenceReadError();
+  if (persistenceReadError) {
+    database.status = 'degraded';
+    database.persistence_error = { code: persistenceReadError.code, message: 'Existing dataset persistence could not be read safely. Uploads are blocked; preserve it and restore a verified backup.' };
+  }
   if (database.operational.status !== 'ok') database.status = 'degraded';
 
   let settings: ReturnType<typeof getAppSettings>;
@@ -2539,7 +2547,14 @@ async function startServer() {
   // apparently empty installation through the persistence recovery catch.
   protectStoredCredentialsAtStartup();
   try {
-    const loadedFiles = await loadAllFilesFromDb();
+    let loadedFiles: Awaited<ReturnType<typeof loadAllFilesFromDb>> = [];
+    try {
+      loadedFiles = await loadAllFilesFromDb();
+    } catch (dbErr) {
+      // Preserve the read failure for health and uploads, but do not skip
+      // unrelated operational contact/job recovery on the same installation.
+      console.error('Failed to initialize dataset persistence on startup:', dbErr);
+    }
     const persistedIds = new Set(loadedFiles.map((f) => f.id));
     const firstBoot = !persistenceDatabaseExists();
 
@@ -2585,6 +2600,8 @@ async function startServer() {
     }
   } catch (dbErr) {
     console.error('Failed to initialize SQLite persistence on startup:', dbErr);
+    // loadAllFilesFromDb records PERSISTENCE_READ_FAILED for health reporting;
+    // operational SQL failures already have their own degraded status.
   }
 
   // Handle unmapped API routes with JSON 404 so they don't fall through to SPA HTML
@@ -2619,7 +2636,11 @@ async function startServer() {
   // Re-attach error handler after Vite/Static middleware to catch any late exceptions
   app.use(globalErrorHandler);
 
-  const HOST = process.env.HOST || '127.0.0.1';
+  const configuredHost = String(process.env.HOST || '127.0.0.1').trim();
+  if (configuredHost !== '127.0.0.1' && configuredHost !== 'localhost' && configuredHost !== '::1') {
+    throw new Error(`EdgeView production must bind to loopback, not HOST=${configuredHost || '(empty)'}. Set HOST=127.0.0.1.`);
+  }
+  const HOST = configuredHost;
   const server = app.listen(PORT, HOST, () => {
     console.log(`Pharma AI EdgeView backend listening on http://${HOST}:${PORT}`);
     console.log(JSON.stringify({

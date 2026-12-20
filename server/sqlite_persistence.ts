@@ -9,6 +9,34 @@ function getJsonPaths(): { main: string; legacy: string } {
   return { main: getJsonPersistencePath(), legacy: getJsonLegacyPersistencePath() };
 }
 
+let persistenceReadError: PersistenceReadError | null = null;
+let checkedPersistencePath = '';
+let checkedPersistenceFingerprint = '';
+
+export function getPersistenceReadError(): PersistenceReadError | null {
+  return persistenceReadError;
+}
+
+export async function checkPersistenceHealth(): Promise<PersistenceReadError | null> {
+  const { main, legacy } = getJsonPaths();
+  const target = fs.existsSync(main) ? main : legacy && fs.existsSync(legacy) ? legacy : null;
+  if (!target) {
+    persistenceReadError = null;
+    checkedPersistencePath = '';
+    checkedPersistenceFingerprint = '';
+    return null;
+  }
+  const stat = fs.statSync(target);
+  const fingerprint = `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+  if (target === checkedPersistencePath && fingerprint === checkedPersistenceFingerprint) return persistenceReadError;
+  try {
+    await getHistoryFilesFromDb();
+    return null;
+  } catch (error) {
+    return error instanceof PersistenceReadError ? error : persistenceReadError;
+  }
+}
+
 export interface UploadedFileRecord {
   id: string;
   file_name: string;
@@ -79,15 +107,19 @@ function readRecordsFromDisk(): UploadedFileRecord[] {
   const { main, legacy } = getJsonPaths();
   try {
     const targetPath = fs.existsSync(main) ? main : legacy && fs.existsSync(legacy) ? legacy : null;
+    persistenceReadError = null;
 
-    if (!targetPath) return [];
+    if (!targetPath) {
+      persistenceReadError = null;
+      return [];
+    }
     const raw = fs.readFileSync(targetPath, 'utf-8');
-    if (!raw.trim()) return [];
+    if (!raw.trim()) throw new Error('Existing dataset persistence is empty; refusing to replace it with a new dataset.');
 
     const items = JSON.parse(raw);
-    if (!Array.isArray(items)) return [];
+    if (!Array.isArray(items)) throw new Error('Existing dataset persistence is not an array; refusing to replace it with a new dataset.');
 
-    return items.map((r: any, idx: number) => {
+    const records = items.map((r: any, idx: number) => {
       const fName = r.file_name || r.filename || r.name || 'uploaded_file';
       const fId = r.id || r.file_id || r.fileId || `file-persisted-${idx + 1}`;
       const recordSource = resolveDatasetSource({ id: fId, file_name: fName, source: r.source, provenance_version: r.provenance_version });
@@ -118,22 +150,38 @@ function readRecordsFromDisk(): UploadedFileRecord[] {
         },
       };
     });
+    const stat = fs.statSync(targetPath);
+    checkedPersistencePath = targetPath;
+    checkedPersistenceFingerprint = `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+    persistenceReadError = null;
+    return records;
   } catch (err) {
     console.error('Failed to read persistence DB from disk:', err);
-    // Back up the unreadable file instead of silently returning [] and later
-    // overwriting the only copy of the data. Mirrors the sqlite.ts corrupt-DB
-    // backup pattern so a corrupt JSON DB is never lost.
-    try {
-      const targetPath = fs.existsSync(main) ? main : legacy && fs.existsSync(legacy) ? legacy : null;
-      if (targetPath) {
-        const backupPath = `${targetPath}.corrupt.${Date.now()}`;
-        fs.renameSync(targetPath, backupPath);
-        console.warn(`Corrupted persistence DB backed up to ${backupPath}`);
-      }
-    } catch (backupErr) {
-      console.error('Failed to back up corrupted persistence DB file:', backupErr);
+    // Existing unknown data must remain in place. Never convert a damaged or
+    // unfamiliar store into an empty array that a later upload can overwrite.
+    const failedPath = fs.existsSync(main) ? main : legacy && fs.existsSync(legacy) ? legacy : null;
+    if (failedPath) {
+      const stat = fs.statSync(failedPath);
+      checkedPersistencePath = failedPath;
+      checkedPersistenceFingerprint = `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+    } else {
+      checkedPersistencePath = '';
+      checkedPersistenceFingerprint = '';
     }
-    return [];
+    persistenceReadError = err instanceof PersistenceReadError
+      ? err
+      : new PersistenceReadError('EdgeView cannot safely read the existing dataset database. Preserve it and restore a verified backup before uploading.', err);
+    throw persistenceReadError;
+  }
+}
+
+export class PersistenceReadError extends Error {
+  code = 'PERSISTENCE_READ_FAILED' as const;
+  cause?: unknown;
+  constructor(message: string, cause?: unknown) {
+    super(message);
+    this.name = 'PersistenceReadError';
+    this.cause = cause;
   }
 }
 

@@ -81,6 +81,10 @@ try {
   const sampleSeed = await fetch(`${base}/api/sample-data/seed`, { method: 'POST' });
   assert.equal(sampleSeed.status, 404, 'sample-data mutation must be unavailable in release mode');
 
+  const jsonGet = async route => {
+    const response = await fetch(`${base}${route}`);
+    assert.equal(response.status, 200, route); return response.json();
+  };
   const malformedUpload = new FormData();
   malformedUpload.append('file', new Blob(['not an xlsx archive']), 'malformed.xlsx');
   const malformedResponse = await fetch(`${base}/api/files/upload`, { method: 'POST', body: malformedUpload });
@@ -99,6 +103,19 @@ try {
   assert.equal(Object.hasOwn(wideBody, 'details'), false);
   assert.deepEqual(await (await fetch(`${base}/api/files`)).json(), filesBeforeWide, 'rejected expansion must not persist a partial file');
 
+  const invalidPersistence = path.join(testRoot, 'persistence.json');
+  const invalidOriginal = '{"customer":"preserve"}';
+  fs.writeFileSync(invalidPersistence, invalidOriginal, 'utf8');
+  const invalidHealth = await jsonGet('/api/health');
+  assert.equal(invalidHealth.database.status, 'degraded', 'invalid existing persistence must degrade health');
+  const rejectedUpload = new FormData();
+  rejectedUpload.append('file', new Blob(['Importer\nExample']), 'rejected-existing-store.csv');
+  const rejectedResponse = await fetch(`${base}/api/files/upload`, { method: 'POST', body: rejectedUpload });
+  assert.equal(rejectedResponse.status, 507, 'unknown existing persistence must reject rather than overwrite an upload');
+  assert.equal((await rejectedResponse.json()).code, 'PERSISTENCE_READ_FAILED', 'the upload error must identify a preservation/read failure, not a write failure');
+  assert.equal(fs.readFileSync(invalidPersistence, 'utf8'), invalidOriginal, 'rejected upload must preserve the unknown original bytes');
+  fs.rmSync(invalidPersistence);
+
   const validUpload = new FormData();
   const validName = `release-smoke-${Date.now()}.csv`;
   validUpload.append('file', new Blob(['Date,Importer,Exporter,Country,Item,TOT_FC\n2026-01-01,Alpha,Exporter One,Niger,Product One,100\n2026-01-02,Alpha Trading,Exporter Two,Niger,Product Two,200\n2026-01-03,Alpha,Exporter Three,Nigeria,Product Three,300\n2026-01-04,Unicode Pharma,Exporter Four,Sri Lanka,Product Four,400\n']), validName);
@@ -110,10 +127,6 @@ try {
   assert.ok(uploadedId, 'successful upload must return its persisted file id');
 
   const fileScope = `file_id=${encodeURIComponent(uploadedId)}`;
-  const jsonGet = async route => {
-    const response = await fetch(`${base}${route}`);
-    assert.equal(response.status, 200, route); return response.json();
-  };
   const page = await jsonGet(`/api/files/${uploadedId}/data?limit=1&offset=1&sort_by=Importer&sort_dir=asc`);
   assert.equal(page.rows.length, 1); assert.equal(page.total_count, 4);
   const lowerKeySort = await jsonGet(`/api/files/${uploadedId}/data?sort_by=importer&sort_dir=asc&limit=4`);
