@@ -3,7 +3,8 @@ import { getV1Run, listV1RunIdentityHeaders, runV1Enrichment, type V1Run } from 
 import { resolveOfficialDomain, sameDomainOrSubdomain } from './v1_identity';
 import { hasInstitutionalRole } from './corporate_validation';
 import { isCountryCompatiblePhone } from './phone_country';
-import { canonicalEntityIdentityKey } from './company_identity';
+import { canonicalCountryIdentityKey, canonicalEntityIdentityKey } from './company_identity';
+import { detectCountriesInFreeText } from '../src/utils/countryNormalizer';
 import { normalizeV1ContactOverlay } from '../shared/v1_contact_contract';
 import { OrderedFailureStreak } from './ordered_failure_tracker';
 import { validateV1Claim } from './v1_claims';
@@ -119,6 +120,13 @@ function jsonLdNodes(html: string): any[] {
     try { visit(JSON.parse(match[1].trim())); } catch { /* malformed structured data stays in the raw HTML */ }
   }
   return nodes;
+}
+
+function addressHasCountryConflict(address: string, country: string): boolean {
+  const target = canonicalCountryIdentityKey(country);
+  if (!target) return false;
+  const detected = [...new Set(detectCountriesInFreeText(address).map(canonicalCountryIdentityKey).filter(Boolean))];
+  return detected.length > 0 && (detected.length > 1 || !detected.includes(target));
 }
 
 function structuredAddressesFromOfficialPages(pages: Array<any>): string[] {
@@ -309,7 +317,7 @@ export function projectDeterministicContactFields(run: Pick<V1Run, 'company_name
     ...structuredAddressesFromOfficialPages(officialPages),
     ...labeledAddressesFromPublicProfiles(publicProfiles),
     ...citedClaims.filter(claim => claim.field === 'address' && claim.source_type === 'official').map(claim => claim.value),
-  ])].slice(0, 10);
+  ])].filter(address => !addressHasCountryConflict(address, String(run.country || ''))).slice(0, 10);
   const leaderMap = new Map<string, { name: string; designation: string; source_url: string; linkedin?: string }>();
   const companyName = String(run.company_name || '');
   for (const leader of structuredLeadersFromOfficialPages(officialPages, companyName)) {
@@ -458,7 +466,11 @@ export async function hydrateV1ContactEnrichment(): Promise<number> {
       // Startup keeps the bounded historical projection. New enrichment must
       // revalidate accepted claims before projection; never discard stronger
       // historical or deterministic fields merely because this run is weaker.
-      const overlay = normalizeV1ContactOverlay(storedOverlay);
+      const overlay = normalizeV1ContactOverlay({
+        ...storedOverlay,
+        addresses: (storedOverlay.addresses || []).filter((address: any) => !addressHasCountryConflict(typeof address === 'string' ? address : address?.address || '', String(contact.country || ''))),
+        address: '',
+      });
       Object.assign(contact, overlay, { edgeview_v1_run_id: row.run_id, last_updated: row.updated_at });
       if (String(row.company_id || '') !== String(contact.id || '')) {
         await persistV1ContactOverlay(String(contact.id), String(row.run_id || ''), overlay);

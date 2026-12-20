@@ -32,7 +32,7 @@ import { ExportReportModal } from './ExportReportModal';
 import { SourceEvidenceModal } from './SourceEvidenceModal';
 import { SummaryCards } from './SummaryCards';
 import { safeFetchJson } from '../utils/safeFetch';
-import { canonicalCountryIdentityKey, canonicalCompanyIdentityKey } from '../../server/company_identity';
+import { matchesCompanyCountryQuery } from '../utils/contactSearch';
 import { normalizeCountryName } from '../utils/countryNormalizer';
 import { GlobalExportPayload } from './GlobalExportModal';
 import { useEdgeViewRuntimeState } from '../hooks/useEdgeViewRuntimeState';
@@ -130,15 +130,11 @@ export const Contacts: React.FC<ContactsProps> = ({
     );
 
     const query = searchTerm.trim();
-    const separator = query.lastIndexOf(',');
-    const company = separator > 0 ? canonicalCompanyIdentityKey(query.slice(0, separator)) : '';
-    const country = canonicalCountryIdentityKey(query.slice(separator + 1));
+    const queryIsCountry = contacts.some(c => matchesCompanyCountryQuery('', c.country, query));
     return contacts.filter((c) => {
       const searchableContacts = (c.contact_persons || []).map((person) => `${person.name} ${person.designation || ''}`).join(' ');
-      const matchesSearch =
-        (Boolean(country) && country === canonicalCountryIdentityKey(c.country) &&
-          (separator < 0 || (Boolean(company) && canonicalCompanyIdentityKey(c.company_name).includes(company)))) ||
-        c.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      const matchesSearch = matchesCompanyCountryQuery(c.company_name, c.country, query) ||
+        (!queryIsCountry && c.company_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (c.ceo || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (c.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (c.website || '').toLowerCase().includes(searchTerm.toLowerCase()) ||

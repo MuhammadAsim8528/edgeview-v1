@@ -416,32 +416,27 @@ export function normalizeCountryName(raw: string | null | undefined): string {
  * Conservative country mentions for validating country-scoped address merges.
  */
 export function detectCountriesInFreeText(raw: string | null | undefined): string[] {
-  const text = String(raw || '').toLowerCase();
+  const source = String(raw || '');
+  const text = source.toLowerCase();
   if (!text.trim()) return [];
   const found = new Set<string>();
 
   for (const [, , name] of ISO_3166_1) {
     const candidate = name.toLowerCase();
-    if (candidate.length >= 4 && new RegExp(`\\b${candidate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)) {
+    if (candidate.length >= 4 && new RegExp(`(?<![a-z0-9])${candidate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`, 'i').test(text)) {
       found.add(name);
     }
   }
 
-  // Also match ISO alpha-2 codes (e.g., "US" -> United States)
-  for (const [alpha2, , name] of ISO_3166_1) {
-    if (alpha2.length === 2) {
-      const code = alpha2.toLowerCase();
-      if (new RegExp(`\\b${code}\\b`, 'i').test(text)) {
-        found.add(name);
-      }
-    }
-  }
+  // Do not infer countries from bare two-letter codes in free text. They are
+  // frequently ordinary words or state/address abbreviations, not geography.
+  // Exact country fields and domain suffixes handle explicit codes separately.
 
   const safeAliases: Array<[RegExp, string]> = [
     [/\b(?:u\.?s\.?a\b|united states of america)\b/i, 'United States'],
     [/\b(?:united kingdom|great britain|england|scotland|wales)\b/i, 'United Kingdom'],
     [/\b(?:united arab emirates|u\.?a\.?e\b)\b/i, 'United Arab Emirates'],
-    [/\b(?:czech republic|czechia)\b/i, 'Czech Republic'],
+    [/\b(?:czech republic|czechia)\b/i, 'Czechia'],
     [/\b(?:ivory coast|cote d'ivoire)\b/i, "Côte d'Ivoire"],
     [/\b(?:democratic republic of the congo|drc|congo-kinshasa)\b/i, 'Congo (Democratic Republic of the)'],
     [/\b(?:republic of the congo|congo-brazzaville)\b/i, 'Congo'],
@@ -454,7 +449,16 @@ export function detectCountriesInFreeText(raw: string | null | undefined): strin
     if (pattern.test(text)) found.add(name);
   }
 
-  return Array.from(found);
+  const names = Array.from(found);
+  // Prefer the longest explicit country phrase. A full "South Sudan" match is
+  // not a second "Sudan" address, and Czechia/Czech Republic are one country.
+  const canonical = new Map<string, string>();
+  for (const name of names) {
+    const isoName = ISO_3166_1.find(([, , canonicalName]) => normalizeCountryExact(canonicalName).toLowerCase() === normalizeCountryExact(name).toLowerCase())?.[2] || name;
+    canonical.set(isoName.toLowerCase(), isoName);
+  }
+  const deduplicated = [...canonical.values()];
+  return deduplicated.filter(name => !deduplicated.some(other => other !== name && other.toLowerCase().includes(name.toLowerCase())));
 }
 
 /** Backward compatibility alias */

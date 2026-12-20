@@ -380,6 +380,7 @@ app.get('/api/files/:id/data', (req, res) => {
       || (req.query.offset !== undefined && (typeof req.query.offset !== 'string' || !/^\d+$/.test(req.query.offset))) || !Number.isSafeInteger(offset) || offset < 0) return res.status(400).json({ error: 'Pagination requires limit 1–1000 and a non-negative integer offset.' });
     const search = (req.query.search as string || '').toLowerCase().trim();
     const sortBy = req.query.sort_by as string;
+    const sortKey = ({ importer: 'Importer', exporter: 'Exporter', country: 'Country', date: 'Date', item: 'Item', product: 'Item', total_fc_usd: 'Total Value (USD)', 'Total Value (USD)': 'Total Value (USD)', 'Total FC (USD)': 'Total FC (USD)', TOT_FC: 'TOT_FC' } as Record<string, string>)[sortBy] || sortBy;
     const sortDir = (req.query.sort_dir as string || 'asc').toLowerCase();
 
     const isGrouped = req.query.group_shipments === 'true' || req.query.group === 'true';
@@ -425,8 +426,24 @@ app.get('/api/files/:id/data', (req, res) => {
 
     if (sortBy) {
       rows = [...rows].sort((a, b) => {
-        const valA = a[sortBy];
-        const valB = b[sortBy];
+        const valueForSort = (row: Record<string, any>) => {
+          const aliases: Record<string, string[]> = {
+            Importer: ['Importer', 'importer', 'IMPORTER', 'importer_name', 'Importer_Name', 'BUYER', 'Buyer', 'BUYER_NAME', 'buyer_name', 'CONSIGNEE', 'Consignee', 'Customer_Name', 'customer_name'],
+            Exporter: ['Exporter', 'exporter', 'EXPORTER', 'exporter_name', 'Exporter_Name', 'SELLER', 'Seller', 'SUPPLIER', 'Supplier', 'SUPPLIER_NAME', 'Supplier_Name', 'SHIPPER', 'shipper'],
+            Country: ['Country', 'country', 'COUNTRY', 'cntry', 'CNTRY', 'origin', 'ORIGIN', 'country_name', 'Country_Name', 'COUNTRY_NAME'],
+            Item: ['Item', 'item', 'ITEM', 'PRODUCT', 'Product', 'product_name', 'Product_Name', 'description', 'DESCRIPTION', 'Drug_Class', 'drug_class', 'CAT_NUMBER', 'cat_number', 'commodity'],
+            Date: ['Date', 'date', 'BE_DATE', 'be_date', 'BE_DATE_1', 'DATE', 'be_dt', 'shipment_date', 'SHIP_DATE', 'Shipment_Date', 'Ship_Date'],
+            'Total Value (USD)': ['Total Value (USD)', 'Total FC (USD)', 'total_fc_usd', 'TOT_FC', 'tot_fc', 'total_cost_usd', 'VAL_USD', 'Invoice_Value', 'AV_FC', 'DV_FC'],
+            'Total FC (USD)': ['Total FC (USD)', 'Total Value (USD)', 'total_fc_usd', 'TOT_FC', 'tot_fc', 'total_cost_usd', 'VAL_USD', 'Invoice_Value', 'AV_FC', 'DV_FC'],
+            TOT_FC: ['TOT_FC', 'Total Value (USD)', 'Total FC (USD)', 'total_fc_usd', 'tot_fc'],
+          };
+          for (const key of [sortKey, ...(aliases[sortKey] || [])]) {
+            if (row[key] !== undefined && row[key] !== null && row[key] !== '') return row[key];
+          }
+          return '';
+        };
+        const valA = valueForSort(a);
+        const valB = valueForSort(b);
         if (typeof valA === 'number' && typeof valB === 'number') {
           return sortDir === 'asc' ? valA - valB : valB - valA;
         }

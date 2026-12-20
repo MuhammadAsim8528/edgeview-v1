@@ -1,3 +1,6 @@
+import { canonicalCountryIdentityKey } from './company_identity';
+import { detectCountriesInFreeText, normalizeCountryExact } from '../src/utils/countryNormalizer';
+
 export interface DomainEvidence {
   url: string;
   title?: string;
@@ -126,14 +129,46 @@ const COUNTRY_ALIASES: Record<string, string[]> = {
 
 function countryVariants(country: string): string[] {
   const normalized = country.toLowerCase().replace(/\s+/g, ' ').trim();
-  return COUNTRY_ALIASES[normalized] || [normalized];
+  return [...new Set([...COUNTRY_ALIASES[normalized] || [normalizeCountryExact(country).toLowerCase()]].filter(Boolean))];
 }
 
-function countrySupported(domain: string, country: string, evidenceText: string): boolean {
-  const variants = countryVariants(country);
-  if (variants.some(variant => variant && evidenceText.includes(variant))) return true;
+function independentCountryMentions(country: string, evidenceText: string, companyText = ''): boolean {
+  const companyTokens = new Set(words(companyText).filter(token => token.length > 1));
+  const canonical = canonicalCountryIdentityKey(country);
+  const independentText = evidenceText.split(/[^a-z0-9]+/i).map(token => companyTokens.has(token) ? ' ' : token).join(' ');
+  const detected = new Set(detectCountriesInFreeText(independentText).map(canonicalCountryIdentityKey).filter(Boolean));
+  if (canonical && detected.has(canonical)) return true;
+  return countryVariants(country).some(variant => {
+    if (!variant) return false;
+    const variantTokens = variant.split(/\s+/).filter(Boolean);
+    if (variantTokens.every(token => companyTokens.has(token))) return false;
+    const escaped = variant.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+    return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i').test(independentText);
+  });
+}
+
+function countryMentionSupported(country: string, evidenceText: string, companyText = ''): boolean {
+  return independentCountryMentions(country, evidenceText, companyText);
+}
+
+function countrySupported(domain: string, country: string, evidenceText: string, companyText = ''): boolean {
+  if (hasCountryConflict(country, evidenceText, companyText)) return false;
+  if (countryMentionSupported(country, evidenceText, companyText)) return true;
   const suffix = domain.split('.').at(-1) || '';
-  return variants.some(variant => (COUNTRY_SUFFIXES[variant] || []).includes(suffix));
+  return countryVariants(country).some(variant => (COUNTRY_SUFFIXES[variant] || []).includes(suffix));
+}
+
+function hasCountryConflict(country: string, evidenceText: string, companyText = ''): boolean {
+  const target = countryVariants(country);
+  const companyTokens = new Set(words(companyText).filter(token => token.length > 1));
+  const independentText = evidenceText.split(/[^a-z0-9]+/i).map(token => companyTokens.has(token) ? ' ' : token).join(' ');
+  const mentioned = new Set(detectCountriesInFreeText(independentText).map(canonicalCountryIdentityKey).filter(Boolean));
+  if (![...mentioned].some(name => !target.includes(name))) return false;
+  return [...mentioned].some(name => {
+    if (target.includes(name)) return false;
+    const countryName = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+    return new RegExp(`(?<![a-z0-9])${countryName}(?:\\s+[a-z]+){0,3}\\s+(?:office|headquarters|head office|branch|address)\\b`, 'i').test(independentText);
+  });
 }
 
 function countrySuffixSupported(domain: string, country: string): boolean {
@@ -177,13 +212,13 @@ export function resolveOfficialDomain(companyName: string, country: string, evid
     const identityRatio = distinctive.length ? titleMatches.length / distinctive.length : 0;
     if (identityRatio >= 0.75) { score += 25; reasons.push('search evidence strongly matches company identity'); }
     else if (identityRatio >= 0.5) { score += 12; reasons.push('search evidence partly matches company identity'); }
-    if (country && evidenceText.includes(country.toLowerCase())) { score += 8; reasons.push('search evidence mentions target country'); }
+    if (country && countryMentionSupported(country, evidenceText, primaryCompanyName)) { score += 8; reasons.push('search evidence mentions target country'); }
     const providers = new Set(items.map(item => item.provider).filter(Boolean));
     if (providers.size >= 2) { score += 10; reasons.push('supported by multiple search providers'); }
     if (items.some(item => Number(item.rank || 99) <= 2)) score += 5;
     // A domain must itself match the company. Repeated directory-style pages or
     // title/snippet mentions alone never establish ownership.
-    const geographicIdentity = countrySupported(domain, country, evidenceText);
+    const geographicIdentity = countrySupported(domain, country, evidenceText, primaryCompanyName);
     if (geographicIdentity) reasons.push('domain or evidence matches target country');
     else reasons.push('no evidence connects this domain to the target country');
     const domainIdentityRatio = distinctive.length ? matched.length / distinctive.length : 0;
@@ -214,7 +249,8 @@ export function resolveOfficialDomain(companyName: string, country: string, evid
       && (compactMatch || coreCompactMatch || exactShortIndustryBrand)
       && identityRatio >= 0.75
       && topRanked
-      && score >= 65;
+      && score >= 65
+      && !hasCountryConflict(country, evidenceText, primaryCompanyName);
     if (exactGlobalIdentity && !geographicIdentity) reasons.push('exact top-ranked global identity accepted without a country-bearing domain');
     const accepted = (matched.length > 0 || compactMatch || coreCompactMatch || shortExactAcronym || exactShortIndustryBrand)
       && sufficientlySpecificDomain && identityRatio >= 0.5 && score >= 45 && (geographicIdentity || exactGlobalIdentity);

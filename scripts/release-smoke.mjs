@@ -116,6 +116,17 @@ try {
   };
   const page = await jsonGet(`/api/files/${uploadedId}/data?limit=1&offset=1&sort_by=Importer&sort_dir=asc`);
   assert.equal(page.rows.length, 1); assert.equal(page.total_count, 4);
+  const lowerKeySort = await jsonGet(`/api/files/${uploadedId}/data?sort_by=importer&sort_dir=asc&limit=4`);
+  assert.deepEqual(lowerKeySort.rows.map(row => row.Importer), ['Alpha', 'Alpha', 'Alpha Trading', 'Unicode Pharma'], 'UI lowercase importer sort must order normalized raw values');
+  const descendingSort = await jsonGet(`/api/files/${uploadedId}/data?sort_by=importer&sort_dir=desc&limit=1`);
+  assert.equal(descendingSort.rows[0].Importer, 'Unicode Pharma', 'descending raw sorting must also use the normalized field');
+  const aliasedUpload = new FormData();
+  aliasedUpload.append('file', new Blob(['Consignee,Supplier,Origin,Item,TOT_FC\nZulu Buyer,Supplier,Kenya,Product,100\nAlpha Buyer,Supplier,Kenya,Product,100\n']), 'buyer-alias-sort.csv');
+  const aliasedResponse = await fetch(`${base}/api/files/upload`, { method: 'POST', body: aliasedUpload });
+  assert.equal(aliasedResponse.status, 201);
+  const aliasedBody = await aliasedResponse.json();
+  const aliasedSort = await jsonGet(`/api/files/${aliasedBody.data?.id || aliasedBody.id}/data?sort_by=importer&sort_dir=asc`);
+  assert.equal(aliasedSort.rows[0].Consignee, 'Alpha Buyer', 'UI importer sort must resolve source aliases such as Consignee');
   const filtered = await jsonGet(`/api/files/${uploadedId}/data?country=Niger&importer=Alpha`);
   assert.equal(filtered.total_count, 1, 'file filters must retain exact country/company scope');
   for (const query of ['limit=-1','limit=0','limit=1001','limit=abc','limit=1.5','offset=-1','limit=1&limit=2']) {
