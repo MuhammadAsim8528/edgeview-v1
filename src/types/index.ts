@@ -24,6 +24,7 @@ export interface ParsedFile {
   summary: FileSummary;
   raw_text?: string;
   doc_tables?: Array<{ title?: string; rows: string[][] }>;
+  source_manifest?: { file_sha256: string; source_file_path?: string; [key: string]: unknown };
 }
 
 export interface SocialAccount extends V1SocialAccount {

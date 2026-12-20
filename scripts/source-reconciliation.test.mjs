@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { unusedTestPort } from './test-server-port.mjs';
 import { spawnSync } from 'node:child_process';
+import JSZip from 'jszip';
 
 const source = process.env.EDGEVIEW_RECONCILE_SOURCE;
 if (!source) throw new Error('Set EDGEVIEW_RECONCILE_SOURCE to an authorized isolated DBF/NVL copy.');
@@ -196,6 +197,15 @@ try {
   assert.equal(actualGroups.reduce((sum, row) => sum + row._groupCount, 0), independent.rows.length);
   assert.equal(actualGroups.filter(row => row._aggregationAmbiguous === true).length, actualGroups.length, 'inferred aggregation must be explicitly ambiguous');
   report.stages.grouped_api = { grouped_rows: actualGroups.length, contributors: contributors.length, distinct_contributors: new Set(contributors).size, raw_count: independent.rows.length, aggregation_mismatches: 0 };
+  const sourceResponse = await fetch(`${base}/api/files/${fileId}/source-export`);
+  assert.equal(sourceResponse.status, 200, 'lossless source export must return preserved original bytes');
+  const sourceZip = await JSZip.loadAsync(Buffer.from(await sourceResponse.arrayBuffer()));
+  const originalBytes = await sourceZip.file('source.dbf').async('nodebuffer');
+  assert.equal(originalBytes.length, fs.statSync(sourceCopy).size, 'lossless source export must retain every original byte');
+  assert.equal(originalBytes.equals(fs.readFileSync(sourceCopy)), true, 'lossless source bytes must exactly equal the isolated original');
+  const sourceManifestExport = JSON.parse(await sourceZip.file('manifest.json').async('string'));
+  assert.equal(sourceManifestExport.file_sha256, originalHash, 'lossless export manifest must match original hash');
+  report.stages.lossless_source_export = { status: sourceResponse.status, bytes: originalBytes.length, manifest_verified: true };
   const exportResponse = await fetch(`${base}/api/export`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataset: 'files', title: 'Source reconciliation', file_id: fileId, format: 'csv', filenamePrefix: 'EdgeView_Reconciliation' }) });
   assert.equal(exportResponse.status, 200, 'full raw HTTP export must succeed');
   function parseCsv(text) {

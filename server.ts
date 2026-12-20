@@ -3,6 +3,8 @@ import path from 'path';
 import fs from 'fs';
 import multer from 'multer';
 import compression from 'compression';
+import crypto from 'node:crypto';
+import JSZip from 'jszip';
 import { createServer as createViteServer } from 'vite';
 import { db } from './server/db';
 import { parseFile } from './server/parsers';
@@ -1800,6 +1802,33 @@ app.post('/api/export', async (req, res) => {
     if (err instanceof ExportValidationError) return res.status(400).json({ error: err.message, code: 'INVALID_EXPORT_REQUEST' });
     return res.status(500).json({ error: err?.message || 'Failed to process export request' });
   }
+});
+
+// Lossless source export/recovery: original bytes and compact provenance are
+// returned separately from the six-column presentation exports.
+app.get('/api/files/:id/source-export', (req, res) => {
+  const file = db.getFileById(req.params.id);
+  if (!file) return res.status(404).json({ success: false, code: 'EXPORT_FILE_NOT_FOUND', message: 'Dataset file not found.' });
+  const manifest = file.source_manifest;
+  if (!manifest?.source_file_path || !fs.existsSync(manifest.source_file_path)) {
+    return res.status(409).json({ success: false, code: 'SOURCE_BYTES_UNAVAILABLE', message: 'Original source bytes are not available for this dataset.' });
+  }
+  const bytes = fs.readFileSync(manifest.source_file_path);
+  if (crypto.createHash('sha256').update(bytes).digest('hex') !== manifest.file_sha256) {
+    return res.status(409).json({ success: false, code: 'SOURCE_INTEGRITY_MISMATCH', message: 'Original source bytes failed integrity verification.' });
+  }
+  const filename = `${file.name.replace(/\.[^/.]+$/, '')}.source.zip`;
+  const archive = new JSZip();
+  archive.file('source.dbf', bytes);
+  archive.file('manifest.json', JSON.stringify(manifest, null, 2));
+  return archive.generateAsync({ type: 'nodebuffer' }).then(buffer => {
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', getSafeContentDisposition(filename));
+    res.send(buffer);
+  }).catch(err => {
+    console.error('Source export failed:', err);
+    res.status(500).json({ success: false, code: 'SOURCE_EXPORT_FAILED', message: 'Lossless source export failed.' });
+  });
 });
 
 // 5. CSV Export Endpoint

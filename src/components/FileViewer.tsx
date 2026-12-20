@@ -1028,6 +1028,16 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
             <Download className="w-3.5 h-3.5 text-[#9ca3af]" />
             <span>Export Full</span>
           </button>
+          {file.source_manifest?.source_file_path && (
+            <button
+              onClick={() => { window.location.href = `/api/files/${encodeURIComponent(file.id)}/source-export`; }}
+              className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-lg bg-[#1a1a1a] border border-[#333333] hover:bg-[#262626] text-[#e5e7eb] font-medium text-xs shadow-xs transition-colors cursor-pointer"
+              title="Download original source bytes and provenance manifest without presentation loss"
+            >
+              <Download className="w-3.5 h-3.5 text-[#9ca3af]" />
+              <span>Source + Provenance</span>
+            </button>
+          )}
         </div>
       </div>
 

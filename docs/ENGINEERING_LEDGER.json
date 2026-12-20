@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 9,
+  "revision": 11,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
@@ -192,7 +192,7 @@
     },
     {
       "id": "EV-REAL-001",
-      "description": "Independently profile and use an isolated copy of C:\\Personal Data\\Pharmaceutical Import Export Records And Data\\expconfig-Apr26-KhalidMughal for realistic acceptance, while treating originals as read-only and never sending confidential records to external AI/search providers without explicit authorization.",
+      "description": "Independently profile and use an isolated copy of C:\\Personal Data\\Pharmaceutical Import Export Records And Data\\expconfig-Apr26-KhalidMughal for realistic acceptance, while treating originals as read-only and never sending confidential records to external AI/search providers without explicit authorization. Supplement with legally reusable public datasets covering different schemas/countries/formats, documenting license/source and coverage gaps rather than blocking discovery of the existing dataset.",
       "priority": "high",
       "severity": "real_world_acceptance_and_privacy",
       "components": [
@@ -230,11 +230,15 @@
         "6,876 grouped rows contain 17,612 distinct contributor source IDs forming exact raw partition; grouped counts never substituted for raw counts",
         "Actual file-ID HTTP CSV export 200 with 17,612 rows and declared six-column presentation schema; raw request no longer exceeds 5MB JSON limit",
         "Deleted-record and malformed-structure regression passes physical identity and fail-closed behavior; original SHA256 unchanged after every run",
-        "Redacted durable report at Temp/opencode/edgeview-source-reconciliation-report.json; no provider/network calls or confidential rows in report"
+        "Redacted durable report at Temp/opencode/edgeview-source-reconciliation-report.json; no provider/network calls or confidential rows in report",
+        "Hand-calculated adversarial grouping fixtures independently verify exact contributor occurrences, repeated products, equal-value ambiguity, blank-vs-zero and currency labels; not derived by invoking production grouping as oracle",
+        "Lossless /api/files/:id/source-export verified exact original 15,095,093 DBF bytes and manifest; six-column presentation export remains separately labeled",
+        "UI source+provenance download available when immutable bytes exist; no provider calls or live mutation"
       ],
       "commits": [
         "2940b13 feat: reconcile imported trade records with source evidence",
-        "f40382b test: strengthen independent source reconciliation"
+        "f40382b test: strengthen independent source reconciliation",
+        "pending lossless export/truth fixtures"
       ],
       "blockers": [
         "Verified scope is the isolated deletion-free expconfig.nvl plus synthetic deleted/malformed fixtures, not every DBF variant or all real customer datasets",
@@ -276,7 +280,7 @@
     },
     {
       "id": "EV-RUN-001",
-      "description": "Establish the unchanged application on the Windows laptop with an exact loopback URL, verified build identity and storage health.",
+      "description": "Maintain a safe isolated latest-verified local testing instance, verify exact URL/build/commit after each meaningful batch, tell owner specific workflows to test and record feedback; preserve existing data/instance until safe cutover is authorized.",
       "priority": "high",
       "severity": "acceptance_prerequisite",
       "components": [
@@ -296,16 +300,15 @@
         "No rebuild, provider test or business-data mutation during setup"
       ],
       "verification_evidence": [
-        "http://127.0.0.1:3901/ HTTP 200, static shell without Vite/React Refresh",
-        "PID 12336, build fc0807411e13da4128dd1addeecc6a168a057cabd1cd2991f1c35d1ecbc05bd6",
-        "doctor passed installation/runtime/lock/dependencies/build/local-backend/storage/resources at 2026-12-20T09:14:49Z",
-        "normal startup may write logs/locks/DB migrations and in-memory demo state; no imported customer data existed at first boot"
+        "Latest isolated QA verified at http://127.0.0.1:3903/ PID 11924, build 7113b9086a1db20ed3365ba6f1c666d93e8feca0c5525867de7aea9a44b3838a, commit 8ebd824, healthy isolated storage and no Vite/React-refresh; existing 3901 preserved until owner-authorized cutover",
+        "Previous initial 3901 verified at PID 12336 build fc0807411e13da4128dd1addeecc6a168a057cabd1cd2991f1c35d1ecbc05bd6; no imported customer data existed at first boot",
+        "Owner acceptance feedback remains to be captured in this ledger after personal workflows"
       ],
       "commits": [
-        "f2fa822"
+        "8ebd824 latest QA build"
       ],
       "blockers": [
-        "EV-SEC-001 confirms inherited HOST can override loopback in other launch contexts; current process explicitly used 127.0.0.1"
+        "Owner personal acceptance and explicit production-data cutover remain separate gates"
       ]
     },
     {
@@ -863,7 +866,7 @@
     },
     {
       "id": "EV-CLN-001",
-      "description": "Audit and safely remove verified zombie/dead/duplicate code, slop, unnecessary abstractions/dependencies, obsolete docs/instructions and generated artifacts while preserving runtime and history.",
+      "description": "Research-first audit and cleanup of verified zombie/dead/duplicate code, slop, unnecessary abstractions/dependencies, obsolete docs/instructions and generated artifacts. Use authoritative docs, existing implementations and mature OSS options with maintenance/license/measured tradeoffs; report rookie/unprofessional findings with reproducible evidence before correction, update README and remove verified obsolete docs only within approval boundaries.",
       "priority": "high",
       "severity": "required_maintenance",
       "components": [
@@ -899,7 +902,7 @@
     },
     {
       "id": "EV-GIT-001",
-      "description": "Review remote branches, hosted CI, collaborator permissions, branch protection and obsolete access; establish a reviewed PR path without merging main.",
+      "description": "Keep local/GitHub integration branch consistent via authorized non-destructive sync; review remote branches, hosted CI, collaborator permissions, branch protection and obsolete access; assess CodeQL/Dependabot without silently enabling spend or merging main.",
       "priority": "high",
       "severity": "release_governance",
       "components": [
@@ -1084,7 +1087,7 @@
     },
     {
       "id": "EV-HARD-001",
-      "description": "After local acceptance, implement justified privacy-safe diagnostics, crash/error reporting and analytics evaluation including Sentry and PostHog, with offline-safe controls and no sensitive telemetry.",
+      "description": "After local acceptance, implement a user-facing privacy-safe diagnostics center and recovery/rollback observability, plus justified crash/error reporting and analytics evaluation including Sentry and PostHog, with offline-safe controls and no sensitive telemetry.",
       "priority": "medium",
       "severity": "production_hardening",
       "components": [
