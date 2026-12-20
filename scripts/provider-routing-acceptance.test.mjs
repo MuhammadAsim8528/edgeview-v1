@@ -40,7 +40,7 @@ async function waitForHealthCheck() { for (let i = 0; i < 120; i++) { try { retu
 async function saveSettings(payload) { const response = await fetch(`${base}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); assert.equal(response.status, 200, JSON.stringify(payload)); return response.json(); }
 async function runEnrichmentCheck() { const response = await fetch(`${base}/api/enrich/company`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company_name: 'Acme Pharma', country: 'Kenya' }) }); assert.equal(response.status, 200); return response.json(); }
 async function verifyProviderRouting() {
-  await waitForHealthCheck();
+  assert.equal((await waitForHealthCheck()).app.pid, child.pid);
   const baseSettings = {
     serper_api_key: 'disposable-serper', serper_enabled: true, hunter_enabled: false,
     nvidia_enabled: true, groq_enabled: true,
@@ -82,6 +82,17 @@ async function verifyProviderRouting() {
   const groqChatDeltaDisabled = countBy(afterDisabled, 'groq-chat', groqModel) - countBy(startDisabled, 'groq-chat', groqModel);
   assert.equal(groqChatDeltaDisabled, 0, 'disabled Groq must not receive requests');
 
+  // Force failure only after the success and disabled cases to avoid cooldown effects.
+  await saveSettings(baseSettings);
+  fs.writeFileSync(requestLog + '.fail-primary', '1');
+  const fallback = await runEnrichmentCheck();
+  assertRunEngaged(fallback.run.status);
+  const chats = requests => requests.filter(r => r.provider.endsWith('-chat')).map(r => r.provider);
+  assert.deepEqual(chats(afterNvidia), ['nvidia-chat']);
+  assert.deepEqual(chats(afterGroq.slice(afterNvidia.length)), ['groq-chat']);
+  assert.deepEqual(chats(afterDisabled.slice(afterGroq.length)), ['nvidia-chat']);
+  assert.deepEqual(chats(snapshot().slice(afterDisabled.length)), ['nvidia-chat', 'groq-chat']);
+
   // Stored provider keys are masked in the public settings response.
   const publicSettings = await (await fetch(`${base}/api/settings`)).json();
   assert.equal(publicSettings.primary_ai_provider, 'NVIDIA');
@@ -93,11 +104,15 @@ async function verifyProviderRouting() {
   // Zero external calls: every captured request targets only the isolated mock hosts,
   // never a real provider host such as integrate.api.nvidia.com.
   const final = snapshot();
+  console.log('Child dispatch:', final.map(r => r.provider).join(' '));
+  assert.ok(final.some(r => r.provider === 'synthetic-dns'));
   for (const request of final) {
+    if (request.provider === 'synthetic-dns') continue;
+    assert.ok(!request.provider.startsWith('unexpected-'), request.provider);
     assert.ok(
       request.url.startsWith('https://provider.test/') ||
       request.url.startsWith('https://api.groq.com/openai/v1/') ||
-      request.url.includes('google.serper.dev') ||
+      request.url.startsWith('https://google.serper.dev/') ||
       request.url.startsWith('https://acme.example/'),
       `no real external provider call allowed: ${request.url}`
     );
