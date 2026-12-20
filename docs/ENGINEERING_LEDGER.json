@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 15,
+  "revision": 16,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-20T15:13:17.912Z",
+  "updated_at": "2026-12-20T15:15:47.938Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -462,7 +462,8 @@
         "Isolated compiled release smoke passes actual upload→grouped API→CSV/XLSX/DOCX/PDF/ZIP, with exact CSV row, worksheet header/row/cells, DOCX cell sequence, PDF text, and required artifacts",
         "Typecheck, lint, nine V1 suites and contact-directory export suite passed",
         "Real-data identity QA: 2,139 groups affected by old stale-first-line transform; current transform matches grouped projection with zero mismatches",
-        "test:release now explicitly invokes existing tsx loader after independent review found native TypeScript compatibility gap"
+        "test:release now explicitly invokes existing tsx loader after independent review found native TypeScript compatibility gap",
+        "2026-12-20 Reproduced malformed document XML in browser ZIP and new strict release assertion 1:818. Fixed shared spacing attributes, XML-invalid characters and double escaping. Direct dev dependency saxes 5.0.1 already in lock via ExcelJS. Three synthetic DOCX variants, all 24 XML/relationship parts passed in 0.806 s. Rebuilt browser ZIP 27066 bytes CRC pass, generic DOCX 8 valid parts/61 items, XLSX 10 valid parts/62 rows, unchanged CSV checksum, PDF 3 pages with 31 Alpha and 30 Beta items. Visual Office layout not asserted."
       ],
       "commits": [
         "f1867e3585ae0165fc84c8e6d3c583355275712f fix: preserve grouped values in dataset exports"
@@ -835,7 +836,8 @@
         "No source test modified",
         "2026-12-20 independent offline QA from af8b276 with working changes committed as 2a8a39f and 638cbb7. npm run wall seconds: typecheck 18.952, lint 11.933, test:v1 18.259 (17 scripts), build 5.395, test:release 7.956 (2 scripts), package:windows 4.462, verify:package 0.867 (144 files), all exit 0. See EV-UI-001 and EV-PRV-001. Disposable synthetic static QA http://127.0.0.1:3917 build b5950ee03f0cf9c55889e5e17a5c59d26e9cb4f23744cb2f15053bcfb69afef7. No 3901/3903 changes or live testing.",
         "2026-12-20 12 focused passes: historical_evidence_preservation, evidence_projection_recovery, batch_snapshot, ordered_failure_tracker, provider_response, provider_transport_boundary, runtime_log_security, credential_store, ssrf_security_guard, model_credential_origin, provider_diagnostic_payload, excel_parser_security. Lifecycle release gates all exit 0 seconds: typecheck 8.323, lint 10.334, test:v1 11.477 (17), build 9.368, test:release 13.169 (2), package:windows 5.665, verify:package 0.826.",
-        "2026-12-20 After cleanup all exit 0: build 6.714s, release 8.507s, typecheck 8.179s, lint 6.401s, V1 11.763s, package 3.917s, verify 0.897s."
+        "2026-12-20 After cleanup all exit 0: build 6.714s, release 8.507s, typecheck 8.179s, lint 6.401s, V1 11.763s, package 3.917s, verify 0.897s.",
+        "2026-12-20 DOCX release gates passed seconds build 7.049, release 8.492, typecheck 8.109, lint 5.857, V1 13.288, package 4.361, verify 1.120 (144 files). Synthetic 3921 build 15f0e2f80b79182da2c672e9dc9de78faa143f93a7d78022c332c6209d4dced3."
       ],
       "commits": [
         "f2fa822 contains gap",

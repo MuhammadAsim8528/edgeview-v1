@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
 import ExcelJS from 'exceljs';
+import { SaxesParser } from 'saxes';
 import { unusedTestPort } from './test-server-port.mjs';
 import { extractPdfText, pdfTextContains } from '../server/tests/pdf_inspect.ts';
 
@@ -226,6 +227,7 @@ try {
     assert.ok(!normalized.includes('Tea40') && !normalized.includes('40.00'), 'PDF must not prefer the first raw line value');
   };
   const assertGroupedDocx = content => {
+    new SaxesParser({ xmlns: true }).write(content).close();
     const texts = [...content.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map(match => match[1]);
     assert.ok(texts.includes('Tea, Rice'), 'DOCX must preserve all grouped products');
     assert.ok(texts.includes('100.00'), 'DOCX must preserve the grouped value');
