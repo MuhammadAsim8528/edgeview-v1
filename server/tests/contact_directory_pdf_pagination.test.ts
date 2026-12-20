@@ -5,16 +5,22 @@
 
 import * as assert from 'assert';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { db } from '../db';
-import { computeSummary } from '../summary';
-import { TradeRelationshipResolver } from '../trade_relationship_resolver';
-import { generatePdfReport } from '../pdf_report';
 import { countPdfPages, extractPdfText, pdfTextContains } from './pdf_inspect';
 import type { ReportCompanyContact } from '../docx_report';
 
-const SCRATCH = 'C:/Users/asimh/AppData/Local/Temp/opencode/edgeview_tests';
-fs.mkdirSync(SCRATCH, { recursive: true });
+const SCRATCH = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-pdf-pages-'));
+Object.assign(process.env, {
+  EDGEVIEW_TEST_MODE: '1', EDGEVIEW_TEST_DB_DIR: SCRATCH,
+  EDGEVIEW_SQLITE_DB: path.join(SCRATCH, 'test.db'), EDGEVIEW_JSON_DB: path.join(SCRATCH, 'rows.json'),
+  EDGEVIEW_CONFIG: path.join(SCRATCH, 'config.json'), EDGEVIEW_V1_DATA_DIR: path.join(SCRATCH, 'runs'),
+});
+const { db } = await import('../db');
+const { computeSummary } = await import('../summary');
+const { TradeRelationshipResolver } = await import('../trade_relationship_resolver');
+const { generatePdfReport } = await import('../pdf_report');
+const { generateGenericPdfReport } = await import('../export_manager');
 
 // Build a large importer that comfortably overflows a single page.
 function bigImporter(): ReportCompanyContact {
@@ -72,8 +78,6 @@ async function main() {
   const contact = bigImporter();
   const buf = await generatePdfReport([contact], 'importer', index);
 
-  fs.writeFileSync(path.join(SCRATCH, 'contact_directory_pdf_pagination.pdf'), buf);
-
   const pages = countPdfPages(buf);
   assert.ok(pages > 1, `expected multi-page PDF, got ${pages} page(s)`);
 
@@ -94,7 +98,26 @@ async function main() {
   assert.ok(pdfTextContains(text, 'MEGA PHARMA'), 'missing company name');
   assert.ok(pdfTextContains(text, 'continued'), 'missing continuation marker');
 
-  console.log(`contact_directory_pdf_pagination OK (${pages} pages)`);
+  const longName = 'ALPHA BETA GAMMA '.repeat(100) + 'ENDCOMPANY';
+  const directory = await generatePdfReport([{ id: 'long', company_name: longName, country: 'Kenya' }], 'importer', index);
+  const directoryText = extractPdfText(directory);
+  assert.ok(countPdfPages(directory) > 1);
+  assert.equal(directoryText.match(/ENDCOMPANY/g)?.length, 1, 'continuation must not repeat the entire company name');
+  assert.equal(directoryText.match(/ALPHA/g)?.length, 100);
+
+  const columns = ['Date', 'Importer', 'Country', 'Exporter', 'Item', 'Total FC (USD)'].map(key => ({ key, header: key }));
+  const table = await generateGenericPdfReport('Synthetic', columns, [
+    { Item: 'FIRST ' + 'Long product description '.repeat(120) + ' ENDPRODUCT', Importer: 'TEST BUYER' },
+    { Item: 'NEXTROW', Exporter: 'W'.repeat(240) + 'LASTTOKEN' },
+  ]);
+  const tableText = extractPdfText(table);
+  assert.ok(countPdfPages(table) > 1);
+  assert.equal(tableText.match(/description/g)?.length, 120);
+  assert.equal(tableText.match(/Importer/g)?.length, countPdfPages(table), 'repeat column headers on every page');
+  assert.ok(pdfTextContains(tableText, 'W'.repeat(240) + 'LASTTOKEN'));
+  assert.ok(tableText.includes('ENDPRODUCT') && tableText.indexOf('ENDPRODUCT') < tableText.indexOf('NEXTROW'));
+
+  console.log(`PASS PDF pagination: directory ${pages}, long name ${countPdfPages(directory)}, dataset ${countPdfPages(table)} pages`);
 }
 
 main().catch((err) => {

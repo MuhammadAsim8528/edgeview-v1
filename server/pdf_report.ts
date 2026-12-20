@@ -49,7 +49,7 @@ export async function generatePdfReport(
       const PAGE_WIDTH = doc.page.width; // 612
       const PAGE_HEIGHT = doc.page.height; // 792
       const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2; // 504
-      const BOTTOM = PAGE_HEIGHT - MARGIN - 8;
+      const BOTTOM = PAGE_HEIGHT - MARGIN - 20; // keep rows above the page footer
       const PADDING = 5;
 
       // 5-Column Specifications
@@ -278,7 +278,6 @@ export async function generatePdfReport(
       const renderRow = (imp: NormalizedImporterReport, cols: ColLines[]) => {
         const cursors = [0, 0, 0, 0, 0];
         let firstSeg = true;
-        const contName = stripMd(imp.companyName).toUpperCase();
         const contH = lineHeight('Helvetica-Bold', 7);
 
         const drawVerticalGrid = (y: number, h: number) => {
@@ -318,7 +317,7 @@ export async function generatePdfReport(
           for (let ci = 1; ci < 5; ci++) {
             let y = currentY;
             if (ci === 1 && !firstSeg) {
-              const label = `${contName} (continued)`;
+              const label = `No. ${imp.sNo} (continued)`;
               doc.font('Helvetica-Bold').fontSize(7).fillColor('#0F172A')
                  .text(label, cols[1].x + PADDING, y, { width: cols[1].w - PADDING * 2 });
               used[1] += contH;
@@ -351,8 +350,6 @@ export async function generatePdfReport(
 
           const anyLeft = cursors.some((c, ci) => c < cols[ci].lines.length && (ci !== 0 || firstSeg));
           if (anyLeft) {
-            doc.font('Helvetica-Oblique').fontSize(6.5).fillColor('#94A3B8')
-               .text('— continued —', MARGIN + CONTENT_WIDTH - 64, currentY + segH - 9, { width: 60, align: 'right' });
             currentY = BOTTOM;
             doc.addPage();
             pageNum++;

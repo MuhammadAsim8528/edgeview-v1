@@ -80,6 +80,8 @@ jobs:
         run: node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs
       - name: Validate generated DOCX parts and text
         run: node --import tsx scripts/docx-xml.test.mjs
+      - name: Check directory and dataset PDF pagination
+        run: node --import tsx server/tests/contact_directory_pdf_pagination.test.ts
       - name: Check CSV header oracle with synthetic columns only
         run: python -B scripts/protected_reference.py --test-headers
       - run: node --import tsx server/tests/dotenv_test_isolation.test.ts

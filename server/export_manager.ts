@@ -577,46 +577,67 @@ export async function generateGenericPdfReport(
 
       let currentY = drawTableHeader(doc.y);
 
-      records.forEach((rec) => {
-        // Estimate row height based on cell text lengths
-        let maxLines = 1;
-        displayCols.forEach((col) => {
-          const val = sanitizeCell(rec[col.key] ?? rec[col.header] ?? '');
-          const w = getColWidth(col.header);
-          const lines = Math.ceil(val.length / Math.max(Math.floor((w - 6) / 5), 4));
-          if (lines > maxLines) maxLines = lines;
-        });
-
-        const rowHeight = Math.min(Math.max(maxLines * 11 + 6, 18), 90);
-
-        if (currentY + rowHeight > PAGE_HEIGHT - MARGIN - 20) {
-          doc.addPage();
-          currentY = drawTableHeader(MARGIN);
+      const lineHeight = 11;
+      const bottom = PAGE_HEIGHT - MARGIN - 20;
+      const wrapCell = (value: string, width: number) => {
+        const lines: string[] = [];
+        for (const paragraph of value.split(/\r\n?|\n/)) {
+          let line = '';
+          for (const word of paragraph.split(/\s+/)) {
+            const candidate = line ? line + ' ' + word : word;
+            if (doc.widthOfString(candidate) <= width) {
+              line = candidate;
+              continue;
+            }
+            if (line) lines.push(line);
+            line = '';
+            // Split oversized tokens without dropping characters or splitting surrogate pairs.
+            for (const character of word) {
+              if (line && doc.widthOfString(line + character) > width) {
+                lines.push(line);
+                line = '';
+              }
+              line += character;
+            }
+          }
+          lines.push(line);
         }
+        return lines;
+      };
 
-        const rowStartY = currentY;
-
-        doc.rect(MARGIN, rowStartY, CONTENT_WIDTH, rowHeight).stroke('#E5E7EB');
-
-        let curX = MARGIN;
-        displayCols.forEach((col) => {
-          const val = sanitizeCell(rec[col.key] ?? rec[col.header] ?? '') || '—';
-          const w = getColWidth(col.header);
-
-          doc
-            .fillColor('#374151')
-            .font('Helvetica')
-            .fontSize(7.5)
-            .text(val, curX + 3, rowStartY + 4, {
-              width: w - 6,
-              height: rowHeight - 6,
-              align: 'left',
-            });
-          curX += w;
+      for (const rec of records) {
+        doc.font('Helvetica').fontSize(7.5);
+        const cells = displayCols.map(col => {
+          const width = getColWidth(col.header);
+          const value = sanitizeCell(rec[col.key] ?? rec[col.header] ?? '') || '—';
+          return { width, lines: wrapCell(value, width - 6) };
         });
-
-        currentY += rowHeight;
-      });
+        const total = Math.max(1, ...cells.map(cell => cell.lines.length));
+        let offset = 0;
+        while (offset < total) {
+          const available = Math.floor((bottom - currentY - 7) / lineHeight);
+          const fullPage = Math.floor((bottom - MARGIN - 20 - 7) / lineHeight);
+          // Keep ordinary rows together. Only split rows taller than a fresh page.
+          if (available < 1 || (offset === 0 && total > available && total <= fullPage)) {
+            doc.addPage();
+            currentY = drawTableHeader(MARGIN);
+            continue;
+          }
+          const count = Math.min(available, total - offset);
+          const height = count * lineHeight + 7;
+          doc.rect(MARGIN, currentY, CONTENT_WIDTH, height).stroke('#E5E7EB');
+          doc.fillColor('#374151').font('Helvetica').fontSize(7.5);
+          let x = MARGIN;
+          for (const cell of cells) {
+            for (let i = 0; i < count && offset + i < cell.lines.length; i++) {
+              doc.text(cell.lines[offset + i], x + 3, currentY + 4 + i * lineHeight, { lineBreak: false });
+            }
+            x += cell.width;
+          }
+          currentY += height;
+          offset += count;
+        }
+      }
 
       doc.end();
     } catch (err) {
