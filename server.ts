@@ -1,15 +1,12 @@
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
-import multer from 'multer';
 import compression from 'compression';
 import crypto from 'node:crypto';
 import JSZip from 'jszip';
 import { createServer as createViteServer } from 'vite';
 import { db } from './server/db';
-import { parseFile } from './server/parsers';
 import { normalizeRow, groupShipmentRows, matchesTradeFilter } from './shared/grouping';
-import { computeSummary } from './server/summary';
 import { statsRouter } from './server/stats_router';
 import { uploadRouter } from './server/routes/upload';
 import {
@@ -17,7 +14,6 @@ import {
   loadAllFilesFromDb,
   getHistoryFilesFromDb,
   computeFileHash,
-  findFileByHash,
   deleteFileFromHistory,
   persistenceDatabaseExists,
   getPersistenceReadError,
@@ -206,12 +202,6 @@ if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-const storage = multer.memoryStorage();
-const upload = multer({
-  storage,
-  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB limit
-});
-
 // ==========================================
 // REST API ROUTES (EDGEVIEW V1)
 // ==========================================
@@ -259,8 +249,6 @@ app.get('/api/health', async (req, res) => {
     reachable: null,
     status: !enabled ? 'disabled' : !configured ? 'not_configured' : 'configured_unverified',
   });
-
-  const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY?.trim());
 
   res.json({
     status: 'ok',

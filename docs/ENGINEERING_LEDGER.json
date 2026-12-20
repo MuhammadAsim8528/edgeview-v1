@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 14,
+  "revision": 15,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-20T15:08:28.792Z",
+  "updated_at": "2026-12-20T15:13:17.912Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -347,7 +347,8 @@
         "Latest isolated QA at http://127.0.0.1:3903/ from 901d7ec build 5fab17773c766f4186b22ede1d7d91a4a79c3724a1e40e4820f1f97d6fd7d3f0; rendered File view and Settings with zero console errors",
         "Uploaded disposable DBF 30 rows: UI shows Source + Provenance, Kenya filter returns 15 rows, second filtered page contains Buyer 26–Buyer 30, XLSX has header+30 rows and six declared columns",
         "Lossless source-export download verified exact 3,981 bytes and manifest; generic export modal click timed out once and is not counted as a completed modal workflow",
-        "2026-12-20 Chrome: before fix, manual refresh with three HTTP 503 responses caused health requests at 0/6/7/9/25 ms. After fix, excluding independent SystemHealthPanel requests by shared metrics AbortSignal, foreground resource starts at 0/5011/10021/20028/24559/26574 ms. Fourth response delayed 2500 ms. Stale alert appeared then cleared, peak concurrency 1, zero requests for 3.3 s after unmount. Diagnostics previously exposed profile path. Actual Chrome downloads 4502 and 4487 bytes, one synthetic PARTIAL job each, no company/country/key/domain/profile canaries, test logging disabled. Separate disposable production-mode endpoint check (2.420 s) returned 8 log entries with only timestamp, level and subsystem, no injected message or path."
+        "2026-12-20 Chrome: before fix, manual refresh with three HTTP 503 responses caused health requests at 0/6/7/9/25 ms. After fix, excluding independent SystemHealthPanel requests by shared metrics AbortSignal, foreground resource starts at 0/5011/10021/20028/24559/26574 ms. Fourth response delayed 2500 ms. Stale alert appeared then cleared, peak concurrency 1, zero requests for 3.3 s after unmount. Diagnostics previously exposed profile path. Actual Chrome downloads 4502 and 4487 bytes, one synthetic PARTIAL job each, no company/country/key/domain/profile canaries, test logging disabled. Separate disposable production-mode endpoint check (2.420 s) returned 8 log entries with only timestamp, level and subsystem, no injected message or path.",
+        "2026-12-20 Browser synthetic 3921 navigation: all eight shell tabs, research empty state, file pages 25/25/11, filter reset and 31 matches, importer search 1 of 87, country search 62 matches and page 2. At 390 px open sidebar left 134 px main, manually collapsed main 320 px without page overflow. Generic CSV downloads parsed 5/31/61 rows x 6. Filtered 31 distinct matches sum 496; ZIP CSV SHA256 matched full CSV, XLSX 62 rows. DOCX strict XML parsing failed at column 817, investigation follows."
       ],
       "commits": [
         "f2fa822",
@@ -833,7 +834,8 @@
         "Responsive resize to 390x844 failed because the desktop did not redraw; mobile layout is unverified",
         "No source test modified",
         "2026-12-20 independent offline QA from af8b276 with working changes committed as 2a8a39f and 638cbb7. npm run wall seconds: typecheck 18.952, lint 11.933, test:v1 18.259 (17 scripts), build 5.395, test:release 7.956 (2 scripts), package:windows 4.462, verify:package 0.867 (144 files), all exit 0. See EV-UI-001 and EV-PRV-001. Disposable synthetic static QA http://127.0.0.1:3917 build b5950ee03f0cf9c55889e5e17a5c59d26e9cb4f23744cb2f15053bcfb69afef7. No 3901/3903 changes or live testing.",
-        "2026-12-20 12 focused passes: historical_evidence_preservation, evidence_projection_recovery, batch_snapshot, ordered_failure_tracker, provider_response, provider_transport_boundary, runtime_log_security, credential_store, ssrf_security_guard, model_credential_origin, provider_diagnostic_payload, excel_parser_security. Lifecycle release gates all exit 0 seconds: typecheck 8.323, lint 10.334, test:v1 11.477 (17), build 9.368, test:release 13.169 (2), package:windows 5.665, verify:package 0.826."
+        "2026-12-20 12 focused passes: historical_evidence_preservation, evidence_projection_recovery, batch_snapshot, ordered_failure_tracker, provider_response, provider_transport_boundary, runtime_log_security, credential_store, ssrf_security_guard, model_credential_origin, provider_diagnostic_payload, excel_parser_security. Lifecycle release gates all exit 0 seconds: typecheck 8.323, lint 10.334, test:v1 11.477 (17), build 9.368, test:release 13.169 (2), package:windows 5.665, verify:package 0.826.",
+        "2026-12-20 After cleanup all exit 0: build 6.714s, release 8.507s, typecheck 8.179s, lint 6.401s, V1 11.763s, package 3.917s, verify 0.897s."
       ],
       "commits": [
         "f2fa822 contains gap",
@@ -908,7 +910,8 @@
       "verification_evidence": [
         "AGENTS.md active source map and archive restrictions reviewed",
         "Independent audit identifies misleading tests/docs and compatibility residue but is not a comprehensive cleanup pass",
-        "No deletion authorized or performed"
+        "No deletion authorized or performed",
+        "2026-12-20 Optional TypeScript unused-symbol inventory reported 107 TS6133 diagnostics, including unused callback parameters. Removed only confirmed unused server imports, unused multer instance and unused legacy flag read. Active uploadRouter retains its own 50 MiB limit. No files or branches removed."
       ],
       "commits": [
         "f2fa822 baseline"
@@ -1018,7 +1021,8 @@
         "This is not a load/leak/capacity test",
         "Historical 100-request 39ms p95 is limited to health/companies/runtime on empty isolated server",
         "DEC-004 permits local protected-copy testing only. No owner dataset used in synthetic acceptance.",
-        "2026-12-20 Protected offline run 19.209 s including Python reference, parse 2619 ms, group 446 ms, both CSV projections 1773 ms, sampled Node RSS 371 MiB (not peak or combined). DBF and grouping fixtures passed 1.790/0.187 s."
+        "2026-12-20 Protected offline run 19.209 s including Python reference, parse 2619 ms, group 446 ms, both CSV projections 1773 ms, sampled Node RSS 371 MiB (not peak or combined). DBF and grouping fixtures passed 1.790/0.187 s.",
+        "2026-12-20 Synthetic 3921 load smoke 100 requests concurrency 12, 0 failures, p50 17 ms p95/max 40 ms, RSS 124 to 126.4 MiB. No production scale inference."
       ],
       "commits": [
         "f2fa822 baseline"
