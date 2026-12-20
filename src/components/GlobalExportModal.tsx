@@ -46,6 +46,17 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
   const [exportStep, setExportStep] = useState<string>('');
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportSuccess, setExportSuccess] = useState<boolean>(false);
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  React.useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!isOpen || !element) return;
+    const opener = document.activeElement;
+    element.showModal();
+    return () => {
+      element.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, [isOpen, payload]);
 
   if (!isOpen || !payload) return null;
 
@@ -137,7 +148,7 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
       id: 'pdf',
       label: 'PDF',
       icon: <File className="w-4 h-4 text-rose-400" />,
-      desc: 'Formated document ready for printing & sharing',
+      desc: 'Formatted document ready for printing & sharing',
     },
     {
       id: 'docx',
@@ -166,7 +177,12 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs animate-fade-in overflow-hidden">
+    <dialog
+      ref={dialog}
+      aria-labelledby="export-dialog-title"
+      onCancel={event => { event.preventDefault(); handleClose(); }}
+      className="fixed inset-0 m-0 w-full h-full max-w-none max-h-none open:flex items-center justify-center p-3 sm:p-4 bg-transparent backdrop:bg-black/75 overflow-hidden"
+    >
       <div 
         className="bg-[#1a1a1a] rounded-xl border border-[#333333] shadow-2xl w-full max-w-lg flex flex-col overflow-hidden my-auto"
         style={{ maxHeight: 'min(92vh, calc(100dvh - 1.5rem))' }}
@@ -178,7 +194,7 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
               <Download className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">Export Data</h3>
+              <h3 id="export-dialog-title" className="text-sm font-bold text-white">Export Data</h3>
               <p className="text-[11px] text-[#9ca3af] font-mono truncate max-w-[220px]">
                 {payload.title || 'Selected Dataset'}
               </p>
@@ -291,7 +307,7 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
               <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
               <div>
                 <span className="font-bold block">Export Failed</span>
-                <span>{exportError}</span>
+                <span role="alert">{exportError}</span>
               </div>
             </div>
           )}
@@ -353,6 +369,6 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };
