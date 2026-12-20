@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -119,6 +119,21 @@ try {
   assert.doesNotMatch(csv, /Product Two|Product Three|Alpha Trading|Nigeria/);
   await page.getByRole('button', { name: 'Close export dialog' }).waitFor({ state: 'hidden' });
 
+  await filtered.click();
+  await page.locator('input[name="export_format"][value="pdf"]').check();
+  const [pdfDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Proceed / Export', exact: true }).click(),
+  ]);
+  assert.match(pdfDownload.suggestedFilename(), /_Filtered.*\.pdf$/i);
+  const pdfPath = await pdfDownload.path();
+  assert.ok(fs.readFileSync(pdfPath).subarray(0, 5).equals(Buffer.from('%PDF-')));
+  const pdfText = spawnSync('pdftotext', ['-layout', pdfPath, '-'], { encoding: 'utf8', timeout: 10_000 });
+  assert.equal(pdfText.status, 0, pdfText.error?.message || pdfText.stderr || 'PDF text extraction failed.');
+  assert.match(pdfText.stdout, /Product\s+One/);
+  assert.doesNotMatch(pdfText.stdout, /Product\s+(?:Two|Three)|Alpha\s+Trading|Nigeria/);
+  await page.getByRole('button', { name: 'Close export dialog' }).waitFor({ state: 'hidden' });
+
   await page.locator('#nav-tab-country').click();
   await page.getByPlaceholder('Search country by name (e.g. Afghanistan, Bangladesh, Bahrain)...').fill('Niger');
   await page.getByText('Niger', { exact: true }).click();
@@ -128,7 +143,7 @@ try {
   assert.equal(await page.getByRole('row').filter({ hasText: /Product Two|Product Three/ }).count(), 0);
   assert.deepEqual(unexpected, []);
   assert.deepEqual(errors, []);
-  console.log('PASS original EdgeView GUI import, exact country/importer filter, CSV download, and visible source filename');
+  console.log('PASS original EdgeView GUI import, exact country/importer filter, CSV and PDF downloads, and visible source filename');
 } finally {
   try {
     await browser?.close();
