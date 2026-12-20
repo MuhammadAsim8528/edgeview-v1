@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 20,
+  "revision": 21,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-20T15:26:49.253Z",
+  "updated_at": "2026-12-20T15:31:43.375Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -94,6 +94,14 @@
       "decision": "Owner declined a separate AWS audit budget. No further Bedrock or paid audit-agent spend. Keep historical assignments and independent QA responsibilities. Continue local deterministic work and included ChatGPT or verified free-model review only, with no paid fallback. DEC-004 remains conditional and limited to subsequent live application diagnostics, never audit spend. No live provider calls in this batch.",
       "evidence": [
         "Owner direction following 4d7b1cf. Supersedes the pending AWS budget request in DEC-005."
+      ]
+    },
+    {
+      "id": "DEC-007",
+      "date": "2026-12-20",
+      "decision": "Use existing specialist roster for focused independent verification only when it adds measurable value. At most two concurrent read-only review tasks, distinct scopes and precise evidence. One lead writer continues local implementation and independently reproduces findings before correction. No sensitive records or keys to models, recursive spawning, paid fallback, AWS or paid audit agents. Included ChatGPT/free models or deterministic local testing only. DEC-004/005/006 gates retained.",
+      "evidence": [
+        "Owner directive following fa95c8c."
       ]
     }
   ],
@@ -453,7 +461,8 @@
         "Windows x64, 8 CPUs, 16.9 GB total RAM, about 3.2 GB free, 22.3 GB disk free; current pressure initially high",
         "current Kimi model is amazon-bedrock/global.moonshotai.kimi-k3.1; no inference of unlimited access or zero actual billing",
         "2026-12-20 Lead /root Codex gpt-6.3-astra low sole writer. Three native read-only reviewers, same inherited model and effort, 4 bounded assignments with no data or runtime access. T3 orchestrator_capabilities reported Codex; codex login status confirmed ChatGPT login. Estimated incremental AWS/application spend USD 0; actual invocations 0 for both, no billed statement queried. Agent token counts, remaining ChatGPT allowance and estimated/actual model charges unavailable. No Bedrock call or automatic fallback. Historical assignee strings are retained for attribution, not current model claims.",
-        "2026-12-20 DEC-006: AWS audit authorization declined. Bedrock inactive, paid audit ceiling USD 0. No account lookup or billing action needed for ongoing offline work."
+        "2026-12-20 DEC-006: AWS audit authorization declined. Bedrock inactive, paid audit ceiling USD 0. No account lookup or billing action needed for ongoing offline work.",
+        "2026-12-20 One concurrent reviewer, existing /root/ui_release_qa, inherited Codex gpt-6.3-astra low via ChatGPT login. Lead /root same model sole writer. Reviewer inspected git show fa95c8c:server/pdf_report.ts with PowerShell line filtering and Select-Object -Skip 275 -First 100, plus git show fa95c8c:server/tests/contact_directory_pdf_pagination.test.ts. Predicted continuation overlap. No reviewer runtime/data access. Lead independently rendered synthetic PDFs while investigating generic exports. Estimated AWS/application spend USD 0, actual calls 0. ChatGPT usage and actual billing unavailable."
       ],
       "commits": [],
       "blockers": [
@@ -490,15 +499,17 @@
         "Real-data identity QA: 2,139 groups affected by old stale-first-line transform; current transform matches grouped projection with zero mismatches",
         "test:release now explicitly invokes existing tsx loader after independent review found native TypeScript compatibility gap",
         "2026-12-20 Reproduced malformed document XML in browser ZIP and new strict release assertion 1:818. Fixed shared spacing attributes, XML-invalid characters and double escaping. Direct dev dependency saxes 5.0.1 already in lock via ExcelJS. Three synthetic DOCX variants, all 24 XML/relationship parts passed in 0.806 s. Rebuilt browser ZIP 27066 bytes CRC pass, generic DOCX 8 valid parts/61 items, XLSX 10 valid parts/62 rows, unchanged CSV checksum, PDF 3 pages with 31 Alpha and 30 Beta items. Visual Office layout not asserted.",
-        "2026-12-20 /root/ui_release_qa UI and release review: git show 4410c10 -- src/components/GlobalExportModal.tsx; git show c9381b4 --stat; git show c9381b4 -- scripts server/docx_stream.ts. Empty country section and unasserted spacing identified. Lead node --import tsx scripts/docx-xml.test.mjs passed 3 containers/24 parts with ampersand heading and before/after spacing."
+        "2026-12-20 /root/ui_release_qa UI and release review: git show 4410c10 -- src/components/GlobalExportModal.tsx; git show c9381b4 --stat; git show c9381b4 -- scripts server/docx_stream.ts. Empty country section and unasserted spacing identified. Lead node --import tsx scripts/docx-xml.test.mjs passed 3 containers/24 parts with ampersand heading and before/after spacing.",
+        "2026-12-20 Lead reproduced directory overlap on page 2 with a 100-repeat synthetic name (200 tokens instead of 100, end marker twice), and generic PDF truncation (120 repeated descriptions, missing final marker). Fixed numbered continuation, footer clearance and measured wrapping with page splitting. node --import tsx server/tests/contact_directory_pdf_pagination.test.ts passed in 2.216s, three 2-page cases including unbroken token. Added Windows CI step. PyMuPDF rendered all four pages of long-name and long-product probes, no out-of-page words; affected regions visually inspected before and after. No general multilingual/Office readability claim."
       ],
       "commits": [
         "f1867e3585ae0165fc84c8e6d3c583355275712f fix: preserve grouped values in dataset exports",
         "c9381b4",
-        "7bbcabf"
+        "7bbcabf",
+        "93c8205"
       ],
       "blockers": [
-        "PDF visual readability and business aggregate semantics remain separate EV-QA-001/EV-GRP-001 gates"
+        "Business aggregate semantics remain EV-GRP-001. Visual verification limited to the tested synthetic PDF cases."
       ]
     },
     {
@@ -872,7 +883,8 @@
         "2026-12-20 DOCX release gates passed seconds build 7.049, release 8.492, typecheck 8.109, lint 5.857, V1 13.288, package 4.361, verify 1.120 (144 files). Synthetic 3921 build 15f0e2f80b79182da2c672e9dc9de78faa143f93a7d78022c332c6209d4dced3.",
         "2026-12-20 Final isolated QA http://127.0.0.1:3921 PID 22616, build 2dff431c8837d28128ef608675661defe2146a33c1b4f2e2db38df7d8a936fb6. All exit 0 seconds build 6.833, release 8.553 (2 scripts), typecheck 10.583, lint 8.567, V1 13.101 (17 scripts), package 4.819, verify 1.398 (144 files). No paid calls. Real input and scratch rehashed unchanged after browser tests.",
         "2026-12-20 Lead npm run gates passed at backend change, seconds: build 6.441, test:release 10.003 (2), typecheck 8.286, lint 6.269, test:v1 16.479 (17), package:windows 3.751, verify:package 0.957 (144 files). Synthetic http://127.0.0.1:3922 build 4efa883601ce538485c39eba6b6f120fd54b76ec8bace9e06473dbf7aa4d1ff3 built from 4410c10 with pending backend changes. Subsequent fixture-only changes independently tested. No previous QA port modified.",
-        "2026-12-20 Lead Codex gpt-6.3-astra low, no paid audit agents. Windows CI offline gate wiring. Local PyYAML comparison confirmed exactly four new steps, routing after build, all prior steps and permissions unchanged. Executed locally: node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs 11.709s; node --import tsx scripts/docx-xml.test.mjs 0.601s (24 parts); python -B scripts/protected_reference.py --test-headers 0.172s (4 synthetic checks, no dataset); node scripts/provider-routing-acceptance.test.mjs 2.217s (mocked built child). All exit 0. No hosted jobs, push, deployment or live calls. No AWS or application-provider usage, estimated incremental provider spend USD 0, billing not queried; ChatGPT token/charge figures unavailable."
+        "2026-12-20 Lead Codex gpt-6.3-astra low, no paid audit agents. Windows CI offline gate wiring. Local PyYAML comparison confirmed exactly four new steps, routing after build, all prior steps and permissions unchanged. Executed locally: node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs 11.709s; node --import tsx scripts/docx-xml.test.mjs 0.601s (24 parts); python -B scripts/protected_reference.py --test-headers 0.172s (4 synthetic checks, no dataset); node scripts/provider-routing-acceptance.test.mjs 2.217s (mocked built child). All exit 0. No hosted jobs, push, deployment or live calls. No AWS or application-provider usage, estimated incremental provider spend USD 0, billing not queried; ChatGPT token/charge figures unavailable.",
+        "2026-12-20 PDF release gates npm run seconds: typecheck 6.897, lint 4.929, test:v1 10.704 (17 scripts), build 5.857, test:release 8.329 (2), package:windows 3.035, verify:package 0.705 (144 files). All passed. Synthetic http://127.0.0.1:3923 PID 1732 build 546dec2707a6f88abd248f3eae2205e8c159f66f3af62daed359f62f70cab66a (fa95c8c plus changes committed as 93c8205). Python urllib loopback POST /api/export and PyMuPDF verified 2 pages, 120 descriptions, single final marker preceding next row. Hosted CI not run."
       ],
       "commits": [
         "f2fa822 contains gap",
