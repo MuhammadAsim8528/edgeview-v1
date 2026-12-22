@@ -547,7 +547,9 @@
         "GlobalExportPayload type extended with optional format field; GlobalExportModal uses payload.format as initial selected format",
         "Usable feature: standalone invoice builder with PDF/DOCX export is functional; per-record action remains backend-ready, frontend wiring optional"
       ],
-      "commits": [],
+      "commits": [
+        "f366e2f"
+      ],
       "blockers": [
         "Per-record FileViewer/Contacts invoice action button not yet wired (component is ready, wiring is optional frontend work)"
       ]
@@ -592,7 +594,9 @@
         "typecheck, lint, test:v1, build all green",
         "Usable feature distinction: backend dry-run endpoint is complete and tested; frontend ImportPreview component is built and functional; persisted mapping storage schema remains a separate concern"
       ],
-      "commits": [],
+      "commits": [
+        "f366e2f"
+      ],
       "blockers": [
         "Persisted mapping storage schema not yet designed; confirmation reuses existing upload persistence without a separate mapping store (documented compatibility constraint, not blocking the preview flow)"
       ]
@@ -1092,11 +1096,13 @@
       "verification_evidence": [
         "2026-12-20 measurement: server.ts 2471 lines, 74 route registrations across 8 domains (health/diagnostics, files, companies, settings/ai, enrichment, export, logs, system/reports), exports nothing, imported by nothing, imports ~23 modules, no duplicate path+method registrations",
         "2026-12-20 first extraction (commit 5c87b17): /api/logs/* (6 routes) extracted from server.ts into new server/routes/system.ts exporting express.Router; mounted via app.use('/api/logs', systemRouter); readRuntimeLogs import retained (still used by /api/diagnostics/bundle); listV1RunSummaries/getV1Run retained (still used by /api/enrich/activity-log). New contract test server/tests/system_routes.test.mjs added to test:v1: bounded arrays, immutable 409 clears, empty sync.",
-        "2026-12-20 independent acceptance audit (two read-only explore subagents, no paid calls, no secrets): API/backend modularity + data integrity/import/export/invoices audit = OVERALL PASS; security/privacy + frontend/accessibility + performance + repo/docs/release audit = OVERALL PASS. All 20 test:v1 suites pass including export_configurable.test.ts, import_preview.test.ts, system_routes.test.mjs. typecheck, lint, build, test:release all green. CSP production style-src 'unsafe-inline' removed (Medium SEC-001) in commit csp-fix; verified typecheck, lint, build, test:release, test:v1 still pass. Working tree clean."
+        "2026-12-20 independent acceptance audit (two read-only explore subagents, no paid calls, no secrets): API/backend modularity + data integrity/import/export/invoices audit = OVERALL PASS; security/privacy + frontend/accessibility + performance + repo/docs/release audit = OVERALL PASS. All 20 test:v1 suites pass including export_configurable.test.ts, import_preview.test.ts, system_routes.test.mjs. typecheck, lint, build, test:release all green. CSP production style-src 'unsafe-inline' removed (Medium SEC-001) in commit csp-fix; verified typecheck, lint, build, test:release, test:v1 still pass. Working tree clean.",
+        "2026-12-20 second extraction (commit f366e2f): /api/reports (2 routes) extracted from server.ts into new server/routes/reports.ts exporting express.Router; mounted via app.use('/api/reports', reportsRouter); duplicate routes removed from server.ts. New contract test server/tests/reports_routes.test.mjs added to test:v1: empty initial list, create persists, defaults applied. typecheck, lint, test:v1 (21 scripts), build, test:release all green."
       ],
       "commits": [
         "5c87b17",
-        "ad87290"
+        "ad87290",
+        "f366e2f"
       ],
       "blockers": []
     },
