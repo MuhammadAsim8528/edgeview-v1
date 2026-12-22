@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 export interface GlobalExportPayload {
-  dataset: string; // e.g., 'files' | 'contacts' | 'outreach' | 'country' | 'reports' | 'stats' | 'summary'
+  dataset: string; // e.g., 'files' | 'contacts' | 'outreach' | 'country' | 'reports' | 'stats' | 'summary' | 'invoice'
   title: string;
   records: any[];
   columns?: { key: string; header: string }[];
@@ -24,6 +24,7 @@ export interface GlobalExportPayload {
   filenamePrefix?: string;
   fileId?: string;
   recordCount?: number;
+  format?: ExportFormat;
 }
 
 export type ExportFormat = 'pdf' | 'docx' | 'xlsx' | 'csv' | 'all';
@@ -39,7 +40,7 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
   onClose,
   payload,
 }) => {
-  const [selectedFormat, setSelectedFormat] = useState<ExportFormat>('csv');
+  const [selectedFormat, setSelectedFormat] = useState<ExportFormat>(payload?.format || 'csv');
   const [reportType, setReportType] = useState<'importer' | 'exporter' | 'both' | 'international_importer'>('importer');
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [exportProgress, setExportProgress] = useState<number>(0);

@@ -10,6 +10,7 @@ import { normalizeRow, groupShipmentRows, matchesTradeFilter } from './shared/gr
 import { statsRouter } from './server/stats_router';
 import { uploadRouter } from './server/routes/upload';
 import { systemRouter } from './server/routes/system';
+import { reportsRouter } from './server/routes/reports';
 import {
   saveFileToDb,
   loadAllFilesFromDb,
@@ -289,6 +290,9 @@ app.use('/api/stats', statsRouter);
 
 // System Router (logs, immutability guards)
 app.use('/api/logs', systemRouter);
+
+// Reports Router
+app.use('/api/reports', reportsRouter);
 
 // Upload Router (Handles /api/files/upload, /api/upload, /upload, /files/upload)
 app.use(['/api/upload', '/api/files/upload', '/upload', '/files/upload'], uploadRouter);
@@ -1709,31 +1713,6 @@ app.get('/api/summary', async (req, res) => {
     research_scope: researchScope,
     source_records: sourceRecords,
   });
-});
-
-// 3. Reports Endpoints
-app.get('/api/reports', (req, res) => {
-  const reportsList = Array.from(db.reports.values());
-  res.json(reportsList);
-});
-
-app.post('/api/reports/upload', (req, res) => {
-  const { title, created_by, report_type, content_text, columns, rows, source_file } = req.body;
-
-  const newReport = {
-    id: `rep-${Date.now()}`,
-    title: title || 'EdgeView Report',
-    created_by: created_by || 'EdgeView',
-    created_at: new Date().toISOString(),
-    report_type: report_type || 'text',
-    content_text,
-    columns,
-    rows,
-    source_file,
-  };
-
-  db.reports.set(newReport.id, newReport);
-  res.status(201).json({ success: true, report: newReport });
 });
 
 // Helpers for security hardening and input parsing

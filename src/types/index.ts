@@ -246,7 +246,7 @@ export interface EdgeViewReport {
   source_file?: string;
 }
 
-export type ActiveTab = 'files' | 'summary' | 'country' | 'stats' | 'contacts' | 'research' | 'reports' | 'settings';
+export type ActiveTab = 'files' | 'summary' | 'country' | 'stats' | 'contacts' | 'research' | 'reports' | 'settings' | 'invoice' | 'import-preview';
 
 export interface GlobalStatsSummary {
   total_records: number;

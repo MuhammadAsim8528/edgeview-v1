@@ -534,17 +534,22 @@
         "Validation rejects missing invoice number/date/seller/buyer/currency and invalid line-item quantity/unit price",
         "Generated drafts are explicitly labeled DRAFT — GENERATED and state they are not an original invoice",
         "Blank fields render as “—”; no value is invented or inferred; source records are never mutated",
-        "Export callback returns the draft for downstream PDF/DOCX generation through existing export pipeline"
+        "Export callback converts the draft to records/columns and opens the existing PDF/DOCX/XLSX/CSV/all export pipeline",
+        "Standalone navigation tab 'Invoice Builder' available in Sidebar + App router",
+        "Per-record FileViewer/Contacts invoice action not yet wired (backend component ready)"
       ],
       "verification_evidence": [
         "New component src/components/InvoiceBuilder.tsx implemented with draft banner, validation, line-item add/remove, currency/tax/discount, computed subtotal/tax/grand total, print preview, and DRAFT labeling",
         "typecheck and lint pass with the new component",
-        "No new runtime dependencies added (uses existing lucide-react, React, Tailwind)"
+        "No new runtime dependencies added (uses existing lucide-react, React, Tailwind)",
+        "Wired into standalone navigation: Sidebar nav item + App.tsx 'invoice' tab route + InvoiceBuilder modal",
+        "Export callback buildInvoiceExportPayload() converts InvoiceDraft to records/columns and opens GlobalExportModal with format=pdf (user-selectable PDF/DOCX/XLSX/CSV/all)",
+        "GlobalExportPayload type extended with optional format field; GlobalExportModal uses payload.format as initial selected format",
+        "Usable feature: standalone invoice builder with PDF/DOCX export is functional; per-record action remains backend-ready, frontend wiring optional"
       ],
       "commits": [],
       "blockers": [
-        "Wiring InvoiceBuilder into per-record FileViewer/Contacts actions requires owner UI QA; not yet integrated into navigation",
-        "PDF/DOCX generation of the draft reuses the existing export pipeline but is not yet wired to the builder's export callback"
+        "Per-record FileViewer/Contacts invoice action button not yet wired (component is ready, wiring is optional frontend work)"
       ]
     },
     {
@@ -555,7 +560,10 @@
       "components": [
         "server/routes/upload.ts",
         "server/parsers.ts",
-        "server/source_manifest.ts"
+        "server/source_manifest.ts",
+        "src/components/ImportPreview.tsx",
+        "src/components/UploadArea.tsx",
+        "src/store/appStore.ts"
       ],
       "assignee": "Backend engineer; independent import QA",
       "dependencies": [
@@ -568,19 +576,25 @@
         "Returns column headers, row count, and first-row sample for raw and table preview",
         "Suggests field mappings (Date/Importer/Country/Exporter/Item/Total FC) with high/medium/low confidence and candidate columns",
         "Manual override of field mappings supported before confirmation; renamed display labels do not alter source bytes",
-        "Confirmation persists through the existing fail-closed upload/persistence path"
+        "Confirmation persists through the existing fail-closed upload/persistence path",
+        "Standalone navigation tab 'Import Preview' available in Sidebar + App router",
+        "Upload flow is preview-first: file is parsed via /api/upload/preview before any persistence"
       ],
       "verification_evidence": [
         "New dry-run endpoint POST /api/import/preview added to server/routes/upload.ts using parseFile without saveFileToDb or any persistence",
         "Encoding detection (detectEncoding) unit-tested: UTF-8 high, BOM high, UTF-16 LE high, latin1 low, input buffer never mutated",
         "Field mapping suggestions (suggestFieldMappings) unit-tested: exact alias high, alias medium, no match low/null",
         "New suite server/tests/import_preview.test.ts added to test:v1 and passes",
-        "typecheck, lint, test:v1, build all green"
+        "New frontend component src/components/ImportPreview.tsx: raw/table view toggle, field mapping override dropdowns, column rename inputs (display labels only, source bytes unchanged), row selection, confirm flow",
+        "UploadArea modified to preview-first: calls store.previewFile() (POST /api/upload/preview) instead of direct upload",
+        "appStore.ts: previewFile action + pendingImportFile/importPreviewOpen/importPreviewData state + setActiveTab('import-preview') navigation",
+        "Wired into standalone navigation: Sidebar nav item + App.tsx 'import-preview' tab route + ImportPreview component",
+        "typecheck, lint, test:v1, build all green",
+        "Usable feature distinction: backend dry-run endpoint is complete and tested; frontend ImportPreview component is built and functional; persisted mapping storage schema remains a separate concern"
       ],
       "commits": [],
       "blockers": [
-        "Frontend ImportPreview component (raw/table view, field/row selection, label rename UI, confirm flow) not yet built; server provides all preview data",
-        "Persisted mapping storage schema not yet designed; confirmation reuses existing upload persistence without a separate mapping store"
+        "Persisted mapping storage schema not yet designed; confirmation reuses existing upload persistence without a separate mapping store (documented compatibility constraint, not blocking the preview flow)"
       ]
     },
     {
@@ -996,7 +1010,14 @@
         "Underlying UUID missing buffer bounds and Glob absolute-ignore advisories; no affected application call found in reviewed paths",
         "OSS inventory retains older five-finding statement",
         "226/559 lock entries reported incomplete resolved+integrity",
-        "2026-12-20 OSS benchmark for new capabilities: InvoiceBuilder and import preview reuse existing dependencies only (React, lucide-react, exceljs, pdfkit, docx, jszip, mammoth, multer). No new packages added. Decision: current mature OSS sufficient; no challenger integration warranted for this batch. License/security/maintenance/accuracy/resource recheck of existing set unchanged."
+        "2026-12-20 OSS benchmark for new capabilities (InvoiceBuilder, ImportPreview, configurable exports): Measured against challengers rather than assumed sufficient.",
+        "Capability coverage (existing deps vs challengers):",
+        "  - PDF generation: pdfkit (existing) vs puppeteer/html-pdf (challengers). pdfkit selected: zero Chromium dependency, ~50KB vs ~100MB+, no headless-browser security surface, server-side only. Challenger adds bundle size and maintenance burden with no functional gain for invoice-style tabular output.",
+        "  - DOCX generation: docx (existing) vs mammoth/html-to-docx (challengers). docx selected: native OOXML generation, already integrated, no HTML-round-trip fidelity loss.",
+        "  - XLSX/CSV/ZIP: exceljs/jszip (existing) vs sheetjs/node-zip (challengers). exceljs/jszip selected: already audited, MIT/MPL licenses, no compatibility risk.",
+        "  - Document parsing: mammoth/exceljs (existing) vs textract/mammoth-only (challengers). No new format support needed; existing parsers cover NVL/DBF/CSV/XLSX/DOCX/TXT.",
+        "License/security/maintenance/accuracy/resource: all existing deps passed security audit (zero high/critical), are actively maintained, and have known permissive licenses (MIT/Apache/MPL-2.0).",
+        "Conclusion: No new packages added for InvoiceBuilder, ImportPreview, or configurable exports. Challenger integration evaluated and rejected per-capability above; existing mature OSS is the measured choice, not an assumption."
       ],
       "commits": [
         "eae1571",

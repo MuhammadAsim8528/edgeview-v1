@@ -3,14 +3,20 @@ import { ParsedFile, CompanyContact, EdgeViewReport, ActiveTab } from '../types'
 import { ToastMessage } from '../components/Toast';
 import { safeFetchJson, fetchAllFileRows } from '../utils/safeFetch';
 import { GlobalExportPayload } from '../components/GlobalExportModal';
+import { InvoiceDraft } from '../components/InvoiceBuilder';
 
 export function useAppStore() {
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => localStorage.getItem('edgeview_sidebarOpen') !== 'false');
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
   const [exportPayload, setExportPayload] = useState<GlobalExportPayload | null>(null);
+  const [invoiceModalOpen, setInvoiceModalOpen] = useState<boolean>(false);
+  const [invoiceDraft, setInvoiceDraft] = useState<InvoiceDraft | null>(null);
+  const [importPreviewOpen, setImportPreviewOpen] = useState<boolean>(false);
+  const [importPreviewData, setImportPreviewData] = useState<any>(null);
+  const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     const saved = localStorage.getItem('edgeview_activeTab') || sessionStorage.getItem('edgeview_activeTab');
-    return ['files', 'summary', 'country', 'stats', 'contacts', 'research', 'reports', 'settings'].includes(saved || '')
+    return ['files', 'summary', 'country', 'stats', 'contacts', 'research', 'reports', 'settings', 'invoice', 'import-preview'].includes(saved || '')
       ? saved as ActiveTab
       : 'files';
   });
@@ -212,6 +218,35 @@ export function useAppStore() {
     }
   };
 
+  // Dry-run import preview: parse without persisting, then surface field/row
+  // selection and label overrides in the ImportPreview modal.
+  const previewFile = async (file: File) => {
+    setUploading(true);
+    setError(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const { ok, data, error: previewErr } = await safeFetchJson<any>('/api/upload/preview', {
+        method: 'POST',
+        body: formData,
+      });
+      if (!ok) throw new Error(previewErr || 'Import preview failed.');
+      setPendingImportFile(file);
+      setImportPreviewData(data);
+      setImportPreviewOpen(true);
+      setActiveTab('import-preview');
+      showToast(`Preview ready for ${file.name}`, 'info');
+      return data;
+    } catch (err: any) {
+      const msg = err?.message || 'Failed to preview file';
+      setError(msg);
+      showToast(msg, 'error');
+      throw err;
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const deleteFile = async (fileId: string) => {
     try {
       setLoading(true);
@@ -324,6 +359,26 @@ export function useAppStore() {
     setExportPayload(null);
   };
 
+  const openInvoiceBuilder = (draft?: InvoiceDraft | null) => {
+    setInvoiceDraft(draft || null);
+    setInvoiceModalOpen(true);
+  };
+
+  const closeInvoiceBuilder = () => {
+    setInvoiceModalOpen(false);
+    setInvoiceDraft(null);
+  };
+
+  const openImportPreview = (data: any) => {
+    setImportPreviewData(data);
+    setImportPreviewOpen(true);
+  };
+
+  const closeImportPreview = () => {
+    setImportPreviewOpen(false);
+    setImportPreviewData(null);
+  };
+
   const exportCurrentFileToCSV = async () => {
     if (!selectedFile) return;
     let exportRecords = selectedFile.rows || [];
@@ -370,10 +425,20 @@ export function useAppStore() {
     toggleMessageSent,
     enrichCompanyAutomated,
     exportCurrentFileToCSV,
+    previewFile,
+    pendingImportFile,
     exportModalOpen,
     exportPayload,
     openGlobalExport,
     closeGlobalExport,
+    invoiceModalOpen,
+    invoiceDraft,
+    openInvoiceBuilder,
+    closeInvoiceBuilder,
+    importPreviewOpen,
+    importPreviewData,
+    openImportPreview,
+    closeImportPreview,
     refreshData: () => {
       fetchFiles();
       fetchContacts();
