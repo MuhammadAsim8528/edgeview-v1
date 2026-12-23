@@ -1,7 +1,22 @@
+import assert from 'node:assert/strict';
 import { parseFile } from '../parsers';
-import { groupShipmentRows, normalizeRow } from '../grouping';
+import { groupShipmentRows, normalizeRow } from '../../shared/grouping';
 
 async function runRegressionTests() {
+  const line = { Date: '2026-01-01', Importer: 'A Co., Ltd', Exporter: 'B', Country: 'PK',
+    INVOICE_NO: '1', LC_NO: 'shared', ITEM: 'Tea', TOT_FC: 40 };
+  for (const change of [{ Country: 'AE' }, { Date: '2026-01-02' }, { Importer: 'C' },
+    { Exporter: 'D' }, { INVOICE_NO: '2' }, { INVOICE_NO: '', BILL_NO: '1' }]) {
+    assert.equal(groupShipmentRows([line, { ...line, ...change }]).length, 2, JSON.stringify(change));
+  }
+  const aliases = groupShipmentRows([line, { ...line, Importer: 'A Co Ltd', Country: 'Pakistan', ITEM: 'Rice', TOT_FC: 60 }]);
+  assert.equal(aliases.length, 1);
+  assert.equal(aliases[0].item, 'Tea, Rice');
+  assert.equal(aliases[0].total_fc_usd, 100);
+  assert.equal(aliases[0]._groupCount, 2);
+  assert.equal(groupShipmentRows([{ Date: line.Date }, { Date: line.Date }]).length, 2);
+  assert.equal(groupShipmentRows([{}, {}]).length, 2);
+
   console.log('=== STARTING SHIPMENT / INVOICE DEDUPLICATION REGRESSION TESTS ===');
 
   // Architecture note: parseFile intentionally PRESERVES all raw rows (see .agent/DISCUSSION.md).

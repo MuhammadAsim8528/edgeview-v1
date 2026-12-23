@@ -156,6 +156,9 @@ async function handleUpload(req: express.Request, res: express.Response) {
       summary,
       raw_text: parsed.raw_text,
       doc_tables: parsed.doc_tables,
+      source_manifest: parsed.source_manifest,
+      source_byte_length: parsed.source_byte_length,
+      source_row_ids: parsed.source_manifest?.rows.filter(row => !row.deleted).map(row => row.source_row_id),
     };
 
     // 7. Durable persistence must succeed before the in-memory dataset is
@@ -181,17 +184,17 @@ async function handleUpload(req: express.Request, res: express.Response) {
         `);
         for (const r of parsed.rows) {
           await stmt.run(
-            r.be_link || r['BE Link'] || '',
-            r.be_date || r['BE Date'] || '',
-            r.hs_code || r['HS Code'] || '',
+            r.be_link || r.BE_LINK || r['BE Link'] || '',
+            r.be_date || r.BE_DATE || r['BE Date'] || r.Date || '',
+            r.hs_code || r.HS_CODE || r['HS Code'] || '',
             r.item || r.Item || r.ITEM || '',
             r.importer || r.Importer || r.IMPORTER || r.BUYER || '',
             r.exporter || r.Exporter || r.EXPORTER || r.SUPPLIER || '',
             r.country || r.Country || r.COUNTRY || r.ORIGIN || '',
             typeof r['Total Value (USD)'] === 'number' ? r['Total Value (USD)'] : (typeof r['Total FC (USD)'] === 'number' ? r['Total FC (USD)'] : (typeof r.TOT_FC === 'number' ? r.TOT_FC : 0)),
-            typeof r.Qty === 'number' ? r.Qty : 0,
-            r.unit || r.Unit || r.UNIT || '',
-            r.agent_name || r['Agent Name'] || '',
+            typeof r.Qty === 'number' ? r.Qty : (typeof r.QTY === 'number' ? r.QTY : 0),
+            r.unit || r.UNT || r.Unit || r.UNIT || '',
+            r.agent_name || r.AGENT_NAME || r['Agent Name'] || '',
             originalName
           );
         }
@@ -214,13 +217,15 @@ async function handleUpload(req: express.Request, res: express.Response) {
           console.error('Failed to clean partial history_data upload state:', cleanupErr);
         }
       }
-      const code = dbErr?.code === 'DISK_FULL' ? 'DISK_FULL' : 'PERSISTENCE_WRITE_FAILED';
+      const code = dbErr?.code === 'PERSISTENCE_READ_FAILED' ? 'PERSISTENCE_READ_FAILED' : dbErr?.code === 'DISK_FULL' ? 'DISK_FULL' : 'PERSISTENCE_WRITE_FAILED';
       return res.status(507).json({
         success: false,
         code,
-        error: code === 'DISK_FULL'
-          ? 'EdgeView could not save the uploaded dataset because storage is full.'
-          : 'EdgeView could not durably save the uploaded dataset.',
+        error: code === 'PERSISTENCE_READ_FAILED'
+          ? 'EdgeView could not safely read the existing dataset database. Your original data was preserved; restore a verified backup before uploading.'
+          : code === 'DISK_FULL'
+            ? 'EdgeView could not save the uploaded dataset because storage is full.'
+            : 'EdgeView could not durably save the uploaded dataset.',
         recoverable: true,
         remediation: code === 'DISK_FULL' ? 'Free disk space and retry the upload.' : 'Check file permissions/storage health and retry.',
       });
@@ -264,10 +269,115 @@ async function handleUpload(req: express.Request, res: express.Response) {
   }
 }
 
+// Detect text encoding without mutating the uploaded bytes. Returns the best
+// guess plus a confidence level so callers can request manual override.
+export function detectEncoding(buffer: Buffer): { encoding: string; confidence: 'high' | 'medium' | 'low'; replaced: boolean } {
+  if (buffer.length >= 3 && buffer[0] === 0xEF && buffer[1] === 0xBB && buffer[2] === 0xBF) {
+    return { encoding: 'UTF-8', confidence: 'high', replaced: false };
+  }
+  if (buffer.length >= 2 && buffer[0] === 0xFF && buffer[1] === 0xFE) {
+    return { encoding: 'UTF-16 LE', confidence: 'high', replaced: false };
+  }
+  if (buffer.length >= 2 && buffer[0] === 0xFE && buffer[1] === 0xFF) {
+    return { encoding: 'UTF-16 BE', confidence: 'high', replaced: false };
+  }
+  // Strict UTF-8 validity check.
+  let validUtf8 = true;
+  let i = 0;
+  while (i < buffer.length) {
+    const b = buffer[i];
+    if (b < 0x80) { i += 1; continue; }
+    if (b >= 0xC2 && b <= 0xDF && i + 1 < buffer.length && buffer[i + 1] >= 0x80 && buffer[i + 1] <= 0xBF) { i += 2; continue; }
+    if (b >= 0xE0 && b <= 0xEF && i + 2 < buffer.length && buffer[i + 1] >= 0x80 && buffer[i + 1] <= 0xBF && buffer[i + 2] >= 0x80 && buffer[i + 2] <= 0xBF) { i += 3; continue; }
+    if (b >= 0xF0 && b <= 0xF4 && i + 3 < buffer.length && buffer[i + 1] >= 0x80 && buffer[i + 1] <= 0xBF && buffer[i + 2] >= 0x80 && buffer[i + 2] <= 0xBF && buffer[i + 3] >= 0x80 && buffer[i + 3] <= 0xBF) { i += 4; continue; }
+    validUtf8 = false;
+    break;
+  }
+  if (validUtf8) {
+    // Node's utf8 decoder is lenient; compare round-trip to detect substitution.
+    const decoded = buffer.toString('utf8');
+    const reencoded = Buffer.from(decoded, 'utf8');
+    const replaced = Buffer.byteLength(decoded, 'utf8') !== buffer.length || !reencoded.equals(buffer);
+    return { encoding: 'UTF-8', confidence: replaced ? 'medium' : 'high', replaced };
+  }
+  return { encoding: 'latin1', confidence: 'low', replaced: true };
+}
+
+export function suggestFieldMappings(columns: string[]): Array<{ field: string; suggestedColumn: string | null; confidence: 'high' | 'medium' | 'low'; candidates: string[] }> {
+  const standardFields: Array<{ field: string; aliases: string[] }> = [
+    { field: 'Date', aliases: ['date', 'be_date', 'be_date_1', 'be_dt', 'ship_date', 'shipment_date'] },
+    { field: 'Importer', aliases: ['importer', 'importer_name', 'buyer_name', 'buyer', 'consignee'] },
+    { field: 'Country', aliases: ['country', 'country_name', 'origin', 'origin_country'] },
+    { field: 'Exporter', aliases: ['exporter', 'exporter_name', 'supplier_name', 'supplier', 'seller'] },
+    { field: 'Item', aliases: ['item', 'item_name', 'product_name', 'goods_description'] },
+    { field: 'Total FC (USD)', aliases: ['tot_fc', 'total_fc_usd', 'total_value_usd', 'invoice_value'] },
+  ];
+  const colLower = columns.map(c => c.toLowerCase());
+  return standardFields.map(({ field, aliases }) => {
+    const candidates: string[] = [];
+    let suggestedColumn: string | null = null;
+    let confidence: 'high' | 'medium' | 'low' = 'low';
+    for (const alias of aliases) {
+      const idx = colLower.indexOf(alias.toLowerCase());
+      if (idx !== -1) {
+        candidates.push(columns[idx]);
+        if (suggestedColumn === null) {
+          suggestedColumn = columns[idx];
+          confidence = alias.toLowerCase() === field.toLowerCase() ? 'high' : 'medium';
+        }
+      }
+    }
+    return { field, suggestedColumn, confidence, candidates };
+  });
+}
+
+// Dry-run import preview: parses the uploaded file WITHOUT persisting anything.
+// Returns detected format, encoding, columns, row sample and suggested field
+// mappings so a caller can review and override before confirming import.
+async function previewUpload(req: express.Request, res: express.Response) {
+  res.setHeader('Content-Type', 'application/json');
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, error: 'No file provided.', code: 'NO_FILE_PROVIDED' });
+    }
+    if (req.file.size === 0 || !req.file.buffer || req.file.buffer.length === 0) {
+      return res.status(400).json({ success: false, error: 'Uploaded file is empty.', code: 'EMPTY_FILE' });
+    }
+    const originalName = req.file.originalname || 'uploaded_file';
+    const buffer = req.file.buffer;
+    const encoding = detectEncoding(buffer);
+
+    const parsed = await parseFile(originalName, buffer);
+    if (parsed.error) {
+      return res.status(422).json({ success: false, error: 'The uploaded file could not be parsed safely. Verify the file format and try again.', code: 'FILE_PARSE_FAILED', encoding });
+    }
+
+    const columns = parsed.columns || [];
+    const sampleRows = (parsed.rows || []).slice(0, 5);
+
+    return res.status(200).json({
+      success: true,
+      fileName: originalName,
+      fileType: parsed.file_type,
+      encoding,
+      byteLength: parsed.source_byte_length ?? buffer.length,
+      columnCount: columns.length,
+      columns,
+      rowCount: parsed.rows ? parsed.rows.length : 0,
+      sampleRows,
+      fieldSuggestions: suggestFieldMappings(columns),
+      sourceManifest: parsed.source_manifest ? { ...parsed.source_manifest, source_file_path: undefined } : undefined,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || 'Import preview failed.', code: 'IMPORT_PREVIEW_FAILED' });
+  }
+}
+
 // Support all upload route variations regardless of mount point (/api, /files/upload, /upload, etc.)
 const UPLOAD_PATHS = ['/', '/upload', '/files/upload', '/api/upload', '/api/files/upload'];
 
 uploadRouter.post(UPLOAD_PATHS, uploadFileHandler, handleUpload);
+uploadRouter.post('/preview', uploadFileHandler, previewUpload);
 
 // Handle non-POST methods on upload endpoints gracefully with JSON
 uploadRouter.all(UPLOAD_PATHS, (req, res, next) => {
@@ -276,6 +386,14 @@ uploadRouter.all(UPLOAD_PATHS, (req, res, next) => {
   return res.status(405).json({
     success: false,
     error: `Method ${req.method} not allowed for upload endpoint. Please use POST.`,
+    code: 'METHOD_NOT_ALLOWED',
+  });
+});
+uploadRouter.all('/preview', (req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  return res.status(405).json({
+    success: false,
+    error: `Method ${req.method} not allowed for import preview. Please use POST.`,
     code: 'METHOD_NOT_ALLOWED',
   });
 });

@@ -3,9 +3,11 @@ import { getV1Run, listV1RunIdentityHeaders, runV1Enrichment, type V1Run } from 
 import { resolveOfficialDomain, sameDomainOrSubdomain } from './v1_identity';
 import { hasInstitutionalRole } from './corporate_validation';
 import { isCountryCompatiblePhone } from './phone_country';
-import { canonicalEntityIdentityKey } from './company_identity';
+import { canonicalCountryIdentityKey, canonicalEntityIdentityKey } from './company_identity';
+import { detectCountriesInFreeText } from '../src/utils/countryNormalizer';
 import { normalizeV1ContactOverlay } from '../shared/v1_contact_contract';
 import { OrderedFailureStreak } from './ordered_failure_tracker';
+import { validateV1Claim } from './v1_claims';
 
 const RESEARCH_PROVIDERS = ['serper', 'firecrawl', 'nvidia', 'groq', 'gemini', 'hunter', 'tavily', 'exa', 'linkup', 'apify'] as const;
 type ResearchProvider = typeof RESEARCH_PROVIDERS[number];
@@ -118,6 +120,13 @@ function jsonLdNodes(html: string): any[] {
     try { visit(JSON.parse(match[1].trim())); } catch { /* malformed structured data stays in the raw HTML */ }
   }
   return nodes;
+}
+
+function addressHasCountryConflict(address: string, country: string): boolean {
+  const target = canonicalCountryIdentityKey(country);
+  if (!target) return false;
+  const detected = [...new Set(detectCountriesInFreeText(address).map(canonicalCountryIdentityKey).filter(Boolean))];
+  return detected.length > 0 && (detected.length > 1 || !detected.includes(target));
 }
 
 function structuredAddressesFromOfficialPages(pages: Array<any>): string[] {
@@ -297,14 +306,18 @@ export function projectDeterministicContactFields(run: Pick<V1Run, 'company_name
     ...publicProfiles.map(result => String(result.url || '')),
     ...contactPages.flatMap(result => result.links || []),
   ].filter((url: string) => usefulSocialUrl(url, String(run.company_name || ''))).map(canonicalSocialUrl).filter(Boolean))].slice(0, 50);
-  const citedClaims = run.evidence_workspace?.accepted_claims || [];
+  // Persisted accepted_claims are proposals, not an admission bypass. Revalidate
+  // their retained chunk, result, URL, exact quote and independently cited role.
+  const citedClaims = (run.evidence_workspace?.accepted_claims || [])
+    .map(claim => validateV1Claim(claim, run.evidence_workspace?.chunks || []).accepted)
+    .filter(claim => claim !== undefined);
   const citedEmails = citedClaims.filter(claim => claim.field === 'email' && claim.source_type === 'official').map(claim => claim.value.toLowerCase()).filter(value => attributableEmail(value, officialDomain));
   const citedPhones = citedClaims.filter(claim => claim.field === 'phone' && claim.source_type === 'official').map(claim => claim.value).filter(value => validPhone(value) && isCountryCompatiblePhone(value, String(run.country || '')));
   const addresses = [...new Set([
     ...structuredAddressesFromOfficialPages(officialPages),
     ...labeledAddressesFromPublicProfiles(publicProfiles),
     ...citedClaims.filter(claim => claim.field === 'address' && claim.source_type === 'official').map(claim => claim.value),
-  ])].slice(0, 10);
+  ])].filter(address => !addressHasCountryConflict(address, String(run.country || ''))).slice(0, 10);
   const leaderMap = new Map<string, { name: string; designation: string; source_url: string; linkedin?: string }>();
   const companyName = String(run.company_name || '');
   for (const leader of structuredLeadersFromOfficialPages(officialPages, companyName)) {
@@ -317,11 +330,23 @@ export function projectDeterministicContactFields(run: Pick<V1Run, 'company_name
   }
   for (const claim of citedClaims.filter(item => item.field === 'leader' && Boolean(officialDomain))) {
     if (claim.source_type === 'linkedin' && /linkedin\.com\/(?:company|posts)\//i.test(claim.source_url)) continue;
-    const normalized = normalizeLeadershipPerson(claim.value, claim.role || '', companyName);
+      const normalized = (() => {
+        const person = String(claim.value || '').trim();
+        if (!claim.role) return plausiblePersonName(person)
+          ? { name: person, designation: '', key: person.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() }
+          : null;
+        // Do not reintroduce a title that validation deliberately removed from
+        // a role-prefixed/suffixed person value.
+        const withoutTitle = person.replace(/^(?:CEO|President|Chairman|Chairperson|Managing Director|General Manager|Director|Founder|Owner)\s+/i, '')
+          .replace(/\s+(?:CEO|President|Chairman|Chairperson|Managing Director|General Manager|Director|Founder|Owner)$/i, '').trim();
+        return normalizeLeadershipPerson(withoutTitle, claim.role, companyName);
+      })();
     if (!normalized) continue;
     const key = normalized.key;
     const role = normalized.designation;
-    if (!role && claim.source_type === 'official' && !/(?:team|management|board|leadership|director|chief|ceo|founder|md[-_ ]?(?:s[-_ ]?)?message|our[-_ ]people|who[-_ ]we[-_ ]are)/i.test(claim.source_url)) continue;
+    // A validated exact person quote is sufficient to retain a name with an
+    // unknown designation. The URL heuristic cannot decide that a person is
+    // absent from a generic contact page.
     if (claim.source_type === 'linkedin' && !LEADERSHIP_ROLE.test(role)) continue;
     const existing = leaderMap.get(key);
     const next = existing || { name: normalized.name, designation: role, source_url: claim.source_url };
@@ -339,7 +364,7 @@ export function projectDeterministicContactFields(run: Pick<V1Run, 'company_name
     });
     if (profile) leader.linkedin = String(profile.url);
   }
-  const contact_persons = [...leaderMap.values()].slice(0, 50);
+  const contact_persons = [...leaderMap.values()].map(person => ({ designation: '', ...person })).slice(0, 50);
   const finalEmails = [...new Set([...emails, ...citedEmails])].slice(0, 50);
   const finalPhones = [...new Set([...phones, ...citedPhones])].slice(0, 10);
   const website = officialDomain ? `https://${officialDomain}` : '';
@@ -383,7 +408,11 @@ export function projectHistoricalContactFields(run: V1Run) {
   const people = new Map<string, any>();
   for (const person of projections.flatMap((projection: any) => projection.contact_persons || [])) {
     const key = String(person?.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-    if (key && !people.has(key)) people.set(key, person);
+    if (!key) continue;
+    const existing = people.get(key);
+    // A weaker current title-less observation must not erase a supported
+    // historical designation or its evidence link.
+    if (!existing || (!existing.designation && person.designation)) people.set(key, existing ? { ...existing, ...person, designation: person.designation } : person);
   }
   const emails = strings('emails_list', 'email');
   const phones = strings('phones_list', 'phone');
@@ -399,7 +428,7 @@ export function projectHistoricalContactFields(run: V1Run) {
     website,
     social_links: [...new Set(strings('social_links').map(canonicalSocialUrl).filter(Boolean))].slice(0, 50),
     addresses: addresses.slice(0, 10), address: addresses[0] || '',
-    contact_persons: contactPersons,
+    contact_persons: contactPersons.map(person => ({ designation: '', ...person })),
     decision_makers: [], ceo: '',
     quality_status: website && hasChannel && hasOrganizationDetail ? 'COMPLETE' : website || hasChannel || hasOrganizationDetail ? 'PARTIAL' : 'NOT_FOUND',
     evidence: projections.flatMap((projection: any) => projection.evidence || []),
@@ -434,13 +463,14 @@ export async function hydrateV1ContactEnrichment(): Promise<number> {
     if (!contact) continue;
     try {
       const storedOverlay = JSON.parse(String(row.overlay_json || '{}'));
-      // Normalize old persisted field aliases/shapes exactly once at the
-      // storage boundary. Active UI/backend code sees only the V1 contract.
-      const overlay = normalizeV1ContactOverlay(storedOverlay);
-      // Startup must only hydrate the small persisted projection. Replaying
-      // multi-gigabyte immutable run history here kept port 3901 offline for
-      // minutes. A fresh enrichment reprojects the complete indexed history
-      // and persists the current schema without blocking application launch.
+      // Startup keeps the bounded historical projection. New enrichment must
+      // revalidate accepted claims before projection; never discard stronger
+      // historical or deterministic fields merely because this run is weaker.
+      const overlay = normalizeV1ContactOverlay({
+        ...storedOverlay,
+        addresses: (storedOverlay.addresses || []).filter((address: any) => !addressHasCountryConflict(typeof address === 'string' ? address : address?.address || '', String(contact.country || ''))),
+        address: '',
+      });
       Object.assign(contact, overlay, { edgeview_v1_run_id: row.run_id, last_updated: row.updated_at });
       if (String(row.company_id || '') !== String(contact.id || '')) {
         await persistV1ContactOverlay(String(contact.id), String(row.run_id || ''), overlay);
@@ -493,6 +523,8 @@ export interface ResearchJob {
 
 // In-memory registry of currently active background jobs to allow graceful stopping
 const activeJobs = new Set<string>();
+// Retain ownership until the old workers drain, including during a stop.
+const cancelledJobs = new Set<string>();
 const runningTasks = new Set<Promise<void>>();
 let shuttingDown = false;
 export async function stopJobsForShutdown(): Promise<void> {
@@ -652,27 +684,37 @@ export async function updateJob(jobId: string, updates: Partial<ResearchJob>, du
 }
 
 export async function stopJob(jobId: string): Promise<void> {
-  activeJobs.delete(jobId);
+  if (activeJobs.has(jobId)) cancelledJobs.add(jobId);
   await updateJob(jobId, { status: 'STOPPED' }, true);
 }
 
 export function isJobActive(jobId: string): boolean {
-  return activeJobs.has(jobId);
+  return activeJobs.has(jobId) && !cancelledJobs.has(jobId);
 }
 
 export async function runJobLoop(jobId: string, forceFetch = false): Promise<boolean> {
   if (shuttingDown) return false;
   if (activeJobs.has(jobId)) return false;
   activeJobs.add(jobId);
-  const job = await getJob(jobId);
-  if (shuttingDown) { activeJobs.delete(jobId); return false; }
-  if (!job) {
+  const release = () => {
     activeJobs.delete(jobId);
-    return false;
+    cancelledJobs.delete(jobId);
+  };
+  let job: ResearchJob;
+  try {
+    const current = await getJob(jobId);
+    if (!current || shuttingDown || cancelledJobs.has(jobId)) { release(); return false; }
+    job = current;
+    await updateJob(jobId, { status: 'PENDING' }, true);
+    if (shuttingDown || cancelledJobs.has(jobId)) {
+      await updateJob(jobId, { status: 'STOPPED' }, true);
+      release();
+      return false;
+    }
+  } catch (error) {
+    release();
+    throw error;
   }
-
-  await updateJob(jobId, { status: 'PENDING' }, true);
-  if (shuttingDown) { activeJobs.delete(jobId); return false; }
 
   // Five bounded workers improve throughput while persisted checkpoints keep
   // the job resumable after a server or browser restart.
@@ -706,7 +748,7 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
       let pausedForTransport = false;
       let persistChain: Promise<void> = Promise.resolve();
       const checkpoint = (stage: string) => {
-        persistChain = persistChain.then(() => updateJob(jobId, {
+        persistChain = persistChain.then(() => cancelledJobs.has(jobId) ? undefined : updateJob(jobId, {
           status: 'DISCOVERING',
           completed_companies: job.completed_companies,
           current_company: job.current_company,
@@ -718,7 +760,7 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
       };
 
       const worker = async () => {
-        while (activeJobs.has(jobId)) {
+        while (isJobActive(jobId) && !pausedForTransport) {
           const position = cursor++;
           if (position >= permittedIds.length) return;
           const companyId = permittedIds[position];
@@ -730,7 +772,6 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
             const decision = transportFailures.record(position, false);
             if (decision.newlyPaused) {
               pausedForTransport = true;
-              activeJobs.delete(jobId);
             }
             continue;
           }
@@ -745,7 +786,9 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
             if (!country) throw new Error('Exact country is required for identity-anchored V1 enrichment');
             let run: V1Run | undefined;
             for (let attempt = 1; attempt <= 3; attempt++) {
+              if (cancelledJobs.has(jobId)) return;
               run = await runV1Enrichment(companyName, country, { profile: 'bulk' });
+              if (cancelledJobs.has(jobId)) return;
               const errors = run.timeline.map(event => String(event.error || '')).filter(Boolean);
               const transientTransportFailure = run.status === 'FAILED' && errors.length > 0
                 && errors.every(message => /fetch failed|aborted|timeout|econn|enotfound|socket|network/i.test(message));
@@ -813,29 +856,43 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
             }
             for (const provider of RESEARCH_PROVIDERS) job.resource_usage[provider] += companyState.resourceUsage[provider] || 0;
           } catch (error: any) {
+            if (cancelledJobs.has(jobId) && companyState.status === 'processing') return;
             transportOutcome = /fetch failed|aborted|timeout|econn|enotfound|socket|network/i.test(String(error?.message || error));
             companyState.status = 'failed';
             companyState.stage = 'V1 failure captured';
             companyState.error = String(error?.message || error);
             companyState.outcome = 'FAILED';
           } finally {
-            const decision = transportFailures.record(position, transportOutcome);
-            if (decision.newlyPaused) {
-              pausedForTransport = true;
-              activeJobs.delete(jobId);
-              companyState.stage = `${companyState.stage}; safety pause after ${decision.streak} ordered transport failures`;
+            if (cancelledJobs.has(jobId) && companyState.status === 'processing') {
+              companyState.status = 'pending';
+              companyState.stage = 'Stopped before result acceptance';
+            } else {
+              const decision = transportFailures.record(position, transportOutcome);
+              if (decision.newlyPaused) {
+                pausedForTransport = true;
+                companyState.stage = `${companyState.stage}; safety pause after ${decision.streak} ordered transport failures`;
+              }
+              companyState.durationMs = Date.now() - startedAt;
+              job.completed_companies++;
+              if (job.completed_companies % 5 === 0 || cursor >= permittedIds.length) await checkpoint(companyState.stage);
             }
-            companyState.durationMs = Date.now() - startedAt;
-            job.completed_companies++;
-            if (job.completed_companies % 5 === 0 || cursor >= permittedIds.length) await checkpoint(companyState.stage);
           }
         }
       };
 
       await checkpoint('Starting bounded V1 worker pool');
-      await Promise.all(Array.from({ length: Math.min(5, permittedIds.length || 1) }, () => worker()));
+      const workers = Array.from({ length: Math.min(5, permittedIds.length || 1) }, () => worker());
+      try {
+        await Promise.all(workers);
+      } catch (error) {
+        // A failed checkpoint must not release the job while siblings can still publish.
+        cancelledJobs.add(jobId);
+        await Promise.allSettled(workers);
+        throw error;
+      }
       await persistChain;
-      if (!activeJobs.has(jobId)) {
+      if (cancelledJobs.has(jobId)) pausedForTransport = false;
+      if (!isJobActive(jobId) || pausedForTransport) {
         await updateJob(jobId, {
           status: pausedForTransport ? 'RESOURCE_LIMITED' : 'STOPPED',
           current_stage: pausedForTransport ? 'Paused after repeated network failures; remaining companies stay queued' : job.current_stage,
@@ -851,7 +908,7 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
       console.error(`Fatal crash in V1 job loop for ${jobId}:`, err);
       await updateJob(jobId, { status: 'FAILED', error_message: String(err?.message || err), company_states: job.company_states, completed_companies: job.completed_companies, resource_usage: job.resource_usage }, true);
     } finally {
-      activeJobs.delete(jobId);
+      release();
     }
   })();
   runningTasks.add(task);

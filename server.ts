@@ -1,23 +1,25 @@
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
-import multer from 'multer';
 import compression from 'compression';
+import crypto from 'node:crypto';
+import JSZip from 'jszip';
 import { createServer as createViteServer } from 'vite';
 import { db } from './server/db';
-import { parseFile } from './server/parsers';
-import { normalizeRow, groupShipmentRows } from './server/grouping';
-import { computeSummary } from './server/summary';
+import { normalizeRow, groupShipmentRows, matchesTradeFilter } from './shared/grouping';
 import { statsRouter } from './server/stats_router';
 import { uploadRouter } from './server/routes/upload';
+import { systemRouter } from './server/routes/system';
+import { reportsRouter } from './server/routes/reports';
 import {
   saveFileToDb,
   loadAllFilesFromDb,
   getHistoryFilesFromDb,
   computeFileHash,
-  findFileByHash,
   deleteFileFromHistory,
   persistenceDatabaseExists,
+  getPersistenceReadError,
+  checkPersistenceHealth,
   isTestRecord,
 } from './server/sqlite_persistence';
 import {
@@ -134,7 +136,7 @@ app.use((req, res, next) => {
   if (closing) return res.status(503).json({ success: false, code: 'SHUTTING_DOWN', message: 'EdgeView is shutting down.' });
   res.setHeader('Content-Security-Policy', useViteDevServer
     ? "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-    : "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+    : "default-src 'self'; img-src 'self' data: https:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
   next();
 });
 
@@ -202,12 +204,6 @@ if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-const storage = multer.memoryStorage();
-const upload = multer({
-  storage,
-  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB limit
-});
-
 // ==========================================
 // REST API ROUTES (EDGEVIEW V1)
 // ==========================================
@@ -221,7 +217,8 @@ app.use(['/api', '/upload', '/files'], (req, res, next) => {
 // Health Check — reports application/database/provider status without any
 // secret material and WITHOUT network calls, so it stays healthy (HTTP 200)
 // even when every provider is down or a provider circuit has tripped.
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
+  if (persistenceDatabaseExists()) await checkPersistenceHealth();
   const database: any = { status: 'ok', files: 0, persistence: false };
   try {
     database.files = db.files.size;
@@ -231,6 +228,11 @@ app.get('/api/health', (req, res) => {
     database.message = err?.message || 'Database status check failed';
   }
   database.operational = getOperationalDatabaseStatus();
+  const persistenceReadError = getPersistenceReadError();
+  if (persistenceReadError) {
+    database.status = 'degraded';
+    database.persistence_error = { code: persistenceReadError.code, message: 'Existing dataset persistence could not be read safely. Uploads are blocked; preserve it and restore a verified backup.' };
+  }
   if (database.operational.status !== 'ok') database.status = 'degraded';
 
   let settings: ReturnType<typeof getAppSettings>;
@@ -249,8 +251,6 @@ app.get('/api/health', (req, res) => {
     reachable: null,
     status: !enabled ? 'disabled' : !configured ? 'not_configured' : 'configured_unverified',
   });
-
-  const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY?.trim());
 
   res.json({
     status: 'ok',
@@ -287,6 +287,12 @@ app.get('/api/health', (req, res) => {
 
 // Stats Router
 app.use('/api/stats', statsRouter);
+
+// System Router (logs, immutability guards)
+app.use('/api/logs', systemRouter);
+
+// Reports Router
+app.use('/api/reports', reportsRouter);
 
 // Upload Router (Handles /api/files/upload, /api/upload, /upload, /files/upload)
 app.use(['/api/upload', '/api/files/upload', '/upload', '/files/upload'], uploadRouter);
@@ -380,6 +386,7 @@ app.get('/api/files/:id/data', (req, res) => {
       || (req.query.offset !== undefined && (typeof req.query.offset !== 'string' || !/^\d+$/.test(req.query.offset))) || !Number.isSafeInteger(offset) || offset < 0) return res.status(400).json({ error: 'Pagination requires limit 1–1000 and a non-negative integer offset.' });
     const search = (req.query.search as string || '').toLowerCase().trim();
     const sortBy = req.query.sort_by as string;
+    const sortKey = ({ importer: 'Importer', exporter: 'Exporter', country: 'Country', date: 'Date', item: 'Item', product: 'Item', total_fc_usd: 'Total Value (USD)', 'Total Value (USD)': 'Total Value (USD)', 'Total FC (USD)': 'Total FC (USD)', TOT_FC: 'TOT_FC' } as Record<string, string>)[sortBy] || sortBy;
     const sortDir = (req.query.sort_dir as string || 'asc').toLowerCase();
 
     const isGrouped = req.query.group_shipments === 'true' || req.query.group === 'true';
@@ -400,11 +407,11 @@ app.get('/api/files/:id/data', (req, res) => {
     }
 
     if (countryFilter) {
-      rows = rows.filter((r) => String(r.Country || r.country || '').toLowerCase() === countryFilter);
+      rows = rows.filter((r) => matchesTradeFilter(String(r.Country || r.country || ''), countryFilter, 'country', isGrouped));
     }
 
     if (importerFilter) {
-      rows = rows.filter((r) => String(r.Importer || r.importer || '').toLowerCase() === importerFilter);
+      rows = rows.filter((r) => matchesTradeFilter(String(r.Importer || r.importer || ''), importerFilter, 'importer', isGrouped));
     }
 
     if (startDate || endDate) {
@@ -425,8 +432,24 @@ app.get('/api/files/:id/data', (req, res) => {
 
     if (sortBy) {
       rows = [...rows].sort((a, b) => {
-        const valA = a[sortBy];
-        const valB = b[sortBy];
+        const valueForSort = (row: Record<string, any>) => {
+          const aliases: Record<string, string[]> = {
+            Importer: ['Importer', 'importer', 'IMPORTER', 'importer_name', 'Importer_Name', 'BUYER', 'Buyer', 'BUYER_NAME', 'buyer_name', 'CONSIGNEE', 'Consignee', 'Customer_Name', 'customer_name'],
+            Exporter: ['Exporter', 'exporter', 'EXPORTER', 'exporter_name', 'Exporter_Name', 'SELLER', 'Seller', 'SUPPLIER', 'Supplier', 'SUPPLIER_NAME', 'Supplier_Name', 'SHIPPER', 'shipper'],
+            Country: ['Country', 'country', 'COUNTRY', 'cntry', 'CNTRY', 'origin', 'ORIGIN', 'country_name', 'Country_Name', 'COUNTRY_NAME'],
+            Item: ['Item', 'item', 'ITEM', 'PRODUCT', 'Product', 'product_name', 'Product_Name', 'description', 'DESCRIPTION', 'Drug_Class', 'drug_class', 'CAT_NUMBER', 'cat_number', 'commodity'],
+            Date: ['Date', 'date', 'BE_DATE', 'be_date', 'BE_DATE_1', 'DATE', 'be_dt', 'shipment_date', 'SHIP_DATE', 'Shipment_Date', 'Ship_Date'],
+            'Total Value (USD)': ['Total Value (USD)', 'Total FC (USD)', 'total_fc_usd', 'TOT_FC', 'tot_fc', 'total_cost_usd', 'VAL_USD', 'Invoice_Value', 'AV_FC', 'DV_FC'],
+            'Total FC (USD)': ['Total FC (USD)', 'Total Value (USD)', 'total_fc_usd', 'TOT_FC', 'tot_fc', 'total_cost_usd', 'VAL_USD', 'Invoice_Value', 'AV_FC', 'DV_FC'],
+            TOT_FC: ['TOT_FC', 'Total Value (USD)', 'Total FC (USD)', 'total_fc_usd', 'tot_fc'],
+          };
+          for (const key of [sortKey, ...(aliases[sortKey] || [])]) {
+            if (row[key] !== undefined && row[key] !== null && row[key] !== '') return row[key];
+          }
+          return '';
+        };
+        const valA = valueForSort(a);
+        const valB = valueForSort(b);
         if (typeof valA === 'number' && typeof valB === 'number') {
           return sortDir === 'asc' ? valA - valB : valB - valA;
         }
@@ -1613,36 +1636,32 @@ app.get('/api/runtime/state', async (req, res) => {
   }
 });
 
+app.get('/api/diagnostics/bundle', async (_req, res) => {
+  try {
+    const healthResponse = await fetch(`http://127.0.0.1:${PORT}/api/health`, { signal: AbortSignal.timeout(5000) });
+    if (!healthResponse.ok) throw new Error('Health unavailable');
+    const { status, api_version, timestamp, uptime_seconds, app, database, providers } = await healthResponse.json();
+    const health = { status, api_version, timestamp, uptime_seconds, app: { name: app.name, runtime_mode: app.runtime_mode }, database, providers };
+    const bundle = {
+      format: 1,
+      generated_at: new Date().toISOString(),
+      privacy: { raw_trade_rows: false, evidence_contents: false, provider_responses: false, credentials: false, config_values: false },
+      health,
+      capabilities: buildV1Capabilities(buildV1ProviderReport()),
+      runtime: { resources: sampleResources(), build: runningBuild, jobs: listV1RunSummaries(20).map(summary => ({ status: summary.status, started_at: summary.started_at })) },
+      logs: readRuntimeLogs(50).map(({ timestamp, level, subsystem }) => ({ timestamp, level, subsystem })),
+    };
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', getSafeContentDisposition(`edgeview-diagnostics-${new Date().toISOString().slice(0, 10)}.json`));
+    res.send(JSON.stringify(bundle, null, 2));
+  } catch (err: any) {
+    res.status(500).json({ success: false, code: 'DIAGNOSTICS_BUNDLE_FAILED', message: 'Diagnostics bundle could not be created safely.', recoverable: true });
+  }
+});
+
 app.get('/api/enrich/activity-log', async (req, res) => {
   const runs = listV1RunSummaries(20).map(summary => getV1Run(summary.id)).filter(Boolean) as NonNullable<ReturnType<typeof getV1Run>>[];
   res.json(runs.flatMap(run => run.timeline.map(event => ({ ...event, run_id: run.id, company_name: run.company_name }))));
-});
-
-app.get('/api/logs/system', async (req, res) => {
-  const requested = Number(req.query.tail ?? 500);
-  const tail = Number.isFinite(requested) ? Math.max(1, Math.min(1000, Math.trunc(requested))) : 500;
-  res.json(readRuntimeLogs(tail));
-});
-
-app.post('/api/logs/system/clear', async (req, res) => {
-  res.status(409).json({ success: false, error: 'V1 records are immutable and cannot be cleared.' });
-});
-
-app.get('/api/logs/enrichment', async (req, res) => {
-  const runs = listV1RunSummaries(20).map(summary => getV1Run(summary.id)).filter(Boolean) as NonNullable<ReturnType<typeof getV1Run>>[];
-  res.json(runs.flatMap(run => run.timeline.map(event => ({ ...event, run_id: run.id, company_name: run.company_name }))));
-});
-
-app.post('/api/logs/enrichment/clear', async (req, res) => {
-  res.status(409).json({ success: false, error: 'V1 records are immutable and cannot be cleared.' });
-});
-
-app.get('/api/logs/sync', async (req, res) => {
-  res.json([]);
-});
-
-app.post('/api/logs/sync/clear', async (req, res) => {
-  res.status(409).json({ success: false, error: 'V1 records are immutable and cannot be cleared.' });
 });
 
 // 2. Summary Endpoint
@@ -1696,31 +1715,6 @@ app.get('/api/summary', async (req, res) => {
   });
 });
 
-// 3. Reports Endpoints
-app.get('/api/reports', (req, res) => {
-  const reportsList = Array.from(db.reports.values());
-  res.json(reportsList);
-});
-
-app.post('/api/reports/upload', (req, res) => {
-  const { title, created_by, report_type, content_text, columns, rows, source_file } = req.body;
-
-  const newReport = {
-    id: `rep-${Date.now()}`,
-    title: title || 'EdgeView Report',
-    created_by: created_by || 'EdgeView',
-    created_at: new Date().toISOString(),
-    report_type: report_type || 'text',
-    content_text,
-    columns,
-    rows,
-    source_file,
-  };
-
-  db.reports.set(newReport.id, newReport);
-  res.status(201).json({ success: true, report: newReport });
-});
-
 // Helpers for security hardening and input parsing
 function safeDecode(str: any): string {
   if (!str) return '';
@@ -1751,6 +1745,12 @@ function sanitizeCSVCell(val: any): string {
 app.post('/api/export', async (req, res) => {
   try {
     const payload = req.body;
+    if (payload?.file_id) {
+      if (payload.dataset !== 'files' || typeof payload.file_id !== 'string' || payload.file_id.length > 200) return res.status(400).json({ error: 'Invalid dataset file export reference.', code: 'INVALID_EXPORT_REQUEST' });
+      const file = db.getFileById(payload.file_id);
+      if (!file) return res.status(404).json({ error: 'Dataset file not found.', code: 'EXPORT_FILE_NOT_FOUND' });
+      payload.records = file.rows || [];
+    }
     if (!payload || !payload.dataset || !payload.format) {
       return res.status(400).json({ error: 'Invalid export payload. Required: dataset and format.' });
     }
@@ -1769,6 +1769,33 @@ app.post('/api/export', async (req, res) => {
     if (err instanceof ExportValidationError) return res.status(400).json({ error: err.message, code: 'INVALID_EXPORT_REQUEST' });
     return res.status(500).json({ error: err?.message || 'Failed to process export request' });
   }
+});
+
+// Lossless source export/recovery: original bytes and compact provenance are
+// returned separately from the six-column presentation exports.
+app.get('/api/files/:id/source-export', (req, res) => {
+  const file = db.getFileById(req.params.id);
+  if (!file) return res.status(404).json({ success: false, code: 'EXPORT_FILE_NOT_FOUND', message: 'Dataset file not found.' });
+  const manifest = file.source_manifest;
+  if (!manifest?.source_file_path || !fs.existsSync(manifest.source_file_path)) {
+    return res.status(409).json({ success: false, code: 'SOURCE_BYTES_UNAVAILABLE', message: 'Original source bytes are not available for this dataset.' });
+  }
+  const bytes = fs.readFileSync(manifest.source_file_path);
+  if (crypto.createHash('sha256').update(bytes).digest('hex') !== manifest.file_sha256) {
+    return res.status(409).json({ success: false, code: 'SOURCE_INTEGRITY_MISMATCH', message: 'Original source bytes failed integrity verification.' });
+  }
+  const filename = `${file.name.replace(/\.[^/.]+$/, '')}.source.zip`;
+  const archive = new JSZip();
+  archive.file('source.dbf', bytes);
+  archive.file('manifest.json', JSON.stringify(manifest, null, 2));
+  return archive.generateAsync({ type: 'nodebuffer' }).then(buffer => {
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', getSafeContentDisposition(filename));
+    res.send(buffer);
+  }).catch(err => {
+    console.error('Source export failed:', err);
+    res.status(500).json({ success: false, code: 'SOURCE_EXPORT_FAILED', message: 'Lossless source export failed.' });
+  });
 });
 
 // 5. CSV Export Endpoint
@@ -2522,7 +2549,14 @@ async function startServer() {
   // apparently empty installation through the persistence recovery catch.
   protectStoredCredentialsAtStartup();
   try {
-    const loadedFiles = await loadAllFilesFromDb();
+    let loadedFiles: Awaited<ReturnType<typeof loadAllFilesFromDb>> = [];
+    try {
+      loadedFiles = await loadAllFilesFromDb();
+    } catch (dbErr) {
+      // Preserve the read failure for health and uploads, but do not skip
+      // unrelated operational contact/job recovery on the same installation.
+      console.error('Failed to initialize dataset persistence on startup:', dbErr);
+    }
     const persistedIds = new Set(loadedFiles.map((f) => f.id));
     const firstBoot = !persistenceDatabaseExists();
 
@@ -2568,6 +2602,8 @@ async function startServer() {
     }
   } catch (dbErr) {
     console.error('Failed to initialize SQLite persistence on startup:', dbErr);
+    // loadAllFilesFromDb records PERSISTENCE_READ_FAILED for health reporting;
+    // operational SQL failures already have their own degraded status.
   }
 
   // Handle unmapped API routes with JSON 404 so they don't fall through to SPA HTML
@@ -2602,7 +2638,11 @@ async function startServer() {
   // Re-attach error handler after Vite/Static middleware to catch any late exceptions
   app.use(globalErrorHandler);
 
-  const HOST = process.env.HOST || '127.0.0.1';
+  const configuredHost = String(process.env.HOST || '127.0.0.1').trim();
+  if (configuredHost !== '127.0.0.1' && configuredHost !== 'localhost' && configuredHost !== '::1') {
+    throw new Error(`EdgeView production must bind to loopback, not HOST=${configuredHost || '(empty)'}. Set HOST=127.0.0.1.`);
+  }
+  const HOST = configuredHost;
   const server = app.listen(PORT, HOST, () => {
     console.log(`Pharma AI EdgeView backend listening on http://${HOST}:${PORT}`);
     console.log(JSON.stringify({

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { computeSummary, SummaryResult } from './summary';
+import type { SourceDatasetManifest } from './source_manifest';
 import { canonicalCompanyIdentityKey, canonicalCountryIdentityKey, canonicalEntityIdentityKey } from './company_identity';
 import { normalizeCountryName } from '../src/utils/countryNormalizer';
 import { inferExporterCountryFromDataset } from './dataset_provenance';
@@ -22,6 +23,9 @@ export interface FileRecord {
   summary: SummaryResult;
   raw_text?: string;
   doc_tables?: Array<{ title?: string; rows: string[][] }>;
+  source_manifest?: SourceDatasetManifest;
+  source_byte_length?: number;
+  source_row_ids?: string[];
 }
 
 export interface CompanyContact {

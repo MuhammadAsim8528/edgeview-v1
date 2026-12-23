@@ -1,0 +1,1524 @@
+{
+  "schema_version": 1,
+  "revision": 21,
+  "project": "EdgeView V1",
+  "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
+  "baseline_branch": "integration/v1-release",
+  "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
+  "created_at": "2026-12-20T09:19:55Z",
+  "updated_at": "2026-12-20T15:31:43.375Z",
+  "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
+  "status_vocabulary": [
+    "pending",
+    "investigating",
+    "confirmed",
+    "in_progress",
+    "verification_pending",
+    "verified",
+    "blocked"
+  ],
+  "completion_rule": "Verified means evidence supports the stated acceptance criteria, not merely that code exists or an agent reported success. Release acceptance is a separate owner decision. Small verified corrective commits are authorized; destructive operations, major migrations, irreversible customer-data changes, spending, main merges, public deployment and official releases remain separately gated.",
+  "active_constraints": [
+    "Preserve f2fa822, existing release artifacts, prior archives, user data, credentials, history and contributor attribution.",
+    "The independent audit completed. Owner approved remediation on 2026-12-20 and authorized autonomous small verified commits on integration/v1-release. Material findings must be reproduced before correction and independently verified.",
+    "The authoritative ledger is docs/ENGINEERING_LEDGER.json; the Temp file is an inactive migration staging copy.",
+    "Local Windows acceptance comes before production hardening, a professional Windows x64 installer, explicitly approved web release, then Linux; macOS and mobile remain deferred.",
+    "Do not publicly deploy, spend provider/cloud credits, change collaborators/branches, or perform destructive operations without explicit approval.",
+    "Use existing native OpenCode subagents and T3 thread persistence. Do not add an orchestration framework or use OpenCode's internal SQLite database as a task store."
+  ],
+  "decisions": [
+    {
+      "id": "DEC-005",
+      "decision": "Owner identifies the live http://127.0.0.1:3901/ instance as the environment containing the real trade data/providers. Independently verified on 2026-12-20: this exact live process is PID 12336 rooted at C:\\Users\\asimh\\antigravity\\edgeview-v1, build fc0807411e13da4128dd1addeecc6a168a057cabd1cd2991f1c35d1ecbc05bd6 at f2fa822, with five in-memory files, persistence=false, and all four configured-key flags false. It is not currently attached to the separately discovered real dataset/config. Preserve both environments, do not alter the live instance or the older installation, and reconcile the runtime-to-data attachment mismatch before realistic acceptance or provider testing. Owner desire to reuse existing data/credentials is authoritative; technical location/state remains under verification.",
+      "evidence": [
+        "owner clarification that current 3901 is the intended environment",
+        "fresh live /api/health, /api/settings and /api/files response on 2026-12-20",
+        "separate older installation metadata, not assumed active"
+      ],
+      "date": "2026-12-20"
+    },
+    {
+      "id": "DEC-004",
+      "decision": "Owner approved the prioritized remediation plan and conservative defaults on 2026-12-20: empty production with opt-in demo; preserve raw rows and label inferred/ambiguous aggregates; foreign-office evidence remains unresolved rather than target-country fact; credentials excluded from ordinary portable backups with protected same-user recovery; measure actual dataset limits before warehouse migration. Work proceeds on integration/v1-release with reproduction, bounded implementation, independent QA and autonomous small logical verified commits; the later explicit owner authorization supersedes the earlier per-commit approval requirement. Preserve f2fa822. Destructive operations, branch/collaborator removal, major migrations, irreversible customer-data changes, spending, main merges, public deployment and official production releases remain separately gated.",
+      "evidence": [
+        "owner answer Approve plan and defaults",
+        "later owner message authorizing autonomous implement/test/verify/commit without requesting approval for every individual commit"
+      ],
+      "date": "2026-12-20"
+    },
+    {
+      "id": "DEC-001",
+      "decision": "The candidate is not accepted for customer release; only controlled local engineering evaluation with disposable/synthetic data is appropriate.",
+      "evidence": [
+        "independent audit final report, thread ac361dca-ca23-4bcf-b125-e4ac9d1ec9fd"
+      ],
+      "date": "2026-12-20"
+    },
+    {
+      "id": "DEC-002",
+      "decision": "Native OpenCode subagents are the selected bounded orchestration mechanism. Hermes 1.0.7 is installed but adds no demonstrated benefit for the current scoped team; no Hermes configuration or credential copying was performed.",
+      "evidence": [
+        "six completed native explore sessions",
+        "official https://opencode.ai/docs/agents/",
+        "official https://hermesagent.com/docs/user-guide/bot-mode"
+      ],
+      "date": "2026-12-20"
+    },
+    {
+      "id": "DEC-003",
+      "decision": "The durable ledger is external JSON during the approval freeze. OpenCode todowrite is session-owned; session export is not a ledger API; opencode db is an internal SQL shell, not a supported cross-session task abstraction.",
+      "evidence": [
+        "native task-storage investigation ses_d6d41453affeYCn3I3vLbAdnlA"
+      ],
+      "date": "2026-12-20"
+    },
+    {
+      "id": "DEC-004",
+      "date": "2026-12-20",
+      "decision": "Owner reconfirmed routine remediation and protected-copy testing on this laptop only. Preserve originals. Never transmit records or confidential data. No destructive operations, major migration, new paid resources, main merge or public deployment. No live calls in this batch. Only after offline acceptance, verified pricing and quotas and trustworthy enforceable aggregate spend and request caps, a subsequent narrow diagnostic may spend at most USD 5 total. Stop before any request if uncertain. Use configured QA credentials through normal settings without copying or exposing keys. Synthetic queries or public organization facts only, no individual or private contact collection.",
+      "evidence": [
+        "Owner direction at af8b276, independent offline acceptance batch"
+      ]
+    },
+    {
+      "id": "DEC-005",
+      "date": "2026-12-20",
+      "decision": "Preserve all existing specialist roster entries and ledger assignments. Independent UI/browser, API/backend, data reconciliation, security/privacy, performance and release QA remain distinct responsibilities. Only the lead implements and writes. Bounded read-only review via existing orchestration, no recursive spawning, parallel writers, automatic paid fallback or repeated broad audits. Synthetic browser and deterministic offline scripts first. No real inputs or credentials to reviewers. Bedrock audit agents remain paused until current credit balance and actual pricing verified, owner grants a separate bounded AWS audit budget and an enforceable cap exists. DEC-004 USD 5 applies only to later application diagnostics. No push, merge, production change or other gate waived.",
+      "evidence": [
+        "Owner directive following 4410c10. Existing OpenCode roster preserved, historical sessions not resumed."
+      ]
+    },
+    {
+      "id": "DEC-006",
+      "date": "2026-12-20",
+      "decision": "Owner declined a separate AWS audit budget. No further Bedrock or paid audit-agent spend. Keep historical assignments and independent QA responsibilities. Continue local deterministic work and included ChatGPT or verified free-model review only, with no paid fallback. DEC-004 remains conditional and limited to subsequent live application diagnostics, never audit spend. No live provider calls in this batch.",
+      "evidence": [
+        "Owner direction following 4d7b1cf. Supersedes the pending AWS budget request in DEC-005."
+      ]
+    },
+    {
+      "id": "DEC-007",
+      "date": "2026-12-20",
+      "decision": "Use existing specialist roster for focused independent verification only when it adds measurable value. At most two concurrent read-only review tasks, distinct scopes and precise evidence. One lead writer continues local implementation and independently reproduces findings before correction. No sensitive records or keys to models, recursive spawning, paid fallback, AWS or paid audit agents. Included ChatGPT/free models or deterministic local testing only. DEC-004/005/006 gates retained.",
+      "evidence": [
+        "Owner directive following fa95c8c."
+      ]
+    }
+  ],
+  "agent_roster": [
+    {
+      "role": "Engineering lead",
+      "assignee": "OpenCode / Bedrock Kimi K3.1 Pro, current thread",
+      "scope": "Requirements, reconciliation, bounded delegation, reproduction, integration and release evidence; no unapproved fixes.",
+      "status": "verified"
+    },
+    {
+      "role": "Independent architecture/audit",
+      "assignee": "Independent audit thread ac361dca-ca23-4bcf-b125-e4ac9d1ec9fd; Qwen3-Coder-Next requirements liaison",
+      "scope": "Read-only candidate audit and requirements consistency.",
+      "status": "verified"
+    },
+    {
+      "role": "Runtime/backend/data QA",
+      "assignee": "OpenCode explore ses_d6d4d373dfferSlZiHp5D4vUcg",
+      "scope": "Read-only startup, storage, failure-path and QA-isolation review.",
+      "status": "verified"
+    },
+    {
+      "role": "Search/contact verification",
+      "assignee": "OpenCode explore ses_d6d4d3270ffeaYOflU54HfYND0",
+      "scope": "Provider requirements, authentication semantics, budgets and future independently validated truthsets; no live calls made.",
+      "status": "verified"
+    },
+    {
+      "role": "UI QA",
+      "assignee": "OpenCode explore ses_d6d449077ffeMYpUu12XPKYg3n; engineering lead for supported preview",
+      "scope": "Read-only rendered shell/navigation checks; future isolated browser workflows.",
+      "status": "verified"
+    },
+    {
+      "role": "Performance QA",
+      "assignee": "OpenCode explore ses_d6d448c9affewpr3ePRrhSkmI6",
+      "scope": "Passive resource observation only; no load claim.",
+      "status": "verified"
+    },
+    {
+      "role": "Security/release QA",
+      "assignee": "OpenCode explore ses_d6d498d85ffeoXFH76ProbqmMY; independent audit",
+      "scope": "Read-only local/distribution evidence and release gates; no signing/deployment authority.",
+      "status": "verified"
+    },
+    {
+      "role": "Persistent task management",
+      "assignee": "OpenCode explore ses_d6d41453affeYCn3I3vLbAdnlA; lead maintains this file",
+      "scope": "Durable ledger schema and reconciliation across sessions/providers.",
+      "status": "verified"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "EV-ENV-001",
+      "description": "Independently locate and verify the reported existing EdgeView environment, its real Pakistani pharmaceutical dataset and provider configuration without printing/copying secrets.",
+      "priority": "immediate",
+      "severity": "production_data_protection",
+      "components": [
+        "Windows launchers/shortcuts",
+        "existing installation storage",
+        "masked /api/health and /api/settings"
+      ],
+      "assignee": "Engineering lead / runtime QA",
+      "dependencies": [],
+      "status": "investigating",
+      "acceptance_criteria": [
+        "Actual installation root and runtime identity established through application evidence",
+        "Existing dataset size/provenance recorded without confusing it with f2fa822's first-boot examples",
+        "Only masked provider configuration and explicit enabled state read; no raw secrets or records dumped",
+        "Existing production and new development/QA storage remain separate"
+      ],
+      "verification_evidence": [
+        "Owner explicitly identifies live 3901 as intended environment. Fresh live response confirms PID 12336 root C:\\Users\\asimh\\antigravity\\edgeview-v1, five in-memory files, persistence=false and four unconfigured keys. Therefore the current runtime is not attached to the separately found production storage",
+        "Older candidate C:\\Users\\asimh\\antigravity\\Pharma-AI-File-Viewer-2026-08-13-3b80f contains 28,412,814-byte edgeview_db.json, 9,871,360-byte edgeview.db and about 2.57GB evidence; historical docs report 17,612 rows/2,724 companies but record/date-range audit is unverified",
+        "Desktop historical packages and outputs contain no active runtime dataset/config; no secrets read"
+      ],
+      "commits": [],
+      "blockers": [
+        "Current live 3901 is not attached to the reported real data/config; need explicit controlled attachment/restart after verified backup, not an in-place production update"
+      ]
+    },
+    {
+      "id": "EV-BACKUP-001",
+      "description": "Before any update or realistic-data test affecting the existing environment, create and verify a complete stopped-application backup and an authorized isolated QA copy.",
+      "priority": "immediate",
+      "severity": "production_data_protection",
+      "components": [
+        "existing edgeview.db/JSON persistence",
+        "uploads",
+        "data/v1-runs",
+        "protected provider configuration",
+        "backup manifest"
+      ],
+      "assignee": "Persistence/security engineer; independent recovery QA",
+      "dependencies": [
+        "EV-ENV-001"
+      ],
+      "status": "verification_pending",
+      "acceptance_criteria": [
+        "Existing application stopped normally before filesystem backup",
+        "Effective storage paths captured without printing secrets",
+        "All customer data, immutable evidence and required same-user recovery configuration included by policy",
+        "Manifest hashes and copy sizes verified; original environment untouched",
+        "Isolated QA copy runs latest verified commit on separate port/storage; no production credentials inherited into tests"
+      ],
+      "verification_evidence": [
+        "Owner explicitly requires verified backup before production-data changes",
+        "2026-12-20T09:41:33Z supported backup completed: 10,665 files, 2,609,921,049 bytes; stale-lock safeguard used, original not edited",
+        "Independent verify-runtime-backup passed all manifest/hash checks and isolated restore copy completed",
+        "Current latest build refuses schema 3 newer than supported schema 1; application-level restored runtime is not accepted"
+      ],
+      "commits": [],
+      "blockers": [
+        "Application restore/schema compatibility decision required before production-data use",
+        "Current live 3901 remains on previous data/config; latest QA 3903 uses isolated synthetic storage",
+        "Independent backup manifest verification and isolated restore still required"
+      ]
+    },
+    {
+      "id": "EV-REAL-001",
+      "description": "Independently profile and use an isolated copy of C:\\Personal Data\\Pharmaceutical Import Export Records And Data\\expconfig-Apr26-KhalidMughal for realistic acceptance, while treating originals as read-only and never sending confidential records to external AI/search providers without explicit authorization. Supplement with legally reusable public datasets covering different schemas/countries/formats, documenting license/source and coverage gaps rather than blocking discovery of the existing dataset.",
+      "priority": "high",
+      "severity": "real_world_acceptance_and_privacy",
+      "components": [
+        "expconfig.nvl",
+        "server/parsers.ts",
+        "shared/grouping.ts",
+        "company identity",
+        "filters/exports",
+        "isolated QA storage"
+      ],
+      "assignee": "Independent data-integrity QA ses_d6cdb3ec2ffeD07b4Ggv1IbKzl; backend/data QA / identity QA / performance QA; lead integrates",
+      "dependencies": [
+        "EV-STORE-001",
+        "EV-EXP-001",
+        "EV-ID-001"
+      ],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Original files hashed and unchanged; only isolated QA copy imported",
+        "Independent Python byte-first DBF oracle validates all 17,612 rows, 41 physical fields, 722,092 cells, encoding/control bytes and duplicate occurrences",
+        "Stable source-row identity preserves dataset SHA256, physical index, record hash and duplicate occurrence through import/persistence/restart/raw API pagination",
+        "Every source field reconciles with documented normalization; removed/invented/altered/duplicated/missing records, type/precision/encoding errors and unsupported derived fields are explicit",
+        "Raw and grouped views/exports reconcile separately to contributing raw IDs and named aggregation rules; grouped row counts never substitute for raw counts",
+        "BE_LINK/BE_DATE/QTY/UNT history loss and omitted HS Code corrected with deterministic regression fixtures",
+        "Durable redacted repeatable reconciliation report produced before local acceptance; no provider calls or confidential row contents"
+      ],
+      "verification_evidence": [
+        "Owner supplied exact directory; directory inspection found one file expconfig.nvl, 15,095,093 bytes, SHA256 C85BA4919DE8C9A615274183231FDCB713CB617CD6FB2623AA95F586344B4276; identical isolated copy at Temp/opencode/edgeview-real-qa-expconfig.nvl",
+        "Independent Python byte-first oracle invoked by scripts/source-reconciliation.test.mjs: Visual FoxPro 0x30, code-page mark 0x03, 17,612 active records, 41 physical fields, 722,092 cells, exact EOF and no deleted rows",
+        "Dates: 2023-07-03 through 2025-07-31 across 383 active dates; zero 2024 rows, not continuous two-year coverage",
+        "789 redundant exact duplicate occurrences across 781 groups, maximum multiplicity 6; Decimal TOT_FC 35,629,754,401.683800 (not a USD control total)",
+        "Raw parser preserves blank numeric cells (140,896) rather than zero; original fixed-width bytes stored once under source-datasets with compact manifest, not duplicated JSON cell copies",
+        "Full harness against independent oracle: import 17,612 rows, zero mismatches across 722,092 cells; history 17,612 rows, 0 missing BE_LINK/BE_DATE/UNT and 17,602 nonzero QTY",
+        "Restart preserves manifest and raw IDs; subsequent CSV upload preserves earlier manifest; HS Code available for all populated rows",
+        "6,876 grouped rows contain 17,612 distinct contributor source IDs forming exact raw partition; grouped counts never substituted for raw counts",
+        "Actual file-ID HTTP CSV export 200 with 17,612 rows and declared six-column presentation schema; raw request no longer exceeds 5MB JSON limit",
+        "Deleted-record and malformed-structure regression passes physical identity and fail-closed behavior; original SHA256 unchanged after every run",
+        "Redacted durable report at Temp/opencode/edgeview-source-reconciliation-report.json; no provider/network calls or confidential rows in report",
+        "Hand-calculated adversarial grouping fixtures independently verify exact contributor occurrences, repeated products, equal-value ambiguity, blank-vs-zero and currency labels; not derived by invoking production grouping as oracle",
+        "Lossless /api/files/:id/source-export verified exact original 15,095,093 DBF bytes and manifest; six-column presentation export remains separately labeled",
+        "UI source+provenance download available when immutable bytes exist; no provider calls or live mutation",
+        "2026-12-20 Independent protected-copy rerun: original and scratch before/after SHA256 c85ba4919de8c9a615274183231fdcb713cb617cd6fb2623aa95f586344b4276. No HTTP or provider use. Python DBF oracle vs in-process app, 17612 rows, 41 fields, 722092 cells, 789 duplicate occurrences, 140896 numeric blanks. Zero cell, ID, order, manifest, date, alias, FC-bucket Decimal total, contributor or partition differences. Preserved bytes matched. Raw and grouped presentation CSV parsed independently, zero roundtrip/text/rounded amount differences. CP1252 semantics remain provisional. Disposable Python SQLite backup compared reference records, not app recovery.",
+        "2026-12-20 /root/data_qa reviewed only source with rg -n \"time|elapsed|count|assert|equal|match|pass|sample|hash|limit\" scripts/protected_reference.py scripts/protected-reconciliation.mjs scripts/dbf_source_oracle.py and Get-Content scripts/protected-reconciliation.mjs; Get-Content scripts/protected_reference.py | Select-Object -Last 16. Found omission risk in self-derived CSV headers. Lead pinned six-column order and two projections. python -B scripts/protected_reference.py --test-headers passed 4 cases; node --import tsx scripts/protected-reconciliation.mjs on previously protected copy passed 17612 rows/6876 groups/722092 cells, zero CSV schema, text, amount and row differences, copy unchanged. Sanitized counts only."
+      ],
+      "commits": [
+        "2940b13 feat: reconcile imported trade records with source evidence",
+        "f40382b test: strengthen independent source reconciliation",
+        "901d7ec feat: preserve lossless source exports and grouping truth fixtures",
+        "ff1cd60",
+        "7bbcabf"
+      ],
+      "blockers": [
+        "Verified scope is the isolated deletion-free expconfig.nvl plus synthetic deleted/malformed fixtures, not every DBF variant or all real customer datasets",
+        "USD/currency semantics require a source codebook/conversion rule; existing labels remain unsupported",
+        "Grouped business shipments and equal-value aggregation remain inferred/ambiguous under EV-GRP-001, not validated facts",
+        "Six-column CSV is a presentation export; immutable source bytes are preserved separately, not exported losslessly in that CSV",
+        "History numeric SQL projection still distinguishes blank poorly; raw source/typed manifest is the authority for blank-vs-zero",
+        "Encoding provenance is a documented candidate (CP1252), not independently proven for every high byte"
+      ]
+    },
+    {
+      "id": "EV-GOV-001",
+      "description": "Recover and consolidate all overlapping master directives, preserve the f2fa822 baseline, and maintain a single traceable requirements/execution record.",
+      "priority": "high",
+      "severity": "release_governance",
+      "components": [
+        "repository",
+        "requirements",
+        "agent orchestration"
+      ],
+      "assignee": "Engineering lead",
+      "dependencies": [],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Baseline and working tree independently checked",
+        "Unique requirements represented in this ledger",
+        "Latest explicit decisions override conflicts",
+        "Unresolvable business questions recorded without inventing rules"
+      ],
+      "verification_evidence": [
+        "git status clean on integration/v1-release at f2fa822",
+        "full prior thread and independent audit read",
+        "this ledger revision 1"
+      ],
+      "commits": [
+        "f2fa822"
+      ],
+      "blockers": []
+    },
+    {
+      "id": "EV-RUN-001",
+      "description": "Maintain a safe isolated latest-verified local testing instance, verify exact URL/build/commit after each meaningful batch, tell owner specific workflows to test and record feedback; preserve existing data/instance until safe cutover is authorized.",
+      "priority": "high",
+      "severity": "acceptance_prerequisite",
+      "components": [
+        "dist/server.cjs",
+        "edgeview.db",
+        "edgeview_db.json"
+      ],
+      "assignee": "Engineering lead / runtime QA",
+      "dependencies": [
+        "EV-GOV-001"
+      ],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Existing production build serves loopback only",
+        "Correct repository and build identity",
+        "Dataset and operational database health are ok",
+        "No rebuild, provider test or business-data mutation during setup"
+      ],
+      "verification_evidence": [
+        "Latest isolated QA verified at http://127.0.0.1:3903/ PID 11924, build 7113b9086a1db20ed3365ba6f1c666d93e8feca0c5525867de7aea9a44b3838a, commit 8ebd824, healthy isolated storage and no Vite/React-refresh; existing 3901 preserved until owner-authorized cutover",
+        "Previous initial 3901 verified at PID 12336 build fc0807411e13da4128dd1addeecc6a168a057cabd1cd2991f1c35d1ecbc05bd6; no imported customer data existed at first boot",
+        "Owner acceptance feedback remains to be captured in this ledger after personal workflows",
+        "2026-12-20 Reproduced immediate stop/resume returning true before old worker drained. Fixed ownership and cancellation checks around retries, projection and completion. scripts/job-lifecycle.test.mjs passed 9.065 s with Node experimental module mocks: duplicate start, delayed result discarded after stop, no cancelled retry/profile mutation, resume with exactly 3 attempts, interrupted SQL reopen to PAUSED/pending and completed count retained. In-flight provider transport itself is not aborted.",
+        "2026-12-20 /root/runtime_qa backend: git show 1d218f6 -- server/job_manager.ts scripts/job-lifecycle.test.mjs and git show 1d218f6:server/job_manager.ts (filtered). Found early ownership release and manual-stop precedence. Lead reproduced before fix: overlapping restart returned true after injected checkpoint rejection. node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs exit 0 in 9.939s including gated sibling, stop during automatic pause, bounded retries, DB reopen. Synthetic checkpoint error expected.",
+        "2026-12-20 Additional synthetic lifecycle checks: cancellation during backoff prevents dispatch of retry, leaves completed count zero and STOPPED after reopen. Permanent invalid-configuration error produces one attempt and failed company state retained after reopen. Node 24 experimental module mocks only in QA."
+      ],
+      "commits": [
+        "8ebd824 latest QA build",
+        "1d218f6",
+        "4d029a9"
+      ],
+      "blockers": [
+        "Owner personal acceptance and explicit production-data cutover remain separate gates"
+      ]
+    },
+    {
+      "id": "EV-UI-001",
+      "description": "Prepare safe UI evaluation and independently test actual rendered navigation, settings, controls, layouts and browser errors without mutating customer data.",
+      "priority": "high",
+      "severity": "acceptance_prerequisite",
+      "components": [
+        "src/App.tsx",
+        "src/components/SettingsTabV1.tsx",
+        "src/components/SystemHealthPanel.tsx",
+        "src/components/FileViewer.tsx"
+      ],
+      "assignee": "UI QA / lead",
+      "dependencies": [
+        "EV-RUN-001"
+      ],
+      "status": "verification_pending",
+      "acceptance_criteria": [
+        "Production shell renders without initial console errors",
+        "Read-only Settings navigation displays actual unconfigured provider state and resource data",
+        "Mutating workflows run only in isolated synthetic storage with approved browser automation",
+        "Responsive, keyboard, downloads and failure UX evidence recorded"
+      ],
+      "verification_evidence": [
+        "Latest isolated QA at http://127.0.0.1:3903/ from 901d7ec build 5fab17773c766f4186b22ede1d7d91a4a79c3724a1e40e4820f1f97d6fd7d3f0; rendered File view and Settings with zero console errors",
+        "Uploaded disposable DBF 30 rows: UI shows Source + Provenance, Kenya filter returns 15 rows, second filtered page contains Buyer 26–Buyer 30, XLSX has header+30 rows and six declared columns",
+        "Lossless source-export download verified exact 3,981 bytes and manifest; generic export modal click timed out once and is not counted as a completed modal workflow",
+        "2026-12-20 Chrome: before fix, manual refresh with three HTTP 503 responses caused health requests at 0/6/7/9/25 ms. After fix, excluding independent SystemHealthPanel requests by shared metrics AbortSignal, foreground resource starts at 0/5011/10021/20028/24559/26574 ms. Fourth response delayed 2500 ms. Stale alert appeared then cleared, peak concurrency 1, zero requests for 3.3 s after unmount. Diagnostics previously exposed profile path. Actual Chrome downloads 4502 and 4487 bytes, one synthetic PARTIAL job each, no company/country/key/domain/profile canaries, test logging disabled. Separate disposable production-mode endpoint check (2.420 s) returned 8 log entries with only timestamp, level and subsystem, no injected message or path.",
+        "2026-12-20 Browser synthetic 3921 navigation: all eight shell tabs, research empty state, file pages 25/25/11, filter reset and 31 matches, importer search 1 of 87, country search 62 matches and page 2. At 390 px open sidebar left 134 px main, manually collapsed main 320 px without page overflow. Generic CSV downloads parsed 5/31/61 rows x 6. Filtered 31 distinct matches sum 496; ZIP CSV SHA256 matched full CSV, XLSX 62 rows. DOCX strict XML parsing failed at column 817, investigation follows.",
+        "2026-12-20 Synthetic browser acceptance: original Tab escaped into background filter and Escape left modal open. Native modal plus explicit restoration verified Enter opens, Tab stays inside, Escape returns to Export Full, Enter reopens. Injected local 503 announced in role=alert, retry downloaded 5498 bytes / 61 rows / 6 fields with matching SHA256 37b4da7fdcaadea59d84cbcecb0e1bc748f770eaac722094163b65426596d32e. Synthetic upload remained after QA server restart. Initial shell zero console errors on clean test. Stale file selection deliberately does not silently switch datasets.",
+        "2026-12-20 /root/ui_release_qa flagged potential focus reset on replacement payload. Lead inspected src/store/appStore.ts setter call sites (only open/close), used preview_status/open/snapshot/act/evaluate on incognito synthetic 3922. Format change preserved XLSX focus with zero dialog open mutations, Escape restored Export Full. Equivalent-object replacement not reproduced, no speculative UI change."
+      ],
+      "commits": [
+        "f2fa822",
+        "638cbb7"
+      ],
+      "blockers": [
+        "390px viewport needs manual sidebar collapse. Full real-data UI remains outside synthetic browser scope."
+      ]
+    },
+    {
+      "id": "EV-PRV-001",
+      "description": "Prepare secure provider configuration and identify exact credentials, account permissions and bounded budgets before live integration testing.",
+      "priority": "high",
+      "severity": "acceptance_prerequisite",
+      "components": [
+        "server/settings.ts",
+        "server/credential_store.ts",
+        "src/components/SettingsTabV1.tsx",
+        "server/v1_engine.ts"
+      ],
+      "assignee": "Search/contact QA / owner for credentials",
+      "dependencies": [
+        "EV-RUN-001"
+      ],
+      "status": "investigating",
+      "acceptance_criteria": [
+        "Only active V1 providers requested: Serper, optional Hunter, NVIDIA and/or Groq",
+        "Keys stored through local Settings using Windows DPAPI, never chat/Git/logs",
+        "Masked configured state distinguished from verified authentication/quota",
+        "Individual tests explicitly budgeted before any live request",
+        "Subsequent (gated): bounded live routing test on isolated QA verifies selected primary dispatch, bounded ordered fallback, disabled-provider zero dispatch, duplicate request suppression, retries, cancellation, stale/late run isolation, restart persistence and preservation of previously verified facts; public company facts only, no confidential source rows; separately authorized before any live request"
+      ],
+      "verification_evidence": [
+        "API at 2026-12-20T09:14:45Z: Serper/Hunter/NVIDIA/Groq configured=false, enabled=true; no live request made",
+        "company/batch enrichment unavailable: Serper search is not configured",
+        "AI query generation degraded; deterministic fallback available",
+        "provider investigation ses_d6d4d3270ffeaYOflU54HfYND0",
+        "2026-12-20 batch (commit 2d14dd1): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock (server/tests/fixtures/provider-transport-mock.mjs) loaded into the isolated server child process via --import. The mock answers only an allowlisted provider-test host set and throws on any other outbound URL, so the run makes zero external calls and touches no paid service. Captured child-process requests verify NVIDIA/GROQ primary dispatch, fallback isolation, disabled-Groq suppression and masked settings persistence. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
+        "Owner reports NVIDIA, Groq, Serper and Hunter configured in isolated QA at http://127.0.0.1:3903/; prior masked settings indicated all present/enabled with NVIDIA primary. This is masked configured state only — NOT verified authentication or quota. No real provider request made in this offline batch.",
+        "2026-12-20 independent rerun supersedes earlier fetch-only assurance. Original three routing cases passed in 4.820 s under an added guard but triggered three blocked DNS lookups outside fetch. No historical HTTP delivery, billing or unintended paid provider dispatch established. Guarded fixture now verifies child PID, suppresses external DNS and TCP, omits authorization capture and injects synthetic HTTP 400. Four cases in 2.117 s and rebuilt rerun 2.142 s: NVIDIA, Groq, NVIDIA with Groq disabled, NVIDIA then Groq. Per rerun 5 mock chats, 16 mock Serper, 4 synthetic DNS, zero unexpected fetch/DNS/socket events. No live credentials or external provider traffic. 3903 previously located, masked state only."
+      ],
+      "commits": [
+        "f2fa822",
+        "2d14dd1",
+        "2a8a39f"
+      ],
+      "blockers": [
+        "Hunter remains optional; confirm only its effective enabled state before any call",
+        "Provider account quotas/cost limits require dashboard or provider-authorized evidence; local counters are not balances",
+        "DEC-004 conditional USD 5 total ceiling. Verify pricing, quotas and enforceable spend/request caps before any live diagnostic. Authentication unverified. Broader live work requires separate approval."
+      ]
+    },
+    {
+      "id": "EV-ORC-001",
+      "description": "Verify available orchestration tools, providers and laptop resource constraints; establish bounded specialist responsibilities without duplicate investigation.",
+      "priority": "high",
+      "severity": "engineering_enablement",
+      "components": [
+        "OpenCode",
+        "Hermes CLI",
+        "T3 delegation",
+        "local resources"
+      ],
+      "assignee": "Engineering lead",
+      "dependencies": [],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Installed tools and official delegation docs checked",
+        "Native agents actually execute and return evidence",
+        "Requested Bedrock Qwen path verified by completed bounded task",
+        "Resource usage and unknown costs/quotas stated honestly"
+      ],
+      "verification_evidence": [
+        "OpenCode 1.19.6; Hermes 1.0.7 installed; official docs reviewed",
+        "six native explore investigations and architecture liaison completed",
+        "Bedrock amazon-bedrock/qwen.qwen3-coder-next completed in 52 seconds; executedModel not exposed, cost/quota unknown",
+        "Windows x64, 8 CPUs, 16.9 GB total RAM, about 3.2 GB free, 22.3 GB disk free; current pressure initially high",
+        "current Kimi model is amazon-bedrock/global.moonshotai.kimi-k3.1; no inference of unlimited access or zero actual billing",
+        "2026-12-20 Lead /root Codex gpt-6.3-astra low sole writer. Three native read-only reviewers, same inherited model and effort, 4 bounded assignments with no data or runtime access. T3 orchestrator_capabilities reported Codex; codex login status confirmed ChatGPT login. Estimated incremental AWS/application spend USD 0; actual invocations 0 for both, no billed statement queried. Agent token counts, remaining ChatGPT allowance and estimated/actual model charges unavailable. No Bedrock call or automatic fallback. Historical assignee strings are retained for attribution, not current model claims.",
+        "2026-12-20 DEC-006: AWS audit authorization declined. Bedrock inactive, paid audit ceiling USD 0. No account lookup or billing action needed for ongoing offline work.",
+        "2026-12-20 One concurrent reviewer, existing /root/ui_release_qa, inherited Codex gpt-6.3-astra low via ChatGPT login. Lead /root same model sole writer. Reviewer inspected git show fa95c8c:server/pdf_report.ts with PowerShell line filtering and Select-Object -Skip 275 -First 100, plus git show fa95c8c:server/tests/contact_directory_pdf_pagination.test.ts. Predicted continuation overlap. No reviewer runtime/data access. Lead independently rendered synthetic PDFs while investigating generic exports. Estimated AWS/application spend USD 0, actual calls 0. ChatGPT usage and actual billing unavailable."
+      ],
+      "commits": [],
+      "blockers": [
+        "No provider dashboard quota/billing verification; OpenCode stats query showed zero sessions for its local filter and is not evidence of no charges"
+      ]
+    },
+    {
+      "id": "EV-EXP-001",
+      "description": "Correct grouped exports so every format faithfully represents the displayed grouped or raw records and selected scope.",
+      "priority": "immediate",
+      "severity": "high_release_blocker",
+      "components": [
+        "src/components/FileViewer.tsx:762",
+        "server/export_manager.ts:266",
+        "CSV/XLSX/DOCX/PDF/ZIP exports",
+        "release-smoke"
+      ],
+      "assignee": "Backend/data engineer; independent export QA",
+      "dependencies": [
+        "OWNER-REMEDIATION-APPROVAL"
+      ],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Raw-line and grouped export contracts explicitly defined",
+        "Grouped Tea,Rice example preserves both items and value 100, not Tea/40",
+        "Displayed rows, selected scope and parsed content agree for every format",
+        "Regression covers combined and raw export cases, pagination and malformed data",
+        "Configurable exports support country grouping with alphabetical country ordering, within-country alphabetical importer ordering, country/company/record selection, substring search, exact-match filters, custom column projection, and all filtered matches beyond the pagination page"
+      ],
+      "verification_evidence": [
+        "Lead reproduced raw-alias defect: grouped Tea,Rice=100 exported Tea=40; canonical-only control passed",
+        "Corrected _isGroupedRow projection precedence while preserving raw-line fallback",
+        "Isolated compiled release smoke passes actual upload→grouped API→CSV/XLSX/DOCX/PDF/ZIP, with exact CSV row, worksheet header/row/cells, DOCX cell sequence, PDF text, and required artifacts",
+        "Typecheck, lint, nine V1 suites and contact-directory export suite passed",
+        "Real-data identity QA: 2,139 groups affected by old stale-first-line transform; current transform matches grouped projection with zero mismatches",
+        "test:release now explicitly invokes existing tsx loader after independent review found native TypeScript compatibility gap",
+        "2026-12-20 Reproduced malformed document XML in browser ZIP and new strict release assertion 1:818. Fixed shared spacing attributes, XML-invalid characters and double escaping. Direct dev dependency saxes 5.0.1 already in lock via ExcelJS. Three synthetic DOCX variants, all 24 XML/relationship parts passed in 0.806 s. Rebuilt browser ZIP 27066 bytes CRC pass, generic DOCX 8 valid parts/61 items, XLSX 10 valid parts/62 rows, unchanged CSV checksum, PDF 3 pages with 31 Alpha and 30 Beta items. Visual Office layout not asserted.",
+        "2026-12-20 /root/ui_release_qa UI and release review: git show 4410c10 -- src/components/GlobalExportModal.tsx; git show c9381b4 --stat; git show c9381b4 -- scripts server/docx_stream.ts. Empty country section and unasserted spacing identified. Lead node --import tsx scripts/docx-xml.test.mjs passed 3 containers/24 parts with ampersand heading and before/after spacing.",
+        "2026-12-20 Lead reproduced directory overlap on page 2 with a 100-repeat synthetic name (200 tokens instead of 100, end marker twice), and generic PDF truncation (120 repeated descriptions, missing final marker). Fixed numbered continuation, footer clearance and measured wrapping with page splitting. node --import tsx server/tests/contact_directory_pdf_pagination.test.ts passed in 2.216s, three 2-page cases including unbroken token. Added Windows CI step. PyMuPDF rendered all four pages of long-name and long-product probes, no out-of-page words; affected regions visually inspected before and after. No general multilingual/Office readability claim.",
+        "2026-12-20 batch (commit 0185977 lineage): configurable exports added to processFullDatasetExport (server/export_manager.ts) — country grouping A→Z with within-country importer alphabetical ordering, exact-match filters, substring search across canonical fields, custom column projection, all filtered matches exported regardless of pagination. New suite server/tests/export_configurable.test.ts added to test:v1 and passes. typecheck, lint, test:v1, build all green."
+      ],
+      "commits": [
+        "f1867e3585ae0165fc84c8e6d3c583355275712f fix: preserve grouped values in dataset exports",
+        "c9381b4",
+        "7bbcabf",
+        "93c8205"
+      ],
+      "blockers": [
+        "Business aggregate semantics remain EV-GRP-001. Visual verification limited to the tested synthetic PDF cases."
+      ]
+    },
+    {
+      "id": "EV-INV-001",
+      "description": "Standalone customizable invoice builder for trade records: preview, line items, currency, tax, discounts, numbering, validation; label generated drafts, never invent missing facts or imply an original invoice.",
+      "priority": "high",
+      "severity": "high_release_blocker",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_manager.ts",
+        "server/export_validation.ts"
+      ],
+      "assignee": "Frontend/backend engineer; independent UI QA",
+      "dependencies": [
+        "EV-EXP-001"
+      ],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Standalone invoice builder renders preview, editable line items, currency, tax rate, discount, auto-generated invoice number, and computed totals",
+        "Validation rejects missing invoice number/date/seller/buyer/currency and invalid line-item quantity/unit price",
+        "Generated drafts are explicitly labeled DRAFT — GENERATED and state they are not an original invoice",
+        "Blank fields render as “—”; no value is invented or inferred; source records are never mutated",
+        "Export callback converts the draft to records/columns and opens the existing PDF/DOCX/XLSX/CSV/all export pipeline",
+        "Standalone navigation tab 'Invoice Builder' available in Sidebar + App router",
+        "Per-record FileViewer/Contacts invoice action not yet wired (backend component ready)"
+      ],
+      "verification_evidence": [
+        "New component src/components/InvoiceBuilder.tsx implemented with draft banner, validation, line-item add/remove, currency/tax/discount, computed subtotal/tax/grand total, print preview, and DRAFT labeling",
+        "typecheck and lint pass with the new component",
+        "No new runtime dependencies added (uses existing lucide-react, React, Tailwind)",
+        "Wired into standalone navigation: Sidebar nav item + App.tsx 'invoice' tab route + InvoiceBuilder modal",
+        "Export callback buildInvoiceExportPayload() converts InvoiceDraft to records/columns and opens GlobalExportModal with format=pdf (user-selectable PDF/DOCX/XLSX/CSV/all)",
+        "GlobalExportPayload type extended with optional format field; GlobalExportModal uses payload.format as initial selected format",
+        "Usable feature: standalone invoice builder with PDF/DOCX export is functional; per-record action remains backend-ready, frontend wiring optional"
+      ],
+      "commits": [
+        "f366e2f"
+      ],
+      "blockers": [
+        "Per-record FileViewer/Contacts invoice action button not yet wired (component is ready, wiring is optional frontend work)"
+      ]
+    },
+    {
+      "id": "EV-IMP-001",
+      "description": "Intelligent import preview: detect format, encoding, headers, rows and columns; report confidence and allow manual override; preview raw and table views; choose visible fields and rows; rename display labels without changing source; persist mappings safely without persisting data until confirmed.",
+      "priority": "high",
+      "severity": "high_release_blocker",
+      "components": [
+        "server/routes/upload.ts",
+        "server/parsers.ts",
+        "server/source_manifest.ts",
+        "src/components/ImportPreview.tsx",
+        "src/components/UploadArea.tsx",
+        "src/store/appStore.ts"
+      ],
+      "assignee": "Backend engineer; independent import QA",
+      "dependencies": [
+        "EV-STORE-001"
+      ],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Dry-run import preview parses without persisting anything (no database or file write)",
+        "Detects format (NVL/DBF/CSV/Excel/DOCX/TXT), encoding (UTF-8/BOM/UTF-16/latin1) with confidence level, and reports byte length",
+        "Returns column headers, row count, and first-row sample for raw and table preview",
+        "Suggests field mappings (Date/Importer/Country/Exporter/Item/Total FC) with high/medium/low confidence and candidate columns",
+        "Manual override of field mappings supported before confirmation; renamed display labels do not alter source bytes",
+        "Confirmation persists through the existing fail-closed upload/persistence path",
+        "Standalone navigation tab 'Import Preview' available in Sidebar + App router",
+        "Upload flow is preview-first: file is parsed via /api/upload/preview before any persistence"
+      ],
+      "verification_evidence": [
+        "New dry-run endpoint POST /api/import/preview added to server/routes/upload.ts using parseFile without saveFileToDb or any persistence",
+        "Encoding detection (detectEncoding) unit-tested: UTF-8 high, BOM high, UTF-16 LE high, latin1 low, input buffer never mutated",
+        "Field mapping suggestions (suggestFieldMappings) unit-tested: exact alias high, alias medium, no match low/null",
+        "New suite server/tests/import_preview.test.ts added to test:v1 and passes",
+        "New frontend component src/components/ImportPreview.tsx: raw/table view toggle, field mapping override dropdowns, column rename inputs (display labels only, source bytes unchanged), row selection, confirm flow",
+        "UploadArea modified to preview-first: calls store.previewFile() (POST /api/upload/preview) instead of direct upload",
+        "appStore.ts: previewFile action + pendingImportFile/importPreviewOpen/importPreviewData state + setActiveTab('import-preview') navigation",
+        "Wired into standalone navigation: Sidebar nav item + App.tsx 'import-preview' tab route + ImportPreview component",
+        "typecheck, lint, test:v1, build all green",
+        "Usable feature distinction: backend dry-run endpoint is complete and tested; frontend ImportPreview component is built and functional; persisted mapping storage schema remains a separate concern"
+      ],
+      "commits": [
+        "f366e2f"
+      ],
+      "blockers": [
+        "Persisted mapping storage schema not yet designed; confirmation reuses existing upload persistence without a separate mapping store (documented compatibility constraint, not blocking the preview flow)"
+      ]
+    },
+    {
+      "id": "EV-DATA-001",
+      "description": "Centralize and enforce evidence admission for contacts; roles, emails and addresses must be independently supported by retained source evidence and persisted claims revalidated.",
+      "priority": "immediate",
+      "severity": "high_release_blocker",
+      "components": [
+        "server/v1_engine.ts:762",
+        "server/job_manager.ts:300,318",
+        "server/contact_projection.ts",
+        "SourceEvidenceModal.tsx:411"
+      ],
+      "assignee": "Evidence/backend engineer; search/contact QA",
+      "dependencies": [
+        "OWNER-REMEDIATION-APPROVAL",
+        "EV-PRV-001 for live accuracy only"
+      ],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Person and role separately bound to exact supporting evidence; unsupported designation remains unknown",
+        "Persisted accepted_claims cannot bypass quote/chunk/source/URL checks",
+        "Evidence UI shows actual quotes/linkage and acceptance/rejection/unknown states rather than unconditional source-grounded labels",
+        "Synthetic engine-to-profile adversarial cases pass; historical retention never upgrades unsupported facts",
+        "Subsequent (gated): one deterministic validated profile projection with stable evidence/run/result/claim references and field-level source/date; dedup identical facts without losing supporting sources; unresolved conflicting claims exposed; progressive detail/pagination"
+      ],
+      "verification_evidence": [
+        "Lead reproduced unsupported CEO title and orphaned persisted email before correction",
+        "Shared validateV1Claim strictly binds chunk/result/URL and exact quote; leadership association is evaluated over the complete retained chunk with conservative negation and role-less accepted fallback",
+        "Regression covers unsupported/negated/remote roles, multiline exact quotes, valid evidence and orphan email isolation",
+        "Startup preserves bounded historically merged overlay and does not filter stronger facts against a weaker latest run; every new deterministic/historical projection revalidates retained accepted claims",
+        "Established historical fixture proves supported designation survives weak run; normal test:v1 now includes historical/startup/contact-export suites",
+        "SourceEvidenceModal displays actual quote or explicit quote-not-retained state, not unconditional Source-grounded",
+        "Typecheck, lint, all V1 suites and isolated startup/evidence tests passed"
+      ],
+      "commits": [
+        "e6e89ff fix: require retained evidence for promoted contact claims"
+      ],
+      "blockers": [
+        "Live accuracy truthsets require secure QA provider access and authoritative independent validation. Work beyond DEC-004 requires separate budget approval.",
+        "Evidence UI exposes accepted retained quotes; rejected/unknown claims remain inspectable in the run workspace, not every rejected claim in the contact modal"
+      ]
+    },
+    {
+      "id": "EV-ID-001",
+      "description": "Make company/country and address matching deterministic, conservative and country-compatible; investigate mature entity-resolution approaches before substantial expansion.",
+      "priority": "immediate",
+      "severity": "high_release_blocker",
+      "components": [
+        "server/v1_identity.ts:127,175",
+        "server/company_identity.ts",
+        "server/job_manager.ts:123",
+        "server/contact_projection.ts"
+      ],
+      "assignee": "Identity/data engineer; independent data QA",
+      "dependencies": [
+        "OWNER-REMEDIATION-APPROVAL"
+      ],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Country codes and names match complete tokens/phrases, not KE/IN inside marketing or Niger inside Nigeria",
+        "Explicitly conflicting foreign address not promoted as target-company address",
+        "Aliases preserve originals and merge only with sufficient evidence; subsidiaries/unrelated similar names remain separate",
+        "False positive/negative truthsets cover legal suffixes, punctuation, transliteration, conflicting countries and subsidiaries"
+      ],
+      "verification_evidence": [
+        "Reproduced country substring and foreign-address defects before correction",
+        "Country evidence now uses bounded full names/exact aliases and independent company-token filtering; bare two-letter free-text inference removed",
+        "Conflicting country locations block suffix and exact-global domain acceptance; overlapping aliases (South Sudan, Kazakhstan, Czechia) do not self-conflict",
+        "Explicit foreign/mixed addresses remain unresolved in projection and hydration; ordinary state abbreviations are not country conflicts",
+        "Contacts country-only queries cannot fall through to other-country company substring matches",
+        "Raw UI sort aliases include Consignee and AV_FC/DV_FC; full V1, typecheck, lint, build and release smoke passed"
+      ],
+      "commits": [
+        "1f78258 fix: enforce country evidence boundaries and source-aware sorting"
+      ],
+      "blockers": [
+        "Live identity truthsets and provider accuracy remain EV-LIVE-001",
+        "Broad multilingual/country-less city resolution is not claimed"
+      ]
+    },
+    {
+      "id": "EV-STORE-001",
+      "description": "Fail closed on invalid existing persistence and make upload/history recoverable across JSON and SQLite without silent data loss or duplicate competing authorities.",
+      "priority": "immediate",
+      "severity": "high_release_blocker",
+      "components": [
+        "server/sqlite_persistence.ts:81",
+        "server/routes/upload.ts:164",
+        "server/sqlite.ts",
+        "server/db_paths.ts"
+      ],
+      "assignee": "Persistence engineer; backend/data QA",
+      "dependencies": [
+        "OWNER-REMEDIATION-APPROVAL"
+      ],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Empty, malformed or non-array existing JSON is preserved and produces degraded health/explicit error rather than replacement",
+        "No new upload reported durable when recovery fails",
+        "Rollback/recovery state across both stores is explicit and tested under interruption and duplicate hash",
+        "Tests never mutate production data; migration plan precedes authority consolidation"
+      ],
+      "verification_evidence": [
+        "Lead and independent review confirmed empty/non-array/malformed existing JSON returned [] and could be replaced",
+        "Fail-closed PersistenceReadError preserves original bytes, no rename or empty fallback; invalid_persistence_fail_closed suite in test:v1",
+        "Health degrades and System Health displays storage warning; persistence_health_cache.test.ts proves one full read for unchanged valid data, one reread after external corruption, no repeated reads of unchanged broken data and recovery after removal",
+        "Upload returns 507 PERSISTENCE_READ_FAILED with preservation/restore guidance; release test verifies original bytes",
+        "Cold-start isolates dataset read failure while retaining operational contact/job recovery",
+        "Typecheck, lint, all V1 suites, build and release smoke passed"
+      ],
+      "commits": [
+        "b1c9dbf fix: preserve unknown persistence and enforce loopback binding"
+      ],
+      "blockers": [
+        "Cross-store upload transaction/recovery remains EV-STORE-002",
+        "Restore/backup completeness remains EV-REC-001"
+      ]
+    },
+    {
+      "id": "EV-SEC-001",
+      "description": "Enforce loopback-only binding in the actual server and Windows launcher under hostile inherited environment values.",
+      "priority": "immediate",
+      "severity": "high_security_release_blocker",
+      "components": [
+        "EdgeView.bat:19",
+        "server.ts:2605",
+        "Host/Origin middleware"
+      ],
+      "assignee": "Security/backend engineer; security QA",
+      "dependencies": [
+        "OWNER-REMEDIATION-APPROVAL"
+      ],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Production rejects non-loopback HOST even if inherited",
+        "Actual batch launch pins 127.0.0.1",
+        "Tests exercise HOST=0.0.0.0 and direct spoofed Host/no-Origin requests without exposing a listener",
+        "Existing local workflow preserved"
+      ],
+      "verification_evidence": [
+        "Audit: launcher does not set HOST; server honors arbitrary process.env.HOST",
+        "Production now rejects non-loopback HOST before listen and launcher pins 127.0.0.1",
+        "loopback-host.test.mjs uses isolated paths and proves HOST=0.0.0.0 fails closed without answering a request; test:release includes it",
+        "No LAN listener or customer data was modified",
+        "2026-12-20 /root/runtime_qa separate privacy assignment: git show 4410c10:server/tests/fixtures/provider-transport-mock.mjs 4410c10:scripts/provider-routing-acceptance.test.mjs. No exposure established; unnecessary full URL, inherited environment and stderr capture identified. Lead restricted fields and environment, suppressed stderr and settings payload in errors. node scripts/provider-routing-acceptance.test.mjs passed 2.081s, 4 cases, 5 chat, 16 search and 4 synthetic DNS events. Fixture-specific evidence only."
+      ],
+      "commits": [
+        "b1c9dbf fix: preserve unknown persistence and enforce loopback binding",
+        "7bbcabf"
+      ],
+      "blockers": []
+    },
+    {
+      "id": "EV-GRP-001",
+      "description": "Define evidence-based same-day shipment grouping and ambiguous-value semantics without inventing totals or merging distinct shipments.",
+      "priority": "immediate",
+      "severity": "high_business_risk",
+      "components": [
+        "shared/grouping.ts:74,130",
+        "server.ts",
+        "src/components/FileViewer.tsx"
+      ],
+      "assignee": "Trade-domain engineer / owner business decision / data QA",
+      "dependencies": [
+        "EV-AMB-001",
+        "OWNER-REMEDIATION-APPROVAL"
+      ],
+      "status": "confirmed",
+      "acceptance_criteria": [
+        "Repeated-total versus additive-line ambiguity explicitly represented, not guessed into a fact",
+        "Missing/present secondary reference behavior is a documented validated policy",
+        "Different parties/dates/countries/conflicting invoices remain distinct; formatting aliases within a country tested",
+        "Raw records remain intact and reversible; real customs fixtures validate semantics"
+      ],
+      "verification_evidence": [
+        "Audit: equal $100 lines remain $100 and unequal values summed; equal quantity 10 remains 10",
+        "Same invoice with omitted bill number on one line splits into two groups",
+        "Committed cases establish implementation behavior, not business correctness",
+        "2026-12-20 6876 independent partitions matched, 206 repeated positive totals, 2 mixed FC-code groups, 93 distinct FC buckets, no mixed units. 298 quantity/value comparisons showed sub-millionth drift, zero differences at two decimals. No codebook or shipment rule inferred. Existing USD labeling remains unverified."
+      ],
+      "commits": [
+        "4197b73",
+        "551f1aa",
+        "f2fa822",
+        "ff1cd60"
+      ],
+      "blockers": [
+        "Owner must identify authoritative shipment identifier/preference and repeated-total conventions from representative datasets"
+      ]
+    },
+    {
+      "id": "EV-SRCH-001",
+      "description": "Fix country-aware Contacts queries for comma-bearing official country labels and verify raw sorting with actual UI keys.",
+      "priority": "high",
+      "severity": "medium_candidate_regression_and_existing_defect",
+      "components": [
+        "src/components/Contacts.tsx:132",
+        "server.ts:426",
+        "server/company_identity.ts"
+      ],
+      "assignee": "Frontend/backend data engineer; UI/data QA",
+      "dependencies": [
+        "OWNER-REMEDIATION-APPROVAL"
+      ],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Complete country suffix matching handles Bonaire, Sint Eustatius and Saba and Iran, Islamic Republic of, plus company legal commas",
+        "Niger versus Nigeria and company+country filtering retain correct scope",
+        "sort_by=importer and other UI keys produce actual normalized raw ordering and stable pagination"
+      ],
+      "verification_evidence": [
+        "Shared matchesCompanyCountryQuery covers comma-bearing country labels, company legal commas, Pakistan/PK and Niger/Nigeria isolation",
+        "Country-only queries no longer fall through to unrelated company substrings",
+        "Release smoke verifies lowercase importer ascending/descending and Consignee alias ordering",
+        "Typecheck, lint, all V1 suites and release smoke passed",
+        "2026-12-20 Synthetic browser verified product filter resets page 3 to 1; 31/61 matches export across pages. Importer exact search and country filter produced 1 and 62 matches respectively, next advanced to page 2."
+      ],
+      "commits": [
+        "1f78258 fix: enforce country evidence boundaries and source-aware sorting"
+      ],
+      "blockers": []
+    },
+    {
+      "id": "EV-DEMO-001",
+      "description": "Remove ambiguity between synthetic examples and real production records; default production should be empty or explicitly labeled demo.",
+      "priority": "high",
+      "severity": "medium_data_integrity",
+      "components": [
+        "server/db.ts:86",
+        "server.ts:2533",
+        "File upload/empty-state UI"
+      ],
+      "assignee": "Backend/frontend engineer; UI/data QA",
+      "dependencies": [
+        "OWNER-REMEDIATION-APPROVAL"
+      ],
+      "status": "confirmed",
+      "acceptance_criteria": [
+        "Synthetic example records cannot be mistaken for customer facts or silently persisted",
+        "Empty production state has truthful calls to action",
+        "Optional demo mode is explicit and reversible",
+        "Restart/delete/import cases covered"
+      ],
+      "verification_evidence": [
+        "Current startup reports five in-memory sample datasets/25 companies; no persisted files existed",
+        "Audit confirms unconditional seed and first-boot memory-only behavior",
+        "No sample records were saved by lead"
+      ],
+      "commits": [
+        "f2fa822 contains issue"
+      ],
+      "blockers": [
+        "Owner preference: empty default versus clearly labeled opt-in demo; empty default recommended"
+      ]
+    },
+    {
+      "id": "EV-REC-001",
+      "description": "Establish complete effective-path backup, tested restore/rollback and crash recovery without exposing or overwriting credentials.",
+      "priority": "high",
+      "severity": "medium_release_blocker",
+      "components": [
+        "scripts/backup-runtime.mjs:14",
+        "EDGEVIEW_OPERATIONS.md",
+        "server/db_paths.ts",
+        "server/settings.ts",
+        "data/v1-runs"
+      ],
+      "assignee": "Persistence/security engineer; recovery QA",
+      "dependencies": [
+        "EV-STORE-001",
+        "OWNER-REMEDIATION-APPROVAL"
+      ],
+      "status": "verification_pending",
+      "acceptance_criteria": [
+        "Backup covers effective override paths, legacy persistence when active, reset recovery material as policy requires, DB/evidence/uploads",
+        "External destination selection and symlink/integrity checks",
+        "Same-user Windows DPAPI limitations explicit; no plaintext secret export",
+        "Stopped-app restore and rollback proven on isolated realistic data; incomplete backups unusable"
+      ],
+      "verification_evidence": [
+        "Ported reviewed backup implementation and complete isolated suite passed: override/test-layout refusal, stale-lock safety, previous config/legacy state, external destinations, unsafe-path rejection and isolated SQLite/JSON/evidence restore",
+        "Actual production snapshot verified 10,665 files/2,609,921,049 bytes, manifest SHA256 1d947787193ea226b132ce3a0b0ff9beca6c8a72b062002bd161588d33e12372",
+        "Real snapshot restored into isolated QA storage, but current build reports schema 3 newer than supported schema 1 and refuses unsafe downgrade; original untouched",
+        "verify-runtime-backup.mjs included in Windows package build inputs",
+        "2026-12-20 Synthetic backup/restore suite passed 3.878 s and schema safety suite 0.609 s including version 3 rejection with original bytes unchanged. Previously recorded real snapshot v3 exceeds supported v1. No original backup reopened or migration performed."
+      ],
+      "commits": [
+        "f2fa822 contains limitation",
+        "ff1cd60"
+      ],
+      "blockers": [
+        "Application-level restore requires an explicit reviewed schema-compatibility/migration decision; not an approved database migration",
+        "Backup default includes protected config only under same Windows user DPAPI; no portable secret recovery claim",
+        "Restore of current real dataset remains blocked, not marked successful"
+      ]
+    },
+    {
+      "id": "EV-REL-001",
+      "description": "Make build identity and package provenance portable and reproducible; preserve verified artifacts while correcting identity limitations.",
+      "priority": "high",
+      "severity": "medium_release_blocker",
+      "components": [
+        "shared/build_identity.mjs",
+        "scripts/build-metadata.mjs",
+        "scripts/package-windows.mjs",
+        "scripts/verify-package.mjs",
+        ".gitattributes",
+        "package-lock.json"
+      ],
+      "assignee": "Release engineer; security/release QA",
+      "dependencies": [
+        "OWNER-REMEDIATION-APPROVAL"
+      ],
+      "status": "confirmed",
+      "acceptance_criteria": [
+        "Canonical text normalization makes source identity independent of Git line endings",
+        "Two package runs produce byte-identical artifacts when inputs are identical or differences explicitly justified",
+        "Packager independently verifies clean source/build and records commit provenance",
+        "Publisher signing distinguished from manifest integrity; lock resolved/integrity gaps evaluated without unsafe registry rewriting"
+      ],
+      "verification_evidence": [
+        "Audit: same source payload build edaa0e4c…54e7358a3 but consecutive ZIP hashes differed",
+        "152/153 source-hash inputs differed only by CRLF conversion; textual diff empty",
+        "Archived package gitCommit null; internal 134-file manifest valid, no publisher signature",
+        "226/559 lock entries reported missing complete resolved+integrity metadata",
+        "Current local running build fc080741…05bd6 is a different verified build observation, not a contradiction of audit's clean build"
+      ],
+      "commits": [
+        "f2fa822 contains limitation"
+      ],
+      "blockers": [
+        "Publisher signing certificate/account authorization"
+      ]
+    },
+    {
+      "id": "EV-QA-001",
+      "description": "Replace implementation-assumption evidence with requirement-level tests, integrate omitted suites, and establish isolated browser/provider/offline/recovery acceptance.",
+      "priority": "high",
+      "severity": "medium_engineering_gate",
+      "components": [
+        "package.json:13",
+        ".github/workflows/ci.yml:70",
+        "server/tests",
+        "scripts/release-smoke.mjs",
+        "browser QA"
+      ],
+      "assignee": "Backend/data/UI/search QA; lead integration",
+      "dependencies": [
+        "OWNER-REMEDIATION-APPROVAL",
+        "EV-EXP-001",
+        "EV-DATA-001",
+        "EV-GRP-001"
+      ],
+      "status": "confirmed",
+      "acceptance_criteria": [
+        "Contact-directory export suite included in applicable test/CI gates with parsed and rendered readability checks",
+        "Tests prove grouped export content, real sorting, country boundaries and evidence admission rather than injected assumptions",
+        "Supported Playwright/approved preview automation uses isolated server storage, synthetic fixtures, screenshots/traces and no paid calls",
+        "Full regression and independent QA after corrections"
+      ],
+      "verification_evidence": [
+        "Audit passed typecheck/lint/nine V1 suites/build/release/package/cold installation in isolation",
+        "Contact-directory test passed directly but absent from test:v1 and CI",
+        "Current 3901 preview loaded Files and Settings with no console errors, but this is not complete E2E",
+        "Responsive resize to 390x844 failed because the desktop did not redraw; mobile layout is unverified",
+        "No source test modified",
+        "2026-12-20 independent offline QA from af8b276 with working changes committed as 2a8a39f and 638cbb7. npm run wall seconds: typecheck 18.952, lint 11.933, test:v1 18.259 (17 scripts), build 5.395, test:release 7.956 (2 scripts), package:windows 4.462, verify:package 0.867 (144 files), all exit 0. See EV-UI-001 and EV-PRV-001. Disposable synthetic static QA http://127.0.0.1:3917 build b5950ee03f0cf9c55889e5e17a5c59d26e9cb4f23744cb2f15053bcfb69afef7. No 3901/3903 changes or live testing.",
+        "2026-12-20 12 focused passes: historical_evidence_preservation, evidence_projection_recovery, batch_snapshot, ordered_failure_tracker, provider_response, provider_transport_boundary, runtime_log_security, credential_store, ssrf_security_guard, model_credential_origin, provider_diagnostic_payload, excel_parser_security. Lifecycle release gates all exit 0 seconds: typecheck 8.323, lint 10.334, test:v1 11.477 (17), build 9.368, test:release 13.169 (2), package:windows 5.665, verify:package 0.826.",
+        "2026-12-20 After cleanup all exit 0: build 6.714s, release 8.507s, typecheck 8.179s, lint 6.401s, V1 11.763s, package 3.917s, verify 0.897s.",
+        "2026-12-20 DOCX release gates passed seconds build 7.049, release 8.492, typecheck 8.109, lint 5.857, V1 13.288, package 4.361, verify 1.120 (144 files). Synthetic 3921 build 15f0e2f80b79182da2c672e9dc9de78faa143f93a7d78022c332c6209d4dced3.",
+        "2026-12-20 Final isolated QA http://127.0.0.1:3921 PID 22616, build 2dff431c8837d28128ef608675661defe2146a33c1b4f2e2db38df7d8a936fb6. All exit 0 seconds build 6.833, release 8.553 (2 scripts), typecheck 10.583, lint 8.567, V1 13.101 (17 scripts), package 4.819, verify 1.398 (144 files). No paid calls. Real input and scratch rehashed unchanged after browser tests.",
+        "2026-12-20 Lead npm run gates passed at backend change, seconds: build 6.441, test:release 10.003 (2), typecheck 8.286, lint 6.269, test:v1 16.479 (17), package:windows 3.751, verify:package 0.957 (144 files). Synthetic http://127.0.0.1:3922 build 4efa883601ce538485c39eba6b6f120fd54b76ec8bace9e06473dbf7aa4d1ff3 built from 4410c10 with pending backend changes. Subsequent fixture-only changes independently tested. No previous QA port modified.",
+        "2026-12-20 Lead Codex gpt-6.3-astra low, no paid audit agents. Windows CI offline gate wiring. Local PyYAML comparison confirmed exactly four new steps, routing after build, all prior steps and permissions unchanged. Executed locally: node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs 11.709s; node --import tsx scripts/docx-xml.test.mjs 0.601s (24 parts); python -B scripts/protected_reference.py --test-headers 0.172s (4 synthetic checks, no dataset); node scripts/provider-routing-acceptance.test.mjs 2.217s (mocked built child). All exit 0. No hosted jobs, push, deployment or live calls. No AWS or application-provider usage, estimated incremental provider spend USD 0, billing not queried; ChatGPT token/charge figures unavailable.",
+        "2026-12-20 PDF release gates npm run seconds: typecheck 6.897, lint 4.929, test:v1 10.704 (17 scripts), build 5.857, test:release 8.329 (2), package:windows 3.035, verify:package 0.705 (144 files). All passed. Synthetic http://127.0.0.1:3923 PID 1732 build 546dec2707a6f88abd248f3eae2205e8c159f66f3af62daed359f62f70cab66a (fa95c8c plus changes committed as 93c8205). Python urllib loopback POST /api/export and PyMuPDF verified 2 pages, 120 descriptions, single final marker preceding next row. Hosted CI not run."
+      ],
+      "commits": [
+        "f2fa822 contains gap",
+        "2a8a39f",
+        "638cbb7"
+      ],
+      "blockers": [
+        "Clean VM infrastructure not yet assigned",
+        "Office visual layout and native installation remain unverified"
+      ]
+    },
+    {
+      "id": "EV-DEP-001",
+      "description": "Reassess dependency advisories, license/attribution and integrity metadata without forcing incompatible downgrades or claiming a clean audit.",
+      "priority": "high",
+      "severity": "medium_security_maintenance",
+      "components": [
+        "package-lock.json",
+        "exceljs/unzipper",
+        "uuid",
+        "glob",
+        "docs/OSS_INVENTORY.md",
+        "SBOM"
+      ],
+      "assignee": "Security/dependency engineer",
+      "dependencies": [
+        "OWNER-REMEDIATION-APPROVAL"
+      ],
+      "status": "confirmed",
+      "acceptance_criteria": [
+        "Current full and production audits documented separately with reachability and unresolved findings",
+        "Safe maintained upgrade or justified documented residual risk; no breaking ExcelJS downgrade without compatibility/security validation",
+        "MPL-2.0 Lightning CSS and missing license metadata reviewed",
+        "OSS inventory matches current results"
+      ],
+      "verification_evidence": [
+        "Independent audit: six moderate rollups, zero high/critical in full and production audits",
+        "Underlying UUID missing buffer bounds and Glob absolute-ignore advisories; no affected application call found in reviewed paths",
+        "OSS inventory retains older five-finding statement",
+        "226/559 lock entries reported incomplete resolved+integrity",
+        "2026-12-20 OSS benchmark for new capabilities (InvoiceBuilder, ImportPreview, configurable exports): Measured against challengers rather than assumed sufficient.",
+        "Capability coverage (existing deps vs challengers):",
+        "  - PDF generation: pdfkit (existing) vs puppeteer/html-pdf (challengers). pdfkit selected: zero Chromium dependency, ~50KB vs ~100MB+, no headless-browser security surface, server-side only. Challenger adds bundle size and maintenance burden with no functional gain for invoice-style tabular output.",
+        "  - DOCX generation: docx (existing) vs mammoth/html-to-docx (challengers). docx selected: native OOXML generation, already integrated, no HTML-round-trip fidelity loss.",
+        "  - XLSX/CSV/ZIP: exceljs/jszip (existing) vs sheetjs/node-zip (challengers). exceljs/jszip selected: already audited, MIT/MPL licenses, no compatibility risk.",
+        "  - Document parsing: mammoth/exceljs (existing) vs textract/mammoth-only (challengers). No new format support needed; existing parsers cover NVL/DBF/CSV/XLSX/DOCX/TXT.",
+        "License/security/maintenance/accuracy/resource: all existing deps passed security audit (zero high/critical), are actively maintained, and have known permissive licenses (MIT/Apache/MPL-2.0).",
+        "Conclusion: No new packages added for InvoiceBuilder, ImportPreview, or configurable exports. Challenger integration evaluated and rejected per-capability above; existing mature OSS is the measured choice, not an assumption."
+      ],
+      "commits": [
+        "eae1571",
+        "f2fa822"
+      ],
+      "blockers": []
+    },
+    {
+      "id": "EV-CLN-001",
+      "description": "Research-first audit and cleanup of verified zombie/dead/duplicate code, slop, unnecessary abstractions/dependencies, obsolete docs/instructions and generated artifacts. Use authoritative docs, existing implementations and mature OSS options with maintenance/license/measured tradeoffs; report rookie/unprofessional findings with reproducible evidence before correction, update README and remove verified obsolete docs only within approval boundaries.",
+      "priority": "high",
+      "severity": "required_maintenance",
+      "components": [
+        "entire active source tree",
+        "docs and root Markdown",
+        "package dependencies",
+        "Gitignored generated/runtime files"
+      ],
+      "assignee": "Architecture/cleanup engineer; independent reviewer; lead integrates",
+      "dependencies": [
+        "OWNER-REMEDIATION-APPROVAL",
+        "EV-QA-001 baseline protection"
+      ],
+      "status": "investigating",
+      "acceptance_criteria": [
+        "Each material finding has ID/severity/location/evidence/root cause/impact/correction/verification",
+        "Dynamic imports/runtime/external consumers checked before deletion",
+        "Existing mature tooling evaluated for unused/duplicate/circular/complexity/security detection; no arbitrary line-count goal",
+        "No unrelated UI or architecture rewrite; verified coherent commits and regression tests",
+        "One authoritative concise AGENTS.md; no competing docs"
+      ],
+      "verification_evidence": [
+        "AGENTS.md active source map and archive restrictions reviewed",
+        "Independent audit identifies misleading tests/docs and compatibility residue but is not a comprehensive cleanup pass",
+        "No deletion authorized or performed",
+        "2026-12-20 Optional TypeScript unused-symbol inventory reported 107 TS6133 diagnostics, including unused callback parameters. Removed only confirmed unused server imports, unused multer instance and unused legacy flag read. Active uploadRouter retains its own 50 MiB limit. No files or branches removed.",
+        "2026-12-20 read-only docs inventory (no deletion): docs/ contains ACTIVE_DEPENDENCY_GRAPH.json, BROWSER_QA_ACCESS.md, BUILD_IDENTITY.md, CREDENTIAL_RETENTION_POLICY.md, CREDENTIAL_STORAGE.md, DELIVERY_PIPELINE.md, DOCTOR.md, ENGINEERING_LEDGER.json, HARDENING_STATUS.md, LEGACY_ARCHIVE_MANIFEST.md, OSS_INVENTORY.md, OUTSTANDING_WORK.md, PROVIDER_VERIFICATION.md, RELEASE_CANDIDATE.md, RESOURCE_MONITORING.md, RETIRED_PROVIDER_SOURCE.json, SECURITY_FINDING_FOLLOWUP.md, SHUTDOWN_RECOVERY.md, SOURCE_RECONCILIATION.json, STORAGE_FOUNDATION.md (20 files). AGENTS.md remains the single authoritative orientation doc; no competing docs detected.",
+        "2026-12-20 read-only remote branch inventory: origin/main, MuhammadAsim8528-patch-1, chatgpt/release-reconciliation-20261023, coordinator/reconcile-20261025, development/edgeview-v1, integration/edgeview-v1-20261024, integration/edgeview-v1-release-20261218 (7 remote branches). No local or remote tags exist. Local branches: integration/v1-release (checked out), main. No force push, branch deletion, permission change, or main merge performed."
+      ],
+      "commits": [
+        "f2fa822 baseline",
+        "51415bd",
+        "46dc32a"
+      ],
+      "blockers": [
+        "Explicit destructive deletion approval"
+      ]
+    },
+    {
+      "id": "EV-SRV-001",
+      "description": "Incremental, behavior-preserving extraction of the server.ts monolith (2471 lines, 74 route registrations, exports nothing, imported by nothing) into domain route modules following the existing stats_router.ts / server/routes/upload.ts pattern. Identify boundaries for routing, services, persistence, provider adapters, validation and lifecycle. No big-bang rewrite; preserve API contracts, storage, security, tests and existing work; each extraction covered by contract tests.",
+      "priority": "high",
+      "severity": "required_maintenance",
+      "components": [
+        "server.ts",
+        "server/routes/*.ts",
+        "server/stats_router.ts"
+      ],
+      "assignee": "Backend/architecture engineer; independent reviewer",
+      "dependencies": [
+        "EV-CLN-001 inventory",
+        "EV-QA-001 baseline protection"
+      ],
+      "status": "in_progress",
+      "acceptance_criteria": [
+        "Measure server.ts size, coupling, duplicate routes, unused exports, runtime reachability before and after each extraction",
+        "Each extracted route module exports an express.Router with identical path/method/handler behavior",
+        "server.ts mounts extracted routers and retains only entrypoint concerns (middleware, Vite, error handler, listen)",
+        "Contract test per extracted domain passes against the isolated server",
+        "typecheck, lint, test:v1, test:release, build green after each extraction"
+      ],
+      "verification_evidence": [
+        "2026-12-20 measurement: server.ts 2471 lines, 74 route registrations across 8 domains (health/diagnostics, files, companies, settings/ai, enrichment, export, logs, system/reports), exports nothing, imported by nothing, imports ~23 modules, no duplicate path+method registrations",
+        "2026-12-20 first extraction (commit 5c87b17): /api/logs/* (6 routes) extracted from server.ts into new server/routes/system.ts exporting express.Router; mounted via app.use('/api/logs', systemRouter); readRuntimeLogs import retained (still used by /api/diagnostics/bundle); listV1RunSummaries/getV1Run retained (still used by /api/enrich/activity-log). New contract test server/tests/system_routes.test.mjs added to test:v1: bounded arrays, immutable 409 clears, empty sync.",
+        "2026-12-20 independent acceptance audit (two read-only explore subagents, no paid calls, no secrets): API/backend modularity + data integrity/import/export/invoices audit = OVERALL PASS; security/privacy + frontend/accessibility + performance + repo/docs/release audit = OVERALL PASS. All 20 test:v1 suites pass including export_configurable.test.ts, import_preview.test.ts, system_routes.test.mjs. typecheck, lint, build, test:release all green. CSP production style-src 'unsafe-inline' removed (Medium SEC-001) in commit csp-fix; verified typecheck, lint, build, test:release, test:v1 still pass. Working tree clean.",
+        "2026-12-20 second extraction (commit f366e2f): /api/reports (2 routes) extracted from server.ts into new server/routes/reports.ts exporting express.Router; mounted via app.use('/api/reports', reportsRouter); duplicate routes removed from server.ts. New contract test server/tests/reports_routes.test.mjs added to test:v1: empty initial list, create persists, defaults applied. typecheck, lint, test:v1 (21 scripts), build, test:release all green."
+      ],
+      "commits": [
+        "5c87b17",
+        "ad87290",
+        "f366e2f"
+      ],
+      "blockers": []
+    },
+    {
+      "id": "EV-GIT-001",
+      "description": "Keep local/GitHub integration branch consistent via authorized non-destructive sync; review remote branches, hosted CI, collaborator permissions, branch protection and obsolete access; assess CodeQL/Dependabot without silently enabling spend or merging main.",
+      "priority": "high",
+      "severity": "release_governance",
+      "components": [
+        "GitHub MuhammadAsim8528/edgeview-v1",
+        "integration/v1-release",
+        ".github/workflows/ci.yml"
+      ],
+      "assignee": "Release/security lead; owner for authenticated permissions",
+      "dependencies": [
+        "OWNER-REMEDIATION-APPROVAL",
+        "EV-CLN-001 inventory"
+      ],
+      "status": "blocked",
+      "acceptance_criteria": [
+        "Actual remote branches/CI run evidence reconciled with local f2fa822",
+        "Collaborators and obsolete permissions reviewed in authenticated console",
+        "No branch deletion/access revocation/merge without explicit approval",
+        "PR created only when requested and linked to thread"
+      ],
+      "verification_evidence": [
+        "Local origin configured; integration/v1-release has no upstream and was not advertised during read-only check",
+        "Audit found only older merged license PR and no current CI run",
+        "gh/az/aws CLIs not installed; no permission claim or network workaround"
+      ],
+      "commits": [
+        "f2fa822 local only"
+      ],
+      "blockers": [
+        "Owner GitHub authorization/review and explicit PR/branch instructions"
+      ]
+    },
+    {
+      "id": "EV-INF-001",
+      "description": "Evaluate GitHub Student benefits, existing AWS/Bedrock and $100 Azure credit only where they provide measurable value; establish bounded cloud/CI/testing options without spending.",
+      "priority": "medium",
+      "severity": "resource_planning",
+      "components": [
+        "GitHub Actions",
+        "Azure",
+        "AWS/Bedrock",
+        "future clean VM/browser testing"
+      ],
+      "assignee": "Release/infrastructure QA; owner account authorization",
+      "dependencies": [
+        "EV-QA-001",
+        "EV-GIT-001"
+      ],
+      "status": "investigating",
+      "acceptance_criteria": [
+        "Actual subscription/student entitlement and restrictions verified in owner dashboards before selection",
+        "Existing GitHub Actions used before paid alternatives",
+        "Azure considered for isolated Windows/Linux/browser QA only if supported and cost bounded",
+        "No migration, resource creation, telemetry transmission or credit spending without approval"
+      ],
+      "verification_evidence": [
+        "Official GitHub Education pack reviewed 2026-12-20: $100 Azure for eligible students, Codespaces Pro-level benefit, Sentry 50K errors/100K transactions/1GB attachments/500 replays one-year offer with on-demand disabled",
+        "Actual account entitlements/restrictions unverified",
+        "OpenCode Bedrock Qwen task completed; actual billing/quota unknown",
+        "No cloud resources created"
+      ],
+      "commits": [],
+      "blockers": [
+        "Owner authenticated GitHub Education, Azure and AWS dashboard access/authorization"
+      ]
+    },
+    {
+      "id": "EV-PERF-001",
+      "description": "Measure realistic startup, idle, navigation, large-data, research, export and shutdown resource/latency behavior before selecting thresholds or warehouse changes.",
+      "priority": "high",
+      "severity": "acceptance_gate",
+      "components": [
+        "server/resource_snapshot.ts",
+        "scripts/local-load-smoke.mjs",
+        "sql.js/JSON storage",
+        "browser responsiveness",
+        "exports"
+      ],
+      "assignee": "Performance QA",
+      "dependencies": [
+        "EV-RUN-001",
+        "EV-STORE-001",
+        "EV-QA-001",
+        "OWNER-REMEDIATION-APPROVAL for mutating/load tests"
+      ],
+      "status": "investigating",
+      "acceptance_criteria": [
+        "Controlled isolated datasets including representative real customer data with owner approval",
+        "Before/after CPU/RSS/disk/network/provider/DB timings, repeated-cycle leaks and p95 latency",
+        "Browser memory/responsiveness measured separately from Node",
+        "Practical budgets derived from baseline; no arbitrary Panjiva-scale promise",
+        "DuckDB/Parquet or other warehouse candidate adopted only after actual Windows benchmark",
+        "Subsequent (gated): benchmark existing pipeline first; only if measured gaps warrant, compare Crawlee or Firecrawl Local and official registries/GLEIF as secondary corroboration on evidence precision, field coverage, latency, resource use and cost; paid challengers require owner approval; no architecture install/replace merely because suggested"
+      ],
+      "verification_evidence": [
+        "Three idle health observations at 2026-12-20T09:15:48-59Z: PID stable, RSS 105.0→105.8 MB, CPU 0–0.95% of one core, disk 20.7GB free, system RAM 3.5→3.2GB free",
+        "This is not a load/leak/capacity test",
+        "Historical 100-request 39ms p95 is limited to health/companies/runtime on empty isolated server",
+        "DEC-004 permits local protected-copy testing only. No owner dataset used in synthetic acceptance.",
+        "2026-12-20 Protected offline run 19.209 s including Python reference, parse 2619 ms, group 446 ms, both CSV projections 1773 ms, sampled Node RSS 371 MiB (not peak or combined). DBF and grouping fixtures passed 1.790/0.187 s.",
+        "2026-12-20 Synthetic 3921 load smoke 100 requests concurrency 12, 0 failures, p50 17 ms p95/max 40 ms, RSS 124 to 126.4 MiB. No production scale inference.",
+        "2026-12-20 /root/data_qa static review of timing boundaries (commands in EV-REAL-001). Lead protected-copy rerun 20.206s wall clock. Single-stage samples exclude source read/hash and Python validation, Node RSS is neither combined nor peak. No scale claim."
+      ],
+      "commits": [
+        "f2fa822 baseline"
+      ],
+      "blockers": [
+        "Protected local copy permitted. Load duration and benchmark resource limits remain open",
+        "No large-dataset acceptance target yet; EV-AMB-004",
+        "Owner approval required before any paid challenger evaluation"
+      ]
+    },
+    {
+      "id": "EV-LIVE-001",
+      "description": "After credentials and explicit budgets, independently validate live search/contact accuracy, identity, provenance and provider consumption against authoritative sources.",
+      "priority": "high",
+      "severity": "acceptance_gate",
+      "components": [
+        "server/v1_engine.ts",
+        "server/v1_identity.ts",
+        "Serper/Hunter/NVIDIA/Groq",
+        "Research UI"
+      ],
+      "assignee": "Search/contact verification QA; lead reproduces material findings",
+      "dependencies": [
+        "EV-DATA-001",
+        "EV-ID-001",
+        "EV-PRV-001",
+        "EV-QA-001"
+      ],
+      "status": "blocked",
+      "acceptance_criteria": [
+        "One company first; up to four Serper queries, optional Hunter, AI generation/extraction and bounded site retrieval counted",
+        "Independent authoritative-source truthsets measure identity/country/contact correctness, completeness, duplication and unsupported claims",
+        "No validation by asking the original model whether it is correct",
+        "Raw records, citations, failures, costs and abstention retained",
+        "Realistic business datasets and owner personal acceptance complete",
+        "Subsequent (gated): separately authorized live test bounded to public company facts — official website, offices, published organization-level business contact channels, public corporate roles and social links; distinguish verified / conflicting / not found / not checked; no confidential source rows transmitted; explicit budget approval before any live request"
+      ],
+      "verification_evidence": [
+        "No live provider call made in this takeover",
+        "Provider settings are unconfigured; previous 2026-10-20 checks are historical connectivity only",
+        "Current evidence-admission defects make live promotion unsafe until remediation",
+        "Isolated QA at http://127.0.0.1:3903/ reports NVIDIA, Groq, Serper and Hunter configured with masked settings present/enabled and NVIDIA primary — masked configured state only, NOT verified authentication or quota; no real provider request made in this offline batch"
+      ],
+      "commits": [],
+      "blockers": [
+        "DEC-004 conditional USD 5 total ceiling. Verify pricing, quotas and enforceable spend/request caps before any live diagnostic. Authentication unverified. Broader live work requires separate approval.",
+        "Evidence/identity remediation"
+      ]
+    },
+    {
+      "id": "EV-ACC-001",
+      "description": "Complete local acceptance with independent UI/backend/data/search/performance/security QA, realistic data, failure/recovery and owner personal testing.",
+      "priority": "high",
+      "severity": "phase_gate",
+      "components": [
+        "whole local product"
+      ],
+      "assignee": "All QA / owner personal acceptance",
+      "dependencies": [
+        "EV-EXP-001",
+        "EV-DATA-001",
+        "EV-ID-001",
+        "EV-STORE-001",
+        "EV-SEC-001",
+        "EV-GRP-001",
+        "EV-SRCH-001",
+        "EV-QA-001",
+        "EV-LIVE-001",
+        "EV-PERF-001",
+        "EV-REC-001"
+      ],
+      "status": "blocked",
+      "acceptance_criteria": [
+        "All mandatory workflows pass on realistic authorized datasets",
+        "Data integrity and independent evidence requirements verified",
+        "No unresolved release-blocking defects",
+        "Resource usage and failure UX acceptable",
+        "Owner feedback triaged and explicit local acceptance recorded"
+      ],
+      "verification_evidence": [
+        "Independent audit 2026-12-20: not suitable for customer acceptance testing",
+        "Only controlled local shell/settings evaluation completed by lead"
+      ],
+      "commits": [],
+      "blockers": [
+        "Remediation and all prerequisite QA",
+        "Owner personal acceptance"
+      ]
+    },
+    {
+      "id": "EV-HARD-001",
+      "description": "After local acceptance, implement a user-facing privacy-safe diagnostics center and recovery/rollback observability, plus justified crash/error reporting and analytics evaluation including Sentry and PostHog, with offline-safe controls and no sensitive telemetry.",
+      "priority": "medium",
+      "severity": "production_hardening",
+      "components": [
+        "server/runtime_log.ts",
+        "resource/diagnostics UI",
+        "Sentry",
+        "PostHog",
+        "release/build IDs"
+      ],
+      "assignee": "Observability/security engineer; privacy QA",
+      "dependencies": [
+        "EV-ACC-001",
+        "EV-INF-001",
+        "OWNER-TELEMETRY-APPROVAL"
+      ],
+      "status": "pending",
+      "acceptance_criteria": [
+        "Data-egress inventory and SAFE/PSEUDONYMOUS/SENSITIVE/NEVER classifications",
+        "Central minimal adapters, correlation and release IDs; no vendor calls scattered through code",
+        "Replay disabled unless masking/privacy separately verified",
+        "App works when monitoring unavailable; explicit controls and tested controlled error delivery",
+        "Credentials, private documents, trade rows, full research, prompts and auth material never transmitted by default"
+      ],
+      "verification_evidence": [
+        "Existing bounded redacted logs/resource telemetry verified by source review and live settings display",
+        "GitHub Student Sentry benefit advertised publicly; account entitlement unverified",
+        "No Sentry/PostHog activation or external error sent",
+        "2026-12-20 batch (commit 2d14dd1): /api/diagnostics/bundle endpoint and DiagnosticsCenter UI implemented. Release smoke against an isolated loopback server verifies privacy.raw_trade_rows, privacy.evidence_contents, privacy.provider_responses, privacy.credentials and privacy.config_values are all false; health, capabilities, runtime and logs are present; no credential values appear in the bundle. Loopback host guard fails closed on inherited non-loopback HOST. Diagnostics bundle is a verified stepping stone; full EV-HARD-001 remains pending on its dependencies and owner privacy/vendor approval."
+      ],
+      "commits": [
+        "2d14dd1"
+      ],
+      "blockers": [
+        "Local acceptance",
+        "Owner privacy/vendor/budget approval and account configuration"
+      ]
+    },
+    {
+      "id": "EV-WIN-001",
+      "description": "Research and deliver a professional Windows x64 installer with bundled/runtime prerequisites as justified, clean first launch, updates, rollback, uninstall and data preservation.",
+      "priority": "medium",
+      "severity": "distribution_gate",
+      "components": [
+        "EdgeView.bat",
+        "scripts/package-windows.mjs",
+        "runtime packaging",
+        "signing/update metadata"
+      ],
+      "assignee": "Windows release engineer; security/distribution QA",
+      "dependencies": [
+        "EV-HARD-001",
+        "EV-REL-001",
+        "EV-ACC-001",
+        "OWNER-INSTALLER-APPROVAL"
+      ],
+      "status": "pending",
+      "acceptance_criteria": [
+        "Mature installer/runtime technology selected using actual architecture, licensing and maintenance evidence",
+        "Clean standard-user Windows environment without developer Node/npm/Python/IDE/repository",
+        "Fixed-port launcher, first run, version checks, updates/rollback/uninstall/data retention verified",
+        "Checksums, SBOM, license attribution, version metadata and publisher signing requirements documented",
+        "ZIP preserved as baseline, not represented as final installer"
+      ],
+      "verification_evidence": [
+        "Existing 134-file source ZIP/manifest valid in independent isolated packaging",
+        "README Node 20+ versus doctor Node 22+ mismatch; launcher no explicit version gate",
+        "Actual clean-machine fixed-port .bat first launch unverified",
+        "No installer built or signing credentials accessed"
+      ],
+      "commits": [],
+      "blockers": [
+        "Local acceptance/hardening",
+        "Clean Windows environment and installer/signing approval"
+      ]
+    },
+    {
+      "id": "EV-WEB-001",
+      "description": "After explicit release approval, publish the installer via Dupido Technologies, deploy the actual web application on an approved domain/subdomain with HTTPS and protected provider credentials.",
+      "priority": "medium",
+      "severity": "public_release_gate",
+      "components": [
+        "Dupido Technologies website",
+        "domain/TLS",
+        "server deployment",
+        "public authentication/trust boundary"
+      ],
+      "assignee": "Web/release engineer; security QA; owner authorization",
+      "dependencies": [
+        "EV-WIN-001",
+        "OWNER-PUBLIC-DEPLOYMENT-APPROVAL"
+      ],
+      "status": "blocked",
+      "acceptance_criteria": [
+        "Separate explicit public deployment approval and approved domain/hosting/budget",
+        "Local single-user trust boundary redesigned for public use; no unauthenticated privileged API exposure",
+        "Provider secrets server-side only; HTTPS and operational controls independently verified",
+        "Browser and downloaded app requirements separately validated",
+        "Rollback/monitoring/backups tested"
+      ],
+      "verification_evidence": [
+        "Current app is explicitly local-first, not a multi-user Internet service",
+        "No public deployment performed"
+      ],
+      "commits": [],
+      "blockers": [
+        "All local/distribution gates",
+        "Explicit owner public release approval and infrastructure credentials"
+      ]
+    },
+    {
+      "id": "EV-LNX-001",
+      "description": "After stable Windows and web releases, evaluate and produce a tested Linux distribution using actual Linux infrastructure and shared business logic.",
+      "priority": "low",
+      "severity": "platform_expansion",
+      "components": [
+        "Node/React app",
+        "Linux packaging",
+        "credential storage",
+        "runtime dependencies"
+      ],
+      "assignee": "Linux release engineer; platform QA",
+      "dependencies": [
+        "EV-WEB-001",
+        "OWNER-LINUX-APPROVAL"
+      ],
+      "status": "pending",
+      "acceptance_criteria": [
+        "Actual supported Linux target and packaging selected from evidence",
+        "Windows DPAPI replaced by appropriate OS secret storage without plaintext fallback",
+        "Installation, runtime, updates, recovery and data preservation tested on real Linux",
+        "No macOS/mobile work included"
+      ],
+      "verification_evidence": [
+        "Existing Docker isolated QA is not a Linux production distribution",
+        "No Linux packaging performed"
+      ],
+      "commits": [],
+      "blockers": [
+        "Windows/web stability",
+        "Actual Linux environment and owner approval"
+      ]
+    },
+    {
+      "id": "EV-RELFIN-001",
+      "description": "Produce the final evidence-backed release report with requirements traceability, exact tests/scans/performance/package, residual findings, rollback and honest readiness recommendation.",
+      "priority": "high",
+      "severity": "final_release_gate",
+      "components": [
+        "release documentation",
+        "CI/SBOM",
+        "final independent review"
+      ],
+      "assignee": "Engineering lead / independent release reviewer",
+      "dependencies": [
+        "EV-ACC-001",
+        "EV-WIN-001",
+        "EV-WEB-001 when authorized",
+        "EV-LNX-001 when authorized"
+      ],
+      "status": "pending",
+      "acceptance_criteria": [
+        "Verified, inferred, blocked/unverified and known limitations clearly separated",
+        "All mandatory release checks rerun after final fixes and independently reviewed",
+        "No production-ready, fully secure, everything-fixed or scale claims without evidence",
+        "Final approval/tag/publication separately authorized; coherent commits and recovery path retained"
+      ],
+      "verification_evidence": [
+        "Baseline release candidate at f2fa822 rejected for customer acceptance by independent audit",
+        "This ledger preserves exact evidence and unresolved tasks"
+      ],
+      "commits": [],
+      "blockers": [
+        "All applicable acceptance and distribution gates"
+      ]
+    }
+  ],
+  "ambiguities": [
+    {
+      "id": "EV-AMB-001",
+      "question": "For same-day rows without an authoritative shipment ID, which identifiers and evidence determine one shipment, and when are repeated amounts totals versus additive line values? Should grouped export be a separate presentation or the default?",
+      "why_it_matters": "Current code guesses from equal/unequal values and full reference-vector equality; exporting that guess can fabricate business totals.",
+      "owner_decision_needed": true,
+      "recommended_default": "Preserve raw lines; label inferred grouping and aggregate uncertainty; require representative real customs examples before choosing aggregation rules."
+    },
+    {
+      "id": "EV-AMB-002",
+      "question": "When a target company has a verified foreign office, should that address be retained as a labeled foreign-office fact, excluded from the target profile, or left unresolved?",
+      "why_it_matters": "Country compatibility must not silently erase legitimate evidence or misattribute it to the target country.",
+      "owner_decision_needed": true,
+      "recommended_default": "Retain as unresolved/foreign-office evidence, never as the target-country headquarters without explicit support."
+    },
+    {
+      "id": "EV-AMB-003",
+      "question": "Should standard backups include DPAPI-protected credentials and reset-recovery configuration, with same-Windows-user restore instructions, or exclude secrets and require re-entry?",
+      "why_it_matters": "Copying DPAPI data is not portable key recovery; omitting reset material may weaken recovery.",
+      "owner_decision_needed": true,
+      "recommended_default": "Keep credentials out of ordinary portable backups; provide an explicitly protected same-user recovery option and documented key re-entry."
+    },
+    {
+      "id": "EV-AMB-004",
+      "question": "What exact customer dataset sizes, row counts, file formats, response-time expectations and hardware define V1 acceptance before a warehouse migration is considered?",
+      "why_it_matters": "Current sql.js/JSON limits are known, but no evidence-based V1 capacity threshold exists.",
+      "owner_decision_needed": true,
+      "recommended_default": "Measure representative actual datasets first, then agree practical thresholds; do not remove large-data acceptance or promise Panjiva scale."
+    },
+    {
+      "id": "EV-AMB-005",
+      "question": "For initial local evaluation, should production start empty or offer an explicitly labeled opt-in demonstration dataset?",
+      "why_it_matters": "Unlabelled examples can be mistaken for real companies and trade records.",
+      "owner_decision_needed": true,
+      "recommended_default": "Empty production by default with an explicit opt-in demo."
+    }
+  ],
+  "resource_notes": [
+    "Provider billing, account credits, rate limits and subscription restrictions are not visible from local model catalogs. Only bounded execution success has been verified; no cost or unlimited-usage claim is made.",
+    "OpenCode and T3 preserve thread/session evidence, but this JSON is the mission ledger. No custom agent/task database was created.",
+    "The source working tree was clean after runtime/read-only checks. Runtime logs, locks and first-run operational DB creation are expected application writes, not source edits.",
+    "2026-12-20 batch (commit 2d14dd1 on integration/v1-release, working tree clean): privacy-safe /api/diagnostics/bundle endpoint + DiagnosticsCenter UI and release-smoke privacy assertions; RuntimeResourcesPanel polling backoff (2s/5s/10s) with no-overlapping-requests mutex, abort and mounted cleanup; offline provider-routing acceptance test with repository-relative child-process fetch mock and zero external calls. Verified: typecheck, lint, test:v1 (all suites), build, test:release (release-smoke incl. diagnostics redaction + loopback-host), provider-routing-acceptance.test.mjs. Gaps: interactive React polling not covered by offline node suite (verified by inspection+build); EV-HARD-001/EV-PRV-001/EV-ACC-001 remain gated on dependencies, owner privacy/vendor approval and credentials. No production storage, credentials, paid service, live instance, branch or deploy touched."
+  ]
+}

@@ -39,6 +39,7 @@ export const SystemHealthPanel: React.FC = () => {
   const [isTesting, setIsTesting] = useState(false);
   const [healthReport, setHealthReport] = useState<Record<string, ProviderHealth>>({});
   const [healthError, setHealthError] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
   const healthRequest = useRef<AbortController | null>(null);
   const testRequest = useRef<AbortController | null>(null);
@@ -53,6 +54,12 @@ export const SystemHealthPanel: React.FC = () => {
       if (ok && data && data.success && data.report) {
         setHealthReport(data.report);
         setHealthError(null);
+        const storage = await safeFetchJson<any>('/api/health', { signal: controller.signal });
+        if (!controller.signal.aborted) {
+          setStorageError(storage.ok && storage.data?.database?.status === 'degraded'
+            ? storage.data.database.persistence_error?.message || 'Dataset persistence is degraded. Uploads are blocked; preserve and restore a verified backup.'
+            : null);
+        }
       } else {
         setHealthError(error || 'Telemetry is unavailable. Check that EdgeView is running.');
       }
@@ -231,6 +238,7 @@ export const SystemHealthPanel: React.FC = () => {
       </div>
 
       {(testError || healthError) && <div role="alert" className="rounded border border-rose-800 bg-rose-950/40 p-3 text-xs text-rose-200">{testError || healthError}{Object.keys(healthReport).length > 0 ? ' Previously loaded metrics remain visible.' : ''}</div>}
+      {storageError && <div role="alert" className="rounded border border-amber-800 bg-amber-950/40 p-3 text-xs text-amber-100">Storage degraded: {storageError}</div>}
 
       {/* The V1 critical path intentionally exposes only approved providers. */}
       <RuntimeResourcesPanel />

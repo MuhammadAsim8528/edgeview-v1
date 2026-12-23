@@ -17,6 +17,7 @@ node scripts\build-if-needed.mjs
 if errorlevel 1 goto :error
 echo Starting EdgeView at http://127.0.0.1:3901
 set PORT=3901
+set HOST=127.0.0.1
 set NODE_ENV=production
 start "" /b powershell -NoProfile -WindowStyle Hidden -Command "$ready=$false; for($i=0;$i -lt 60;$i++){try{$r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 1 'http://127.0.0.1:3901/api/health'; if($r.StatusCode -eq 200){$ready=$true;break}}catch{}; Start-Sleep -Milliseconds 250}; if($ready){Start-Process 'http://127.0.0.1:3901'}" >nul 2>&1
 node dist\server.cjs

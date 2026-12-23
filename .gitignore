@@ -34,7 +34,6 @@ edgeview_db.json
 *.backup.*
 *.lock
 !package-lock.json
-!bun.lock
 *.pid
 *.err
 data/

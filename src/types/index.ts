@@ -24,6 +24,7 @@ export interface ParsedFile {
   summary: FileSummary;
   raw_text?: string;
   doc_tables?: Array<{ title?: string; rows: string[][] }>;
+  source_manifest?: { file_sha256: string; source_file_path?: string; [key: string]: unknown };
 }
 
 export interface SocialAccount extends V1SocialAccount {
@@ -84,6 +85,7 @@ export interface SourceEvidence {
   source_type?: string;
   confidence?: number;
   evidence_text?: string;
+  quote?: string;
 }
 
 export interface IntelligenceClaim {
@@ -244,7 +246,7 @@ export interface EdgeViewReport {
   source_file?: string;
 }
 
-export type ActiveTab = 'files' | 'summary' | 'country' | 'stats' | 'contacts' | 'research' | 'reports' | 'settings';
+export type ActiveTab = 'files' | 'summary' | 'country' | 'stats' | 'contacts' | 'research' | 'reports' | 'settings' | 'invoice' | 'import-preview';
 
 export interface GlobalStatsSummary {
   total_records: number;

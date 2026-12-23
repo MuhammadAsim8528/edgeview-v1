@@ -32,6 +32,7 @@ import { ExportReportModal } from './ExportReportModal';
 import { SourceEvidenceModal } from './SourceEvidenceModal';
 import { SummaryCards } from './SummaryCards';
 import { safeFetchJson } from '../utils/safeFetch';
+import { matchesCompanyCountryQuery } from '../utils/contactSearch';
 import { normalizeCountryName } from '../utils/countryNormalizer';
 import { GlobalExportPayload } from './GlobalExportModal';
 import { useEdgeViewRuntimeState } from '../hooks/useEdgeViewRuntimeState';
@@ -128,10 +129,12 @@ export const Contacts: React.FC<ContactsProps> = ({
       )
     );
 
+    const query = searchTerm.trim();
+    const queryIsCountry = contacts.some(c => matchesCompanyCountryQuery('', c.country, query));
     return contacts.filter((c) => {
       const searchableContacts = (c.contact_persons || []).map((person) => `${person.name} ${person.designation || ''}`).join(' ');
-      const matchesSearch =
-        c.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      const matchesSearch = matchesCompanyCountryQuery(c.company_name, c.country, query) ||
+        (!queryIsCountry && c.company_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (c.ceo || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (c.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (c.website || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -387,7 +390,7 @@ export const Contacts: React.FC<ContactsProps> = ({
             <Search className="w-4 h-4 text-[#9ca3af] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search company, CEO, email..."
+              placeholder="Search company, country, CEO, email..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-9 pr-3 py-1.5 bg-[#1a1a1a] border border-[#333333] text-white rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#10b981] focus:border-[#10b981]"

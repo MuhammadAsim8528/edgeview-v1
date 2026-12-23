@@ -1,3 +1,4 @@
+import { createDbfSourceManifest, persistDbfSourceBytes, SourceDatasetManifest } from './source_manifest';
 import ExcelJS from 'exceljs';
 import mammoth from 'mammoth';
 import { checkTextColumnCount, TextParseBudget, TextParseLimitError, TEXT_PARSE_LIMITS } from './text_parse_budget';
@@ -9,6 +10,8 @@ export interface ParsedResult {
   raw_text?: string;
   doc_tables?: Array<{ title?: string; rows: string[][] }>;
   error?: string;
+  source_manifest?: SourceDatasetManifest;
+  source_byte_length?: number;
 }
 
 /**
@@ -233,9 +236,9 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
         .trim();
       const type = String.fromCharCode(buffer[offset + 11]);
       const len = buffer[offset + 16];
-      if (name) {
-        fields.push({ name, type, len });
-      }
+        if (name) {
+          fields.push({ name, type, len });
+        }
       offset += 32;
     }
 
@@ -261,16 +264,12 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
 
       for (const f of fields) {
         if (colOffset + f.len > recordBytes.length) break;
-        let valStr = recordBytes
-          .subarray(colOffset, colOffset + f.len)
-          .toString('latin1')
-          .replace(/[\0\r\n]/g, '')
-          .trim();
+        const rawBytes = recordBytes.subarray(colOffset, colOffset + f.len);
+        const rawText = rawBytes.toString('latin1');
+        const valStr = rawText.replace(/[\0\r\n]/g, '').trim();
         colOffset += f.len;
-
         if (f.type === 'N') {
-          const num = Number(valStr);
-          row[f.name] = isNaN(num) ? valStr : num;
+          row[f.name] = valStr === '' ? '' : (Number.isNaN(Number(valStr)) ? valStr : Number(valStr));
         } else {
           row[f.name] = valStr;
         }
@@ -407,152 +406,6 @@ export function standardizeDate(input: any): string {
   }
 }
 
-function deduplicateAndAggregateRows(rows: Record<string, any>[]): Record<string, any>[] {
-  if (!Array.isArray(rows) || rows.length === 0) return [];
-
-  const groups: Record<string, Record<string, any>[]> = {};
-
-  const getCleanVal = (row: Record<string, any>, ...keys: string[]): string => {
-    for (const k of keys) {
-      if (row[k] !== undefined && row[k] !== null) {
-        const str = String(row[k]).trim();
-        if (str && str !== 'undefined' && str !== 'null' && str !== '—') {
-          return str;
-        }
-      }
-    }
-    return '';
-  };
-
-  for (const row of rows) {
-    // 1. shipment ID
-    let identity = getCleanVal(row, 'shipment_id', 'SHIPMENT_ID', 'Shipment ID', 'shipment_no', 'SHIPMENT_NO', 'Shipment No');
-    let idType = 'shipment_id';
-
-    // 2. invoice number
-    if (!identity) {
-      identity = getCleanVal(row, 'invoice_no', 'INVOICE_NO', 'Invoice No', 'invoice_num', 'INVOICE_NUM', 'Invoice Number', 'INV_NO', 'inv_no');
-      idType = 'invoice_no';
-    }
-
-    // 3. BE number
-    if (!identity) {
-      identity = getCleanVal(row, 'be_no', 'BE_NO', 'Be_No', 'BE Number', 'be_number', 'Be_Number');
-      idType = 'be_no';
-    }
-
-    // 4. BE link
-    if (!identity) {
-      identity = getCleanVal(row, 'be_link', 'BE_LINK', 'Be_Link', 'BE_LINK_1', 'BE Link');
-      idType = 'be_link';
-    }
-
-    // 5. LC number
-    if (!identity) {
-      identity = getCleanVal(row, 'lc_no', 'LC_NO', 'Lc_No', 'LC Number', 'lc_num', 'LC_NUM');
-      idType = 'lc_no';
-    }
-
-    // 6. deterministic composite fallback
-    if (!identity) {
-      const beDate = getCleanVal(row, 'BE_DATE', 'Date', 'be_date');
-      const importer = getCleanVal(row, 'IMPORTER', 'Importer', 'importer').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const exporter = getCleanVal(row, 'EXPORTER', 'Exporter', 'exporter').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const totFc = getCleanVal(row, 'TOT_FC', 'Total Value (USD)', 'Total FC (USD)');
-      const item = getCleanVal(row, 'ITEM', 'Item', 'item').toLowerCase().replace(/[^a-z0-9]/g, '');
-      identity = `${beDate}_${importer}_${exporter}_${totFc}_${item}`;
-      idType = 'composite';
-    }
-
-    const groupKey = `${idType}:${identity}`;
-    if (!groups[groupKey]) {
-      groups[groupKey] = [];
-    }
-    groups[groupKey].push(row);
-  }
-
-  const result: Record<string, any>[] = [];
-
-  for (const groupKey of Object.keys(groups)) {
-    const groupRows = groups[groupKey];
-    if (groupRows.length === 1) {
-      result.push(groupRows[0]);
-      continue;
-    }
-
-    // Merge multiple rows
-    const baseRow = { ...groupRows[0] };
-
-    // Aggregate items
-    const uniqueItems = Array.from(
-      new Set(
-        groupRows
-          .map(r => getCleanVal(r, 'ITEM', 'Item', 'item'))
-          .filter(Boolean)
-      )
-    );
-    const mergedItem = uniqueItems.join('; ');
-    if (mergedItem) {
-      baseRow['ITEM'] = mergedItem;
-      baseRow['Item'] = mergedItem;
-    }
-
-    // Aggregate HS Codes
-    const uniqueHs = Array.from(
-      new Set(
-        groupRows
-          .map(r => getCleanVal(r, 'HS_CODE', 'hs_code', 'HS Code'))
-          .filter(Boolean)
-      )
-    );
-    const mergedHs = uniqueHs.join(', ');
-    if (mergedHs) {
-      baseRow['HS_CODE'] = mergedHs;
-      baseRow['HS Code'] = mergedHs;
-    }
-
-    // Aggregate Quantities
-    let totalQty = 0;
-    let hasQty = false;
-    for (const r of groupRows) {
-      const qVal = r.Qty !== undefined ? r.Qty : (r.QTY !== undefined ? r.QTY : r.qty);
-      if (qVal !== undefined && qVal !== null) {
-        const num = Number(String(qVal).replace(/[^0-9.-]/g, ''));
-        if (!isNaN(num)) {
-          totalQty += num;
-          hasQty = true;
-        }
-      }
-    }
-    if (hasQty) {
-      baseRow['Qty'] = totalQty;
-      baseRow['QTY'] = totalQty;
-      baseRow['qty'] = totalQty;
-    }
-
-    // Total FC (USD) / Value: count once, do not multiply!
-    // Since baseRow already has the first row's value, we keep it as is, which prevents multiplying/summing.
-
-    // Merge remaining fields by choosing the first non-empty value
-    const fieldsToFill = ['agent_name', 'AGENT_NAME', 'Agent Name', 'Agent', 'COUNTRY', 'Country', 'country', 'unit', 'Unit', 'UNIT', 'be_link', 'BE_LINK', 'be_date', 'BE_DATE', 'Date'];
-    for (const f of fieldsToFill) {
-      if (!baseRow[f]) {
-        for (const r of groupRows) {
-          const val = r[f];
-          if (val !== undefined && val !== null && String(val).trim() !== '') {
-            baseRow[f] = val;
-            break;
-          }
-        }
-      }
-    }
-
-    result.push(baseRow);
-  }
-
-  return result;
-}
-
 /**
  * Universal Parser based on File Extension / Content
  */
@@ -637,7 +490,8 @@ export async function parseFile(
 
   // 1. NVL Files
   if (ext === 'nvl') {
-    // A) Try DBF Binary parsing first because customs .nvl files are DBF binary tables
+    // A) Binary customs NVL must pass structural validation before any text
+    // fallback. Legacy delimited text remains supported when no DBF signature exists.
     let dbfRes = { columns: [] as string[], rows: [] as Record<string, any>[] };
     try {
       dbfRes = parseDBFBuffer(buffer);
@@ -647,15 +501,24 @@ export async function parseFile(
 
     if (dbfRes.rows && dbfRes.rows.length > 0) {
       const normRows = normalizeRowsList(dbfRes.rows);
-      const colsSet = new Set<string>([...dbfRes.columns, 'Date', 'Country', 'Importer', 'Exporter', 'Total Value (USD)', 'Total FC (USD)', 'Item']);
-      return {
-        file_type: 'NVL',
-        columns: Array.from(colsSet),
-        rows: normRows,
-      };
-    }
+      const colsSet = new Set<string>([...dbfRes.columns, 'Date', 'Country', 'Importer', 'Exporter', 'Total Value (USD)', 'Total FC (USD)', 'Item', 'HS Code']);
+      const persistedManifest = persistDbfSourceBytes(buffer, createDbfSourceManifest(buffer));
+      const activeSourceRows = persistedManifest.rows.filter(row => !row.deleted);
+        normRows.forEach((row, index) => { row._source_row_id = activeSourceRows[index].source_row_id; });
+        return {
+          file_type: 'NVL',
+          columns: Array.from(colsSet),
+          rows: normRows,
+          source_manifest: persistedManifest,
+          source_byte_length: buffer.length,
+        };
+      }
 
-    // B) Text NVL parsing fallback
+    // B) Text NVL parsing fallback for legacy delimited text formats. If the
+    // input has a binary DBF signature, structural failure above is final.
+    if ([0x02, 0x03, 0x30, 0x31, 0x32, 0x43, 0x63, 0x83, 0x8b, 0xcb, 0xf5].includes(buffer[0]) && buffer.length >= 32) {
+      throw new Error('Invalid binary DBF/NVL structure; refusing text fallback.');
+    }
     let latin1Text = '';
     try {
       latin1Text = buffer ? buffer.toString('latin1') : '';
@@ -710,13 +573,18 @@ export async function parseFile(
   // 2. DBF Files
   if (ext === 'dbf') {
     const { columns, rows } = parseDBFBuffer(buffer);
-    const normRows = normalizeRowsList(rows);
-    const colsSet = new Set<string>([...columns, 'Date', 'Country', 'Importer', 'Exporter', 'Total Value (USD)', 'Total FC (USD)', 'Item']);
-    return {
-      file_type: 'DBF',
-      columns: Array.from(colsSet),
-      rows: normRows,
-    };
+      const normRows = normalizeRowsList(rows);
+      const colsSet = new Set<string>([...columns, 'Date', 'Country', 'Importer', 'Exporter', 'Total Value (USD)', 'Total FC (USD)', 'Item', 'HS Code']);
+      const sourceManifest = persistDbfSourceBytes(buffer, createDbfSourceManifest(buffer));
+      const activeSourceRows = sourceManifest.rows.filter(row => !row.deleted);
+      normRows.forEach((row, index) => { row._source_row_id = activeSourceRows[index].source_row_id; });
+      return {
+        file_type: 'DBF',
+        columns: Array.from(colsSet),
+        rows: normRows,
+        source_manifest: sourceManifest,
+        source_byte_length: buffer.length,
+      };
   }
 
   // 3. Excel Files (.xlsx, .xls)

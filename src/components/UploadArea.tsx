@@ -4,6 +4,7 @@ import { ParsedFile } from '../types';
 
 interface UploadAreaProps {
   onFileUpload: (file: File) => Promise<any>;
+  onPreviewFile: (file: File) => Promise<any>;
   uploading: boolean;
   error: string | null;
   existingFiles?: ParsedFile[];
@@ -11,6 +12,7 @@ interface UploadAreaProps {
 
 export const UploadArea: React.FC<UploadAreaProps> = ({
   onFileUpload,
+  onPreviewFile,
   uploading,
   error,
   existingFiles = [],
@@ -41,14 +43,14 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
       return;
     }
 
-    await executeUpload(file);
+    await onPreviewFile(file);
   };
 
   const executeUpload = async (file: File) => {
     try {
       setDuplicateFile(null);
       await onFileUpload(file);
-      setUploadSuccess(`Successfully parsed ${file.name}`);
+      setUploadSuccess(`Successfully imported ${file.name}`);
       setTimeout(() => setUploadSuccess(null), 4000);
     } catch (err) {
       // Error handled in store state

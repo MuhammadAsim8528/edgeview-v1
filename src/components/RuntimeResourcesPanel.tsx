@@ -38,7 +38,9 @@ export function RuntimeResourcesPanel() {
   const [build, setBuild] = useState<BuildSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const failures = useRef(0);
   const active = useRef<AbortController | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refresh = useCallback(async () => {
     if (active.current) return;
     const controller = new AbortController(); active.current = controller;
@@ -47,18 +49,42 @@ export function RuntimeResourcesPanel() {
     try {
       const result = await safeFetchJson<{ resources?: unknown; app?: { build?: unknown } }>('/api/health', { signal: controller.signal });
       if (active.current !== controller) return;
-      if (result.ok && valid(result.data?.resources)) { setResources(result.data.resources); setBuild(parseBuildSummary(result.data?.app?.build)); setError(null); }
-      else setError('Resource measurements are unavailable. Previously loaded measurements may be stale.');
+      if (result.ok && valid(result.data?.resources)) {
+        const next = result.data.resources;
+        setResources(next); setBuild(parseBuildSummary(result.data?.app?.build));
+        failures.current = 0;
+        setError(null);
+      } else {
+        failures.current++;
+        setError('Resource measurements are unavailable. Previously loaded measurements may be stale.');
+      }
     } catch {
-      if (active.current === controller) setError('Resource measurements could not be refreshed.');
+      if (active.current === controller) {
+        failures.current++;
+        setError('Resource measurements could not be refreshed. Previously loaded measurements may be stale.');
+      }
     } finally {
       clearTimeout(timeout);
-      if (active.current === controller) { active.current = null; setLoading(false); }
+      if (active.current === controller) {
+        active.current = null;
+        setLoading(false);
+        if (timer.current) clearTimeout(timer.current);
+        const poll = () => {
+          if (document.visibilityState === 'hidden') timer.current = setTimeout(poll, 3000);
+          else void refresh();
+        };
+        timer.current = setTimeout(poll, failures.current >= 3 ? 10000 : failures.current ? 5000 : 2000);
+      }
     }
   }, []);
   useEffect(() => {
     void refresh();
-    return () => { const controller = active.current; active.current = null; controller?.abort(); };
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+      const controller = active.current;
+      active.current = null;
+      controller?.abort();
+    };
   }, [refresh]);
   const rows = resources ? [
     ['Process CPU', resources.cpuPercent === null ? 'Unknown — refresh after one second' : `${resources.cpuPercent.toFixed(1)}%`],

@@ -14,6 +14,8 @@ import {
   ChevronRight,
   Settings,
   Activity,
+  File,
+  Upload,
 } from 'lucide-react';
 import { ActiveTab, ParsedFile } from '../types';
 import { useEdgeViewRuntimeState } from '../hooks/useEdgeViewRuntimeState';
@@ -117,6 +119,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: <Settings className="w-5 h-5 text-amber-400" />,
       badge: null,
       description: 'API keys & Extraction',
+    },
+    {
+      id: 'invoice' as ActiveTab,
+      label: 'Invoice Builder',
+      icon: <File className="w-5 h-5 text-blue-400" />,
+      badge: null,
+      description: 'Customizable invoice drafts',
+    },
+    {
+      id: 'import-preview' as ActiveTab,
+      label: 'Import Preview',
+      icon: <Upload className="w-5 h-5 text-emerald-400" />,
+      badge: null,
+      description: 'Configured file import',
     },
   ];
 

@@ -1,0 +1,74 @@
+{
+  "format": 1,
+  "source_sha256": "c85ba4919de8c9a615274183231fdcb713cb617cd6fb2623aa95f586344b4276",
+  "isolated_storage": true,
+  "stages": {
+    "import": {
+      "rows": 17612,
+      "fields": 41,
+      "cells": 722092,
+      "source_ids": 17612,
+      "mismatches": 0
+    },
+    "history": {
+      "rows": 17612,
+      "missing_required_fields": 0,
+      "nonzero_quantities": 17602,
+      "value_mismatches": 0
+    },
+    "restart_and_raw_api": {
+      "rows": 17612,
+      "unique_source_ids": 17612,
+      "build": "5fab17773c766f4186b22ede1d7d91a4a79c3724a1e40e4820f1f97d6fd7d3f0",
+  "ui_verification": {
+    "url": "http://127.0.0.1:3903/",
+    "uploaded_dbf_rows": 30,
+    "country_filter": "Kenya",
+    "filtered_rows": 15,
+    "second_page_rows": 5,
+    "source_export_exact_bytes": 3981,
+    "xlsx_rows_including_header": 31,
+    "console_errors": 0,
+    "limitation": "The generic export modal click timed out during one interaction; source download was verified through the supported source-export path, not claimed as a completed generic-modal workflow."
+  },
+    },
+    "grouped_api": {
+      "grouped_rows": 6876,
+      "contributors": 17612,
+      "distinct_contributors": 17612,
+      "raw_count": 17612,
+      "aggregation_mismatches": 0
+    },
+    "lossless_source_export": {
+      "status": 200,
+      "bytes": 15095093,
+      "manifest_verified": true
+    },
+    "raw_http_export": {
+      "status": 200,
+      "contract": "six-column presentation export, not a lossless source-byte export",
+      "note": "Full 17,612-row API export is tested through actual /api/export with a file ID, not a direct function shortcut.",
+      "rows": 17612,
+      "columns": 6,
+      "filtered_rows": 5,
+      "value_mismatches": 0
+    }
+  },
+  "elapsed_ms": 39692,
+  "original_sha256_after": "c85ba4919de8c9a615274183231fdcb713cb617cd6fb2623aa95f586344b4276",
+  "independent_oracle": "scripts/dbf_source_oracle.py (Python stdlib byte-first decoder)",
+  "verified_facts": [
+    "All 722,092 source cells were compared with the independent Python oracle before and after restart.",
+    "History values matched every projected BE_LINK, BE_DATE, HS_CODE, item, party, country, amount, quantity, unit and agent field under the declared SQL projection.",
+    "Grouped contributors exactly equal the independent source-row ID set; grouped items, quantities and values match the named aggregation policy with zero mismatches. Expected aggregation is computed with the same declared policy, not independently proven shipment semantics.",
+    "HTTP 200 was required for full and filtered CSV exports; quoted CSV parsing reconciled every declared six-column cell value."
+  ],
+  "limitations": [
+    "Verified scope is the isolated deletion-free expconfig.nvl plus synthetic deleted/malformed fixtures, not every DBF variant or all customer datasets.",
+    "USD/currency semantics require a source codebook/conversion rule; existing labels are not independently validated.",
+    "Grouped business shipments and equal-value aggregation remain inferred and ambiguous, not verified business facts.",
+    "The six-column CSV is a presentation export; immutable source bytes are preserved separately.",
+    "The history numeric SQL projection does not fully preserve blank-versus-zero semantics; the source manifest is authoritative.",
+    "Encoding provenance is a documented CP1252 candidate, not independently proven for every high byte."
+  ]
+}

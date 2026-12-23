@@ -4,7 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
+import ExcelJS from 'exceljs';
+import { SaxesParser } from 'saxes';
 import { unusedTestPort } from './test-server-port.mjs';
+import { extractPdfText, pdfTextContains } from '../server/tests/pdf_inspect.ts';
 
 const port = Number(process.env.EDGEVIEW_RELEASE_TEST_PORT || await unusedTestPort());
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid isolated test port.');
@@ -76,9 +79,27 @@ try {
   const badOrigin = await fetch(`${base}/api/health`, { headers: { Origin: 'https://evil.example' } });
   assert.equal(badOrigin.status, 403);
 
+  const diagnosticsResponse = await fetch(`${base}/api/diagnostics/bundle`);
+  assert.equal(diagnosticsResponse.status, 200, 'diagnostics bundle must be available locally');
+  const diagnostics = await diagnosticsResponse.json();
+  assert.equal(diagnostics.privacy.raw_trade_rows, false);
+  assert.equal(diagnostics.privacy.evidence_contents, false);
+  assert.equal(diagnostics.privacy.provider_responses, false);
+  assert.equal(diagnostics.privacy.credentials, false);
+  assert.equal(diagnostics.privacy.config_values, false);
+  assert.deepEqual(Object.keys(diagnostics.health.app).sort(), ['name', 'runtime_mode']);
+  assert.ok(diagnostics.logs.every(entry => Object.keys(entry).every(key => ['timestamp', 'level', 'subsystem'].includes(key))));
+  assert.ok(diagnostics.runtime.jobs.every(job => Object.keys(job).every(key => ['status', 'started_at'].includes(key))));
+  assert.equal(diagnostics.health.app.name, 'edgeview');
+  assert.ok(diagnostics.capabilities && diagnostics.runtime && Array.isArray(diagnostics.logs));
+
   const sampleSeed = await fetch(`${base}/api/sample-data/seed`, { method: 'POST' });
   assert.equal(sampleSeed.status, 404, 'sample-data mutation must be unavailable in release mode');
 
+  const jsonGet = async route => {
+    const response = await fetch(`${base}${route}`);
+    assert.equal(response.status, 200, route); return response.json();
+  };
   const malformedUpload = new FormData();
   malformedUpload.append('file', new Blob(['not an xlsx archive']), 'malformed.xlsx');
   const malformedResponse = await fetch(`${base}/api/files/upload`, { method: 'POST', body: malformedUpload });
@@ -97,6 +118,19 @@ try {
   assert.equal(Object.hasOwn(wideBody, 'details'), false);
   assert.deepEqual(await (await fetch(`${base}/api/files`)).json(), filesBeforeWide, 'rejected expansion must not persist a partial file');
 
+  const invalidPersistence = path.join(testRoot, 'persistence.json');
+  const invalidOriginal = '{"customer":"preserve"}';
+  fs.writeFileSync(invalidPersistence, invalidOriginal, 'utf8');
+  const invalidHealth = await jsonGet('/api/health');
+  assert.equal(invalidHealth.database.status, 'degraded', 'invalid existing persistence must degrade health');
+  const rejectedUpload = new FormData();
+  rejectedUpload.append('file', new Blob(['Importer\nExample']), 'rejected-existing-store.csv');
+  const rejectedResponse = await fetch(`${base}/api/files/upload`, { method: 'POST', body: rejectedUpload });
+  assert.equal(rejectedResponse.status, 507, 'unknown existing persistence must reject rather than overwrite an upload');
+  assert.equal((await rejectedResponse.json()).code, 'PERSISTENCE_READ_FAILED', 'the upload error must identify a preservation/read failure, not a write failure');
+  assert.equal(fs.readFileSync(invalidPersistence, 'utf8'), invalidOriginal, 'rejected upload must preserve the unknown original bytes');
+  fs.rmSync(invalidPersistence);
+
   const validUpload = new FormData();
   const validName = `release-smoke-${Date.now()}.csv`;
   validUpload.append('file', new Blob(['Date,Importer,Exporter,Country,Item,TOT_FC\n2026-01-01,Alpha,Exporter One,Niger,Product One,100\n2026-01-02,Alpha Trading,Exporter Two,Niger,Product Two,200\n2026-01-03,Alpha,Exporter Three,Nigeria,Product Three,300\n2026-01-04,Unicode Pharma,Exporter Four,Sri Lanka,Product Four,400\n']), validName);
@@ -108,12 +142,19 @@ try {
   assert.ok(uploadedId, 'successful upload must return its persisted file id');
 
   const fileScope = `file_id=${encodeURIComponent(uploadedId)}`;
-  const jsonGet = async route => {
-    const response = await fetch(`${base}${route}`);
-    assert.equal(response.status, 200, route); return response.json();
-  };
   const page = await jsonGet(`/api/files/${uploadedId}/data?limit=1&offset=1&sort_by=Importer&sort_dir=asc`);
   assert.equal(page.rows.length, 1); assert.equal(page.total_count, 4);
+  const lowerKeySort = await jsonGet(`/api/files/${uploadedId}/data?sort_by=importer&sort_dir=asc&limit=4`);
+  assert.deepEqual(lowerKeySort.rows.map(row => row.Importer), ['Alpha', 'Alpha', 'Alpha Trading', 'Unicode Pharma'], 'UI lowercase importer sort must order normalized raw values');
+  const descendingSort = await jsonGet(`/api/files/${uploadedId}/data?sort_by=importer&sort_dir=desc&limit=1`);
+  assert.equal(descendingSort.rows[0].Importer, 'Unicode Pharma', 'descending raw sorting must also use the normalized field');
+  const aliasedUpload = new FormData();
+  aliasedUpload.append('file', new Blob(['Consignee,Supplier,Origin,Item,TOT_FC\nZulu Buyer,Supplier,Kenya,Product,100\nAlpha Buyer,Supplier,Kenya,Product,100\n']), 'buyer-alias-sort.csv');
+  const aliasedResponse = await fetch(`${base}/api/files/upload`, { method: 'POST', body: aliasedUpload });
+  assert.equal(aliasedResponse.status, 201);
+  const aliasedBody = await aliasedResponse.json();
+  const aliasedSort = await jsonGet(`/api/files/${aliasedBody.data?.id || aliasedBody.id}/data?sort_by=importer&sort_dir=asc`);
+  assert.equal(aliasedSort.rows[0].Consignee, 'Alpha Buyer', 'UI importer sort must resolve source aliases such as Consignee');
   const filtered = await jsonGet(`/api/files/${uploadedId}/data?country=Niger&importer=Alpha`);
   assert.equal(filtered.total_count, 1, 'file filters must retain exact country/company scope');
   for (const query of ['limit=-1','limit=0','limit=1001','limit=abc','limit=1.5','offset=-1','limit=1&limit=2']) {
@@ -140,6 +181,100 @@ try {
   assert.ok(JSON.parse(fs.readFileSync(path.join(testRoot, 'persistence.json'), 'utf8')).some(file => file.id === uploadedId && file.row_count === 4), 'history save must be durable');
   const history = await jsonGet('/api/stats/history-files');
   assert.ok(!history.data.some(file => file.file_name === validName), 'test-mode records must remain excluded from the real history listing');
+
+  const shipmentUpload = new FormData();
+  shipmentUpload.append('file', new Blob([[
+    'Date,Importer,Exporter,Country,Item,TOT_FC,Invoice No',
+    '2026-01-01,Alpha Co.,Supplier,PK,Tea,40,001',
+    '2026-01-01,Alpha Co,Supplier,Pakistan,Rice,60,001',
+    '2026-01-01,Alpha Co,Supplier,PK,Spices,80,002',
+    '2026-01-01,Alpha Co,Supplier,AE,Oil,90,001',
+  ].join('\n')]), 'shipment-boundaries.csv');
+  const shipmentResponse = await fetch(base + '/api/files/upload', { method: 'POST', body: shipmentUpload });
+  assert.equal(shipmentResponse.status, 201);
+  const shipmentBody = await shipmentResponse.json();
+  const shipmentRoute = '/api/files/' + (shipmentBody.data?.id || shipmentBody.id) + '/data';
+  const grouped = await jsonGet(shipmentRoute + '?group_shipments=true&limit=1');
+  assert.equal(grouped.total_count, 3);
+  assert.equal(grouped.rows[0].item, 'Tea, Rice');
+  assert.equal(grouped.rows[0].total_fc_usd, 100);
+  assert.equal((await jsonGet(shipmentRoute)).total_count, 4);
+  const byAlias = await jsonGet(shipmentRoute + '?group_shipments=true&country=Pakistan&importer=Alpha%20Co');
+  assert.equal(byAlias.total_count, 2);
+  assert.equal(byAlias.rows[0].total_fc_usd, 100);
+  assert.equal((await jsonGet(shipmentRoute + '?country=Pakistan')).total_count, 1);
+
+  const fullByFileId = await fetch(`${base}/api/export`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataset: 'files', file_id: uploadedId, format: 'csv', filenamePrefix: 'EdgeView_By_File' }) });
+  assert.equal(fullByFileId.status, 200, 'file-ID export must avoid a full browser-to-server row payload');
+  assert.match(await fullByFileId.text(), /Unicode Pharma/);
+  const missingFileExport = await fetch(`${base}/api/export`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataset: 'files', file_id: 'missing', format: 'csv' }) });
+  assert.equal(missingFileExport.status, 404, 'missing file export must not produce a wider dataset');
+
+  const groupedForExport = await jsonGet(shipmentRoute + '?group_shipments=true&country=Pakistan&importer=Alpha%20Co&search=Tea');
+  assert.equal(groupedForExport.total_count, 1);
+  assert.equal(groupedForExport.rows[0].ITEM, 'Tea', 'fixture must preserve the conflicting first raw item');
+  assert.ok([40, '40'].includes(groupedForExport.rows[0].TOT_FC), 'fixture must preserve the conflicting first raw value');
+  const groupedExportPayload = { dataset: 'files', title: 'Grouped Release Fixture', records: groupedForExport.rows, filenamePrefix: 'EdgeView_Grouped_QA' };
+  const assertGroupedCsv = csv => {
+    const rows = csv.trim().split('\r\n');
+    assert.equal(rows.length, 2, 'grouped CSV must contain one header and exactly one data row');
+    assert.equal(rows[1], '"01-01-2026","Alpha Co.","PK","Supplier","Tea, Rice","100.00"', 'grouped CSV must bind the grouped products and value to the same row');
+  };
+  const assertGroupedPdf = bytes => {
+    const text = extractPdfText(bytes);
+    const normalized = text.replace(/\s+/g, '');
+    assert.ok(normalized.includes('Tea,Rice100.00'), 'PDF must bind the grouped products and value to one row');
+    assert.ok(!normalized.includes('Tea40') && !normalized.includes('40.00'), 'PDF must not prefer the first raw line value');
+  };
+  const assertGroupedDocx = content => {
+    new SaxesParser({ xmlns: true }).write(content).close();
+    const texts = [...content.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map(match => match[1]);
+    assert.ok(texts.includes('Tea, Rice'), 'DOCX must preserve all grouped products');
+    assert.ok(texts.includes('100.00'), 'DOCX must preserve the grouped value');
+    assert.ok(!texts.includes('40.00') && !texts.includes('40'), 'DOCX must not contain the first raw line value');
+    assert.ok(texts.indexOf('100.00') > texts.indexOf('Tea, Rice'), 'DOCX must preserve row field order');
+  };
+  const assertGroupedXlsx = async bytes => {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(bytes);
+    assert.equal(workbook.worksheets.length, 1, 'grouped workbook must have exactly one worksheet');
+    const sheet = workbook.worksheets[0];
+    assert.deepEqual(sheet.getRow(1).values.slice(1).map(cell => cell?.text ?? cell), ['Date', 'Importer', 'Country', 'Exporter', 'Item', 'Total FC (USD)'], 'grouped workbook must retain the column/cell association');
+    assert.equal(sheet.actualRowCount, 2, 'grouped workbook must contain exactly one data row');
+    const row = sheet.getRow(2);
+    assert.equal(row.getCell(5).text, 'Tea, Rice', 'Item cell must contain the combined products');
+    assert.equal(row.getCell(6).text, '100.00', 'the same worksheet row must contain the grouped value');
+    assert.ok(![...row.values].includes('40') && ![...row.values].includes(40), 'the grouped worksheet row must not contain the first raw line value');
+  };
+  for (const format of ['csv', 'xlsx', 'docx', 'pdf', 'all']) {
+    const response = await fetch(`${base}/api/export`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...groupedExportPayload, format }) });
+    assert.equal(response.status, 200, `grouped export ${format}`);
+    assert.equal(response.headers.get('x-export-failed-formats'), null, `every grouped export format must succeed: ${format}`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (format === 'csv') assertGroupedCsv(bytes.toString('utf8'));
+    else if (format === 'xlsx') await assertGroupedXlsx(bytes);
+    else if (format === 'pdf') assertGroupedPdf(bytes);
+    else {
+      const archive = await JSZip.loadAsync(bytes);
+      if (format === 'all') {
+        for (const extension of ['csv', 'xlsx', 'docx', 'pdf']) {
+          const members = Object.entries(archive.files).filter(([member, data]) => !data.dir && member.endsWith(`.${extension}`));
+          assert.equal(members.length, 1, `ZIP must contain exactly one grouped ${extension} artifact`);
+          const [member, data] = members[0];
+          if (extension === 'csv') assertGroupedCsv(await data.async('string'));
+          else if (extension === 'xlsx') await assertGroupedXlsx(await data.async('nodebuffer'));
+          else if (extension === 'pdf') assertGroupedPdf(await data.async('nodebuffer'));
+          else {
+            const document = await JSZip.loadAsync(await data.async('nodebuffer'));
+            assertGroupedDocx(await document.file('word/document.xml').async('string'));
+          }
+        }
+      } else {
+        const document = await JSZip.loadAsync(bytes);
+        assertGroupedDocx(await document.file('word/document.xml').async('string'));
+      }
+    }
+  }
 
   const exportRecords = [
     { id: 'chosen', Date: '2026-01-01', Importer: 'Chosen Company', Country: 'Niger', Exporter: 'Fixture Exporter', Item: 'Fixture Product', TOT_FC: 100 },

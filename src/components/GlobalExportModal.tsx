@@ -15,13 +15,16 @@ import {
 } from 'lucide-react';
 
 export interface GlobalExportPayload {
-  dataset: string; // e.g., 'files' | 'contacts' | 'outreach' | 'country' | 'reports' | 'stats' | 'summary'
+  dataset: string; // e.g., 'files' | 'contacts' | 'outreach' | 'country' | 'reports' | 'stats' | 'summary' | 'invoice'
   title: string;
   records: any[];
   columns?: { key: string; header: string }[];
   selectedRows?: any[];
   filters?: Record<string, any>;
   filenamePrefix?: string;
+  fileId?: string;
+  recordCount?: number;
+  format?: ExportFormat;
 }
 
 export type ExportFormat = 'pdf' | 'docx' | 'xlsx' | 'csv' | 'all';
@@ -37,17 +40,28 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
   onClose,
   payload,
 }) => {
-  const [selectedFormat, setSelectedFormat] = useState<ExportFormat>('csv');
+  const [selectedFormat, setSelectedFormat] = useState<ExportFormat>(payload?.format || 'csv');
   const [reportType, setReportType] = useState<'importer' | 'exporter' | 'both' | 'international_importer'>('importer');
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [exportProgress, setExportProgress] = useState<number>(0);
   const [exportStep, setExportStep] = useState<string>('');
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportSuccess, setExportSuccess] = useState<boolean>(false);
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  React.useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!isOpen || !element) return;
+    const opener = document.activeElement;
+    element.showModal();
+    return () => {
+      element.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, [isOpen, payload]);
 
   if (!isOpen || !payload) return null;
 
-  const totalRecords = payload.records ? payload.records.length : 0;
+  const totalRecords = payload.fileId ? (payload.recordCount || 1) : (payload.records ? payload.records.length : 0);
   const selectedCount = payload.selectedRows ? payload.selectedRows.length : 0;
   const effectiveCount = selectedCount > 0 ? selectedCount : totalRecords;
 
@@ -66,7 +80,8 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
       const requestBody = {
         dataset: payload.dataset,
         title: payload.title,
-        records: payload.records,
+        records: payload.fileId ? [] : payload.records,
+        file_id: payload.fileId,
         columns: payload.columns,
         selectedRows: payload.selectedRows,
         filters: payload.filters,
@@ -134,7 +149,7 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
       id: 'pdf',
       label: 'PDF',
       icon: <File className="w-4 h-4 text-rose-400" />,
-      desc: 'Formated document ready for printing & sharing',
+      desc: 'Formatted document ready for printing & sharing',
     },
     {
       id: 'docx',
@@ -163,7 +178,12 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs animate-fade-in overflow-hidden">
+    <dialog
+      ref={dialog}
+      aria-labelledby="export-dialog-title"
+      onCancel={event => { event.preventDefault(); handleClose(); }}
+      className="fixed inset-0 m-0 w-full h-full max-w-none max-h-none open:flex items-center justify-center p-3 sm:p-4 bg-transparent backdrop:bg-black/75 overflow-hidden"
+    >
       <div 
         className="bg-[#1a1a1a] rounded-xl border border-[#333333] shadow-2xl w-full max-w-lg flex flex-col overflow-hidden my-auto"
         style={{ maxHeight: 'min(92vh, calc(100dvh - 1.5rem))' }}
@@ -175,7 +195,7 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
               <Download className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">Export Data</h3>
+              <h3 id="export-dialog-title" className="text-sm font-bold text-white">Export Data</h3>
               <p className="text-[11px] text-[#9ca3af] font-mono truncate max-w-[220px]">
                 {payload.title || 'Selected Dataset'}
               </p>
@@ -288,7 +308,7 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
               <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
               <div>
                 <span className="font-bold block">Export Failed</span>
-                <span>{exportError}</span>
+                <span role="alert">{exportError}</span>
               </div>
             </div>
           )}
@@ -350,6 +370,6 @@ export const GlobalExportModal: React.FC<GlobalExportModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };

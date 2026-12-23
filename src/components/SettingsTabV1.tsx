@@ -3,6 +3,7 @@ import { CheckCircle2, Cpu, KeyRound, RefreshCw, Save, Search, ShieldCheck } fro
 import { safeFetchJson } from '../utils/safeFetch';
 import { SystemHealthPanel } from './SystemHealthPanel';
 import { LogsViewerPanel } from './LogsViewerPanel';
+import { DiagnosticsCenter } from './DiagnosticsCenter';
 
 interface SettingsTabProps {
   showToast: (message: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
@@ -120,6 +121,7 @@ export const SettingsTabV1: React.FC<SettingsTabProps> = ({ showToast, contacts 
       </div>
     </div>
     <SystemHealthPanel />
+    <DiagnosticsCenter />
     <LogsViewerPanel />
     <form onSubmit={save} className="rounded-xl border border-[#262626] bg-[#1a1a1a] p-6">
       <div className="flex items-center justify-between border-b border-[#333] pb-4"><div><h2 className="font-semibold text-white">V1 provider configuration</h2><p className="mt-1 text-xs text-gray-400">Blank key fields preserve stored credentials. Provider tests make a small live request.</p></div><span className="rounded border border-emerald-800 bg-emerald-950/40 px-2 py-1 text-[10px] text-emerald-300">Local storage</span></div>

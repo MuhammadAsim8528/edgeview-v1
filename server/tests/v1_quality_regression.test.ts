@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { validateV1Claim } from '../v1_claims';
 import { isDirectoryOrPlatformDomain, registrableDomain, resolveOfficialDomain } from '../v1_identity';
 import { validPhone, validBusinessEmail, plausiblePersonName, projectDeterministicContactFields, safeDecodeUriComponent } from '../job_manager';
+import { detectCountriesInFreeText } from '../../src/utils/countryNormalizer';
 import { classifyRunStatus, fallbackIdentityQueries } from '../v1_engine';
 
 for (const garbage of ['2022-01-13', '2010-03-19', '2025-04-24', '13.109856', '50412 - 00200']) {
@@ -198,7 +200,10 @@ const junkLeadership = projectDeterministicContactFields({
   company_name: 'Quest Pharmaceuticals Limited',
   identity_resolution: { official_domain: 'quest.example', confidence: 'high', candidates: [] },
   results: [] as any,
-  evidence_workspace: { chunks: [], rejected_claims: [], accepted_claims: [
+  evidence_workspace: { chunks: [
+    { id: 'a-chunk', result_id: 'a', url: 'https://quest.example', source_type: 'official', text: 'Quest Pharmaceuticals Limited' },
+    { id: 'c-chunk', result_id: 'c', url: 'https://quest.example/team', source_type: 'official', text: 'CEO Jamal Bare leads our team' },
+  ], rejected_claims: [], accepted_claims: [
     { field: 'leader', value: 'Quest Pharmaceuticals Limited', role: '', source_result_id: 'a', source_url: 'https://quest.example', source_type: 'official', quote: 'Quest Pharmaceuticals Limited' },
     { field: 'leader', value: 'General Manager (International Marketing & Sales)', role: 'General Manager', source_result_id: 'b', source_url: 'https://linkedin.com/posts/company-update', source_type: 'linkedin', quote: 'General Manager' },
     { field: 'leader', value: 'CEO Jamal Bare', role: 'CEO', source_result_id: 'c', source_url: 'https://quest.example/team', source_type: 'official', quote: 'CEO Jamal Bare' },
@@ -207,5 +212,105 @@ const junkLeadership = projectDeterministicContactFields({
 assert.deepEqual(junkLeadership.contact_persons, [
   { name: 'Jamal Bare', designation: 'CEO', source_url: 'https://quest.example/team' },
 ], 'organization names and role headings are rejected while role-prefixed real names are normalized');
+
+const evidenceAdmissionBase = {
+  company_name: 'Acme Target', country: 'Kenya',
+  identity_resolution: { official_domain: 'acme.example', confidence: 'high' as const, candidates: [] },
+    results: [{ id: 'r1', provider: 'direct-http', status: 'success', url: 'https://acme.example/contact', text: 'Acme Target Kenya Jane Example', html: '', metadata: {} }] as any,
+  evidence_workspace: {
+    chunks: [{ id: 'r1-chunk-1', result_id: 'r1', url: 'https://acme.example/contact', source_type: 'official', text: 'Acme Target Kenya Jane Example' }],
+    rejected_claims: [], accepted_claims: [
+      { field: 'leader', value: 'Jane Example', role: 'Chief Executive Officer', source_result_id: 'r1', source_url: 'https://acme.example/contact', source_type: 'official', quote: 'Jane Example' },
+      { field: 'email', value: 'info@acme.example', source_result_id: 'missing', source_url: 'https://acme.example/contact', source_type: 'official', quote: 'info@acme.example' },
+    ],
+  } as any,
+};
+const unsupportedEvidence = projectDeterministicContactFields(evidenceAdmissionBase);
+assert.deepEqual(unsupportedEvidence.contact_persons, [{ name: 'Jane Example', designation: '', source_url: 'https://acme.example/contact' }], 'a supported person must not inherit an unsupported leadership title');
+assert.deepEqual(unsupportedEvidence.emails_list, [], 'a persisted email must not bypass its source chunk and result linkage');
+
+const supportedEvidence = projectDeterministicContactFields({
+  ...evidenceAdmissionBase,
+  results: [{ ...evidenceAdmissionBase.results[0], text: 'Jane Example, Chief Executive Officer. Email info@acme.example' }],
+  evidence_workspace: {
+    ...evidenceAdmissionBase.evidence_workspace,
+    chunks: [{ ...evidenceAdmissionBase.evidence_workspace.chunks[0], text: 'Jane Example, Chief Executive Officer. Email info@acme.example' }],
+    accepted_claims: [
+      { ...evidenceAdmissionBase.evidence_workspace.accepted_claims[0], quote: 'Jane Example, Chief Executive Officer' },
+      { ...evidenceAdmissionBase.evidence_workspace.accepted_claims[1], source_result_id: 'r1', quote: 'info@acme.example' },
+    ],
+  },
+});
+assert.deepEqual(supportedEvidence.contact_persons, [{ name: 'Jane Example', designation: 'Chief Executive Officer', source_url: 'https://acme.example/contact' }], 'an exact person and role quote may be promoted');
+assert.deepEqual(supportedEvidence.emails_list, ['info@acme.example'], 'a valid email with retained chunk/result/URL support may be promoted');
+
+const mismatchedChunk = validateV1Claim({ ...evidenceAdmissionBase.evidence_workspace.accepted_claims[0], source_chunk_id: 'r1-chunk-1', source_result_id: 'another-result' }, evidenceAdmissionBase.evidence_workspace.chunks);
+assert.equal(mismatchedChunk.accepted, undefined, 'chunk ID cannot override a contradictory declared result');
+const nonexistentChunk = validateV1Claim({ ...evidenceAdmissionBase.evidence_workspace.accepted_claims[0], source_chunk_id: 'missing' }, evidenceAdmissionBase.evidence_workspace.chunks);
+assert.equal(nonexistentChunk.accepted, undefined, 'a nonexistent chunk ID cannot fall through to result lookup');
+const longNegation = validateV1Claim({ field: 'leader', value: 'Jane Example', role: 'Chief Executive Officer', source_result_id: 'r1', source_url: 'https://acme.example/contact', quote: 'Chief Executive Officer, Jane Example' }, [{ ...evidenceAdmissionBase.evidence_workspace.chunks[0], text: 'Formerly serving in several roles, including as Chief Executive Officer, Jane Example' }]);
+assert.equal(longNegation.accepted?.role, undefined, 'a formerly held title must remain unknown');
+const unsupportedRole = validateV1Claim({ field: 'leader', value: 'Jane Example', role: 'Chief Executive Officer', source_result_id: 'r1', source_url: 'https://acme.example/contact', quote: 'Jane Example' }, evidenceAdmissionBase.evidence_workspace.chunks);
+assert.equal(unsupportedRole.accepted?.role, undefined, 'extraction retains a supported person with an unknown designation');
+assert.equal(unsupportedRole.accepted?.value, 'Jane Example');
+  const negatedRole = validateV1Claim({ field: 'leader', value: 'Jane Example', role: 'Chief Executive Officer', source_result_id: 'r1', source_url: 'https://acme.example/contact', quote: 'Chief Executive Officer Jane Example' }, [{ ...evidenceAdmissionBase.evidence_workspace.chunks[0], text: 'Former Chief Executive Officer Jane Example' }]);
+  const negatedAfterPrefix = validateV1Claim({ field: 'leader', value: 'Jane Example', role: 'Chief Executive Officer', source_result_id: 'r1', source_url: 'https://acme.example/contact', quote: 'Jane Example, Chief Executive Officer' }, [{ ...evidenceAdmissionBase.evidence_workspace.chunks[0], text: `${'unrelated prefix '.repeat(5)}Former Jane Example, Chief Executive Officer` }]);
+  assert.equal(negatedAfterPrefix.accepted?.role, undefined, 'negation after a long unrelated prefix cannot be missed');
+assert.equal(negatedRole.accepted?.role, undefined, 'negated leadership text cannot support a title');
+const unrelatedRole = validateV1Claim({ field: 'leader', value: 'Jane Example', role: 'Chief Executive Officer', source_result_id: 'r1', source_url: 'https://acme.example/contact', quote: 'Jane Example met our founder and the Chief Executive Officer' }, [{ ...evidenceAdmissionBase.evidence_workspace.chunks[0], text: 'Jane Example met our founder and the Chief Executive Officer' }]);
+assert.equal(unrelatedRole.accepted?.role, undefined, 'a remote or ambiguous title cannot be assigned to the named person');
+const multiline = validateV1Claim({ field: 'leader', value: 'Jane Example', role: 'Chief Executive Officer', source_result_id: 'r1', source_url: 'https://acme.example/contact', quote: 'Jane Example, Chief Executive Officer' }, [{ ...evidenceAdmissionBase.evidence_workspace.chunks[0], text: 'Jane Example,\nChief Executive Officer' }]);
+assert.equal(multiline.accepted?.role, 'Chief Executive Officer');
+assert.equal(multiline.accepted?.quote, 'Jane Example,\nChief Executive Officer', 'stored quote remains an exact substring of retained evidence');
+for (const [country, snippet] of [['KE', 'Marketing services'], ['IN', 'Marketing services'], ['Niger', 'Nigeria office']] as const) {
+  const company = country === 'Niger' ? 'Niger Pharmaceuticals' : 'Example Pharmaceuticals';
+  const resolved = resolveOfficialDomain(company, country, [{ url: 'https://nigerpharma.example', title: company, snippet }]);
+  assert.ok(!resolved.candidates[0]?.reasons.includes('search evidence mentions target country'), `${country} must not match a country substring in ${snippet}`);
+  assert.ok(!resolved.candidates[0]?.reasons.includes('domain or evidence matches target country'), `${country} must not gain geographic support from ${snippet}`);
+}
+const kenyaDomain = resolveOfficialDomain('Example Pharmaceuticals', 'KE', [{ url: 'https://examplepharma.example/contact', title: 'Example Pharmaceuticals', snippet: 'Head office in Kenya' }]);
+assert.ok(kenyaDomain.candidates[0]?.reasons.includes('domain or evidence matches target country'), 'a complete Kenya place name remains geographic evidence');
+
+const foreignAddress = projectDeterministicContactFields({
+  company_name: 'Acme Pharmaceuticals', country: 'Kenya',
+  identity_resolution: { official_domain: 'acme.example', confidence: 'high', candidates: [] },
+  results: [{ id: 'r1', provider: 'direct-http', status: 'success', url: 'https://acme.example/contact', text: 'Acme Pharmaceuticals', html: '<script type="application/ld+json">{"@type":"Organization","address":"1 Foreign Road, Houston, United States"}</script>', metadata: {} }] as any,
+});
+assert.deepEqual(foreignAddress.addresses, [], 'an explicitly foreign address must remain unresolved rather than a target-country fact');
+assert.deepEqual(detectCountriesInFreeText('made in trade with us'), [], 'ordinary lowercase words are not ISO country evidence');
+assert.deepEqual(detectCountriesInFreeText('Nairobi, CA'), [], 'ambiguous uppercase address abbreviations are not promoted to countries');
+assert.deepEqual(detectCountriesInFreeText('Kenya and Nigeria'), ['Kenya', 'Nigeria']);
+assert.equal(resolveOfficialDomain('Niger Pharmaceuticals', 'Niger', [{ url: 'https://nigerpharma.ne', title: 'Niger Pharmaceuticals', snippet: 'Nigeria office', rank: 1 }]).official_domain, '', 'a foreign office cannot be bypassed by a country-code domain');
+assert.equal(resolveOfficialDomain('Niger Pharmaceuticals', 'Niger', [{ url: 'https://nigerpharma.example', title: 'Niger Pharmaceuticals', snippet: 'Niger and Nigeria office', rank: 1 }]).official_domain, '', 'a conflicting country location cannot be bypassed by a target mention');
+const mixedAddress = projectDeterministicContactFields({
+  company_name: 'Acme Pharmaceuticals', country: 'Kenya',
+  identity_resolution: { official_domain: 'acme.example', confidence: 'high', candidates: [] },
+  results: [{ id: 'r1', provider: 'direct-http', status: 'success', url: 'https://acme.example/contact', text: 'Acme Pharmaceuticals', html: '<script type="application/ld+json">{"@type":"Organization","address":"Kenya liaison: 1 Foreign Road, Houston, United States"}</script>', metadata: {} }] as any,
+});
+assert.deepEqual(mixedAddress.addresses, [], 'mixed-country foreign-office evidence remains unresolved rather than silently selecting a target fact');
+const southSudanAddress = projectDeterministicContactFields({
+  company_name: 'Acme Pharmaceuticals', country: 'South Sudan',
+  identity_resolution: { official_domain: 'acme.example', confidence: 'high', candidates: [] },
+  results: [{ id: 'r1', provider: 'direct-http', status: 'success', url: 'https://acme.example/contact', text: 'Acme Pharmaceuticals', html: '<script type="application/ld+json">{"@type":"Organization","address":"Juba, South Sudan"}</script>', metadata: {} }] as any,
+});
+assert.deepEqual(southSudanAddress.addresses, ['Juba, South Sudan'], 'overlapping country names must not make a target-only address mixed');
+const czechAddress = projectDeterministicContactFields({
+  company_name: 'Acme Pharmaceuticals', country: 'Czechia',
+  identity_resolution: { official_domain: 'acme.example', confidence: 'high', candidates: [] },
+  results: [{ id: 'r1', provider: 'direct-http', status: 'success', url: 'https://acme.example/contact', text: 'Acme Pharmaceuticals', html: '<script type="application/ld+json">{"@type":"Organization","address":"1 Main Street, Prague, Czechia"}</script>', metadata: {} }] as any,
+});
+assert.deepEqual(czechAddress.addresses, ['1 Main Street, Prague, Czechia'], 'canonical aliases must not create a mixed-country conflict');
+const usAddress = projectDeterministicContactFields({
+  company_name: 'Acme Pharmaceuticals', country: 'United States',
+  identity_resolution: { official_domain: 'acme.example', confidence: 'high', candidates: [] },
+  results: [{ id: 'r1', provider: 'direct-http', status: 'success', url: 'https://acme.example/contact', text: 'Acme Pharmaceuticals', html: '<script type="application/ld+json">{"@type":"Organization","address":"Los Angeles, CA, United States"}</script>', metadata: {} }] as any,
+});
+assert.deepEqual(usAddress.addresses, ['Los Angeles, CA, United States'], 'a state abbreviation must not become a conflicting country');
+const southSudanDomain = resolveOfficialDomain('Acme Pharmaceuticals', 'South Sudan', [{ url: 'https://acme-pharmaceuticals.example', title: 'Acme Pharmaceuticals', snippet: 'South Sudan office', rank: 1 }]);
+assert.ok(southSudanDomain.candidates[0]?.reasons.includes('domain or evidence matches target country'));
+const kazakhDomain = resolveOfficialDomain('Acme Pharmaceuticals', 'Kazakistan', [{ url: 'https://acme-pharmaceuticals.example', title: 'Acme Pharmaceuticals', snippet: 'Kazakhstan office', rank: 1 }]);
+assert.ok(kazakhDomain.candidates[0]?.reasons.includes('domain or evidence matches target country'));
+const georgiaCompany = resolveOfficialDomain('Georgia Healthcare', 'Kenya', [{ url: 'https://georgiahealthcare.example', title: 'Georgia Healthcare headquarters', snippet: 'Nairobi, Kenya', rank: 1 }]);
+assert.ok(!georgiaCompany.candidates[0]?.reasons.includes('conflicting country location'), 'a company place name must not veto a valid target-country identity');
 
 console.log('PASS EdgeView V1 identity-quality regressions');
