@@ -150,6 +150,9 @@ export default function App() {
                     onExportCSV={store.exportCurrentFileToCSV}
                     onSaveToHistory={store.saveCurrentFileToHistory}
                     onOpenExport={store.openGlobalExport}
+                    onOpenInvoice={(row) => {
+                      store.openInvoiceBuilder(row);
+                    }}
                   />
                 </ErrorBoundary>
 

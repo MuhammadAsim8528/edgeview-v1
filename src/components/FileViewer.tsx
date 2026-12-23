@@ -33,6 +33,7 @@ interface FileViewerProps {
   onExportCSV: () => void;
   onSaveToHistory?: (fileId: string) => Promise<any>;
   onOpenExport?: (payload: GlobalExportPayload) => void;
+  onOpenInvoice?: (row: Record<string, any>) => void;
 }
 
 export interface DisplayColumn {
@@ -402,9 +403,10 @@ interface TableRowProps {
   displayColumns: DisplayColumn[];
   rowNum: number;
   fileColumns: string[];
+  onOpenInvoice?: (row: Record<string, any>) => void;
 }
 
-const TableRow = React.memo<TableRowProps>(({ row, displayColumns, rowNum, fileColumns }) => {
+const TableRow = React.memo<TableRowProps>(({ row, displayColumns, rowNum, fileColumns, onOpenInvoice }) => {
   const isGroupedRow = Boolean(row._isGroupedRow);
   const groupCount = row._groupCount || 1;
 
@@ -412,6 +414,17 @@ const TableRow = React.memo<TableRowProps>(({ row, displayColumns, rowNum, fileC
     <tr className="hover:bg-[#262626] transition-colors border-b border-[#262626]">
       <td className="px-3 py-2 font-mono text-[11px] text-center text-[#9ca3af] border-r border-[#262626] bg-[#1a1a1a]">
         {rowNum}
+      </td>
+      <td className="px-3 py-2 text-center border-r border-[#262626] bg-[#1a1a1a]">
+        <button
+          type="button"
+          onClick={() => onOpenInvoice?.(row)}
+          disabled={!onOpenInvoice}
+          className="px-2 py-1 rounded border border-[#333333] bg-[#1a1a1a] text-[#9ca3af] text-xs hover:text-white hover:bg-[#262626] disabled:opacity-50 disabled:cursor-not-allowed"
+          title="Create invoice draft from this row"
+        >
+          <FileText className="w-3 h-3" />
+        </button>
       </td>
       {displayColumns.map((col) => {
         const val = getCellValue(row, col, fileColumns);
@@ -476,7 +489,7 @@ const TableRow = React.memo<TableRowProps>(({ row, displayColumns, rowNum, fileC
 });
 TableRow.displayName = 'TableRow';
 
-export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSaveToHistory, onOpenExport }) => {
+export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSaveToHistory, onOpenExport, onOpenInvoice }) => {
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [sortColumn, setSortColumn] = useState<string | null>(null);
@@ -1362,6 +1375,7 @@ export const FileViewer: React.FC<FileViewerProps> = ({ file, onExportCSV, onSav
                         displayColumns={visibleDisplayColumns}
                         rowNum={rowNum}
                         fileColumns={fileColumns}
+                        onOpenInvoice={onOpenInvoice}
                       />
                     );
                   })
