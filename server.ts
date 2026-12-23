@@ -1646,13 +1646,25 @@ app.get('/api/diagnostics/bundle', async (_req, res) => {
     const healthResponse = await fetch(`http://127.0.0.1:${PORT}/api/health`, { signal: AbortSignal.timeout(5000) });
     if (!healthResponse.ok) throw new Error('Health unavailable');
     const { status, api_version, timestamp, uptime_seconds, app, database, providers } = await healthResponse.json();
-    const health = { status, api_version, timestamp, uptime_seconds, app: { name: app.name, runtime_mode: app.runtime_mode }, database, providers };
+    const health = {
+      status, api_version, timestamp, uptime_seconds,
+      app: { name: app.name, runtime_mode: app.runtime_mode },
+      database: {
+        status: database.status, files: database.files, persistence: database.persistence,
+        operational: { status: database.operational.status, code: database.operational.code },
+      },
+      providers: Object.fromEntries(['nvidia', 'groq', 'hunter', 'serper'].map(id => {
+        const { configured, enabled, reachable, status } = providers[id];
+        return [id, { configured, enabled, reachable, status }];
+      })),
+    };
     const bundle = {
       format: 1,
       generated_at: new Date().toISOString(),
       privacy: { raw_trade_rows: false, evidence_contents: false, provider_responses: false, credentials: false, config_values: false },
       health,
-      capabilities: buildV1Capabilities(buildV1ProviderReport()),
+      capabilities: Object.fromEntries(Object.entries(buildV1Capabilities(buildV1ProviderReport()))
+        .map(([key, capability]) => [key, { available: capability.available, status: capability.status }])),
       runtime: { resources: sampleResources(), build: runningBuild, jobs: listV1RunSummaries(20).map(summary => ({ status: summary.status, started_at: summary.started_at })) },
       logs: readRuntimeLogs(50).map(({ timestamp, level, subsystem }) => ({ timestamp, level, subsystem })),
     };

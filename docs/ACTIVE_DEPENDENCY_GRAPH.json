@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T08:20:50.572Z",
+  "generated_at": "2026-12-23T05:28:41.758Z",
   "backend": {
     "files": [
       "server.ts",
@@ -10,6 +10,7 @@
       "server/corporate_validation.ts",
       "server/credential_store.ts",
       "server/dataset_provenance.ts",
+      "server/dataset_rows.ts",
       "server/db.ts",
       "server/db_paths.ts",
       "server/docx_report.ts",
@@ -27,10 +28,14 @@
       "server/phone_country.ts",
       "server/provider_response.ts",
       "server/resource_snapshot.ts",
+      "server/routes/countries.ts",
+      "server/routes/reports.ts",
+      "server/routes/system.ts",
       "server/routes/upload.ts",
       "server/runtime_log.ts",
       "server/settings.ts",
       "server/shutdown.ts",
+      "server/source_manifest.ts",
       "server/sqlite.ts",
       "server/sqlite_persistence.ts",
       "server/stats_router.ts",
@@ -41,6 +46,7 @@
       "server/url_safety.ts",
       "server/utils/header_encoder.ts",
       "server/v1_blob_store.ts",
+      "server/v1_claims.ts",
       "server/v1_engine.ts",
       "server/v1_identity.ts",
       "shared/build_identity.mjs",
@@ -49,8 +55,8 @@
       "shared/v1_contact_contract.ts",
       "src/utils/countryNormalizer.ts"
     ],
-    "count": 46,
-    "lines": 15174
+    "count": 52,
+    "lines": 15962
   },
   "frontend": {
     "files": [
@@ -61,11 +67,14 @@
       "src/components/BatchEnrichmentModal.tsx",
       "src/components/Contacts.tsx",
       "src/components/CountryView.tsx",
+      "src/components/DiagnosticsCenter.tsx",
       "src/components/ErrorBoundary.tsx",
       "src/components/ExportReportModal.tsx",
       "src/components/FileViewer.tsx",
       "src/components/GlobalExportModal.tsx",
       "src/components/Header.tsx",
+      "src/components/ImportPreview.tsx",
+      "src/components/InvoiceBuilder.tsx",
       "src/components/LogsViewerPanel.tsx",
       "src/components/Reports.tsx",
       "src/components/ResearchWorkspace.tsx",
@@ -84,14 +93,15 @@
       "src/main.tsx",
       "src/store/appStore.ts",
       "src/utils/batchSnapshot.ts",
+      "src/utils/contactSearch.ts",
       "src/utils/countryNormalizer.ts",
       "src/utils/exportValidator.ts",
       "src/utils/formatters.ts",
       "src/utils/safeFetch.ts",
       "src/utils/telemetryFormat.ts"
     ],
-    "count": 35,
-    "lines": 10659
+    "count": 39,
+    "lines": 11956
   },
   "retired_inputs": 0,
   "archive": {

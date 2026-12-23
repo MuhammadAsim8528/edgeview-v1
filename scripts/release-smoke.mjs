@@ -99,6 +99,16 @@ try {
   assert.deepEqual(Object.keys(diagnostics.health.app).sort(), ['name', 'runtime_mode']);
   assert.ok(diagnostics.logs.every(entry => Object.keys(entry).every(key => ['timestamp', 'level', 'subsystem'].includes(key))));
   assert.ok(diagnostics.runtime.jobs.every(job => Object.keys(job).every(key => ['status', 'started_at'].includes(key))));
+  assert.deepEqual(Object.keys(diagnostics.health.database).sort(), ['files', 'operational', 'persistence', 'status']);
+  assert.deepEqual(Object.keys(diagnostics.health.database.operational).sort(), ['code', 'status']);
+  assert.deepEqual(Object.keys(diagnostics.health.providers).sort(), ['groq', 'hunter', 'nvidia', 'serper']);
+  for (const provider of Object.values(diagnostics.health.providers)) {
+    assert.deepEqual(Object.keys(provider).sort(), ['configured', 'enabled', 'reachable', 'status']);
+  }
+  for (const capability of Object.values(diagnostics.capabilities)) {
+    assert.deepEqual(Object.keys(capability).sort(), ['available', 'status']);
+  }
+  assert.ok(!JSON.stringify(diagnostics).includes(path.basename(testRoot)));
   assert.equal(diagnostics.health.app.name, 'edgeview');
   assert.ok(diagnostics.capabilities && diagnostics.runtime && Array.isArray(diagnostics.logs));
 
