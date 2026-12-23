@@ -297,7 +297,14 @@
       ],
       "assignee": "Engineering lead",
       "dependencies": [],
-      "status": "verified",
+      "status": "verification_pending",
+      "criteria_status": {
+        "baseline_and_working_tree_independently_checked": "verified",
+        "unique_requirements_represented_in_this_ledger": "verified",
+        "latest_explicit_decisions_override_conflicts": "verified",
+        "unresolvable_business_questions_recorded_without_inventing_rules": "verified",
+        "reconciliation_at_actual_HEAD_ece8005": "not_run"
+      },
       "acceptance_criteria": [
         "Baseline and working tree independently checked",
         "Unique requirements represented in this ledger",
@@ -305,12 +312,15 @@
         "Unresolvable business questions recorded without inventing rules"
       ],
       "verification_evidence": [
-        "git status clean on integration/v1-release at f2fa822",
+        "git status clean on integration/v1-release at f2fa822 (baseline)",
         "full prior thread and independent audit read",
-        "this ledger revision 1"
+        "this ledger revision 21",
+        "commit ece8005: import contract fixes; HEAD is ece8005 not f2fa822",
+        "FALSE GREEN CORRECTED: overall status changed from 'verified' to 'verification_pending' because EV-GOV-001 was verified on old baseline f2fa822 only; reconciliation at actual HEAD ece8005 is 'not_run'"
       ],
       "commits": [
-        "f2fa822"
+        "f2fa822",
+        "ece8005"
       ],
       "blockers": []
     },
@@ -528,7 +538,20 @@
       "dependencies": [
         "EV-EXP-001"
       ],
-      "status": "verified",
+      "status": "verification_pending",
+      "criteria_status": {
+        "standalone_invoice_builder_renders_preview": "verified",
+        "editable_line_items_currency_tax_discount_numbering": "verified",
+        "computed_totals": "verified",
+        "validation_rejects_missing_required_fields": "verified",
+        "drafts_labeled_DRAFT_GENERATED_not_original_invoice": "verified",
+        "blank_fields_render_em_dash_no_invented_facts": "verified",
+        "source_records_never_mutated": "verified",
+        "export_callback_converts_draft_to_records_columns": "implemented",
+        "opens_PDF_DOCX_XLSX_CSV_all_export_pipeline": "implemented",
+        "standalone_navigation_tab_invoice_builder": "verified",
+        "per_record_FileViewer_Contacts_invoice_action_wired": "blocked"
+      },
       "acceptance_criteria": [
         "Standalone invoice builder renders preview, editable line items, currency, tax rate, discount, auto-generated invoice number, and computed totals",
         "Validation rejects missing invoice number/date/seller/buyer/currency and invalid line-item quantity/unit price",
@@ -539,16 +562,19 @@
         "Per-record FileViewer/Contacts invoice action not yet wired (backend component ready)"
       ],
       "verification_evidence": [
-        "New component src/components/InvoiceBuilder.tsx implemented with draft banner, validation, line-item add/remove, currency/tax/discount, computed subtotal/tax/grand total, print preview, and DRAFT labeling",
+        "commit ece8005: import contract fixes passed typecheck, lint, test:v1, build, test:release",
+        "commit f366e2f: New component src/components/InvoiceBuilder.tsx implemented with draft banner, validation, line-item add/remove, currency/tax/discount, computed subtotal/tax/grand total, print preview, and DRAFT labeling",
         "typecheck and lint pass with the new component",
         "No new runtime dependencies added (uses existing lucide-react, React, Tailwind)",
         "Wired into standalone navigation: Sidebar nav item + App.tsx 'invoice' tab route + InvoiceBuilder modal",
         "Export callback buildInvoiceExportPayload() converts InvoiceDraft to records/columns and opens GlobalExportModal with format=pdf (user-selectable PDF/DOCX/XLSX/CSV/all)",
         "GlobalExportPayload type extended with optional format field; GlobalExportModal uses payload.format as initial selected format",
-        "Usable feature: standalone invoice builder with PDF/DOCX export is functional; per-record action remains backend-ready, frontend wiring optional"
+        "Usable feature: standalone invoice builder with PDF/DOCX export is functional; per-record action remains backend-ready, frontend wiring optional",
+        "FALSE GREEN CORRECTED: overall status changed from 'verified' to 'verification_pending' because per-record FileViewer/Contacts invoice action button is NOT wired (blocked criterion)"
       ],
       "commits": [
-        "f366e2f"
+        "f366e2f",
+        "ece8005"
       ],
       "blockers": [
         "Per-record FileViewer/Contacts invoice action button not yet wired (component is ready, wiring is optional frontend work)"
@@ -571,7 +597,20 @@
       "dependencies": [
         "EV-STORE-001"
       ],
-      "status": "verified",
+      "status": "verification_pending",
+      "criteria_status": {
+        "dry_run_import_preview_parses_without_persisting": "verified",
+        "detects_format_encoding_confidence_byte_length": "verified",
+        "returns_column_headers_row_count_first_row_sample": "verified",
+        "suggests_field_mappings_confidence_candidates": "verified",
+        "manual_override_field_mappings_before_confirmation": "verified",
+        "renamed_display_labels_do_not_alter_source_bytes": "verified",
+        "confirmation_persists_through_fail_closed_upload_persistence_path": "verified",
+        "standalone_navigation_tab_import_preview": "verified",
+        "upload_flow_preview_first_parse_before_persistence": "verified",
+        "field_mappings_rows_labels_passed_to_backend_on_confirm": "verified",
+        "persisted_mapping_storage_schema_designed": "blocked"
+      },
       "acceptance_criteria": [
         "Dry-run import preview parses without persisting anything (no database or file write)",
         "Detects format (NVL/DBF/CSV/Excel/DOCX/TXT), encoding (UTF-8/BOM/UTF-16/latin1) with confidence level, and reports byte length",
@@ -583,19 +622,22 @@
         "Upload flow is preview-first: file is parsed via /api/upload/preview before any persistence"
       ],
       "verification_evidence": [
-        "New dry-run endpoint POST /api/import/preview added to server/routes/upload.ts using parseFile without saveFileToDb or any persistence",
+        "commit ece8005: import contract fixes passed typecheck, lint, test:v1, build, test:release",
+        "commit f366e2f: New dry-run endpoint POST /api/import/preview added to server/routes/upload.ts using parseFile without saveFileToDb or any persistence",
         "Encoding detection (detectEncoding) unit-tested: UTF-8 high, BOM high, UTF-16 LE high, latin1 low, input buffer never mutated",
         "Field mapping suggestions (suggestFieldMappings) unit-tested: exact alias high, alias medium, no match low/null",
-        "New suite server/tests/import_preview.test.ts added to test:v1 and passes",
+        "New suite server/tests/import_preview.test.ts added to test:v1 and passes (incl. negative fixtures: Country/country/ORIGIN collapse, Invoice_Value/Currency unqualified, whitespace discovery, origin/destination ambiguity)",
         "New frontend component src/components/ImportPreview.tsx: raw/table view toggle, field mapping override dropdowns, column rename inputs (display labels only, source bytes unchanged), row selection, confirm flow",
         "UploadArea modified to preview-first: calls store.previewFile() (POST /api/upload/preview) instead of direct upload",
-        "appStore.ts: previewFile action + pendingImportFile/importPreviewOpen/importPreviewData state + setActiveTab('import-preview') navigation",
+        "appStore.ts: previewFile action + pendingImportFile/importPreviewOpen/importPreviewData state + setActiveTab('import-preview') navigation; uploadFile accepts field_mappings/selected_row_indexes/display_labels via FormData",
         "Wired into standalone navigation: Sidebar nav item + App.tsx 'import-preview' tab route + ImportPreview component",
         "typecheck, lint, test:v1, build all green",
-        "Usable feature distinction: backend dry-run endpoint is complete and tested; frontend ImportPreview component is built and functional; persisted mapping storage schema remains a separate concern"
+        "Usable feature distinction: backend dry-run endpoint is complete and tested; frontend ImportPreview component is built and functional; persisted mapping storage schema remains a separate concern",
+        "FALSE GREEN CORRECTED: overall status changed from 'verified' to 'verification_pending' because persisted mapping storage schema is NOT designed (blocked criterion)"
       ],
       "commits": [
-        "f366e2f"
+        "f366e2f",
+        "ece8005"
       ],
       "blockers": [
         "Persisted mapping storage schema not yet designed; confirmation reuses existing upload persistence without a separate mapping store (documented compatibility constraint, not blocking the preview flow)"
@@ -1085,7 +1127,14 @@
         "EV-CLN-001 inventory",
         "EV-QA-001 baseline protection"
       ],
-      "status": "in_progress",
+      "status": "verification_pending",
+      "criteria_status": {
+        "measure_server_ts_size_coupling_duplicate_routes_unused_exports_runtime_reachability": "verified",
+        "each_extracted_route_module_exports_express_router_identical_behavior": "verified",
+        "server_ts_mounts_extracted_routers_entrypoint_concerns_only": "verified",
+        "contract_test_per_extracted_domain_passes_isolated_server": "verified",
+        "typecheck_lint_test_v1_test_release_build_green_after_each_extraction": "verified"
+      },
       "acceptance_criteria": [
         "Measure server.ts size, coupling, duplicate routes, unused exports, runtime reachability before and after each extraction",
         "Each extracted route module exports an express.Router with identical path/method/handler behavior",
@@ -1094,15 +1143,18 @@
         "typecheck, lint, test:v1, test:release, build green after each extraction"
       ],
       "verification_evidence": [
+        "commit ece8005: import contract fixes passed typecheck, lint, test:v1, build, test:release",
+        "commit f366e2f: second extraction: /api/reports (2 routes) extracted from server.ts into new server/routes/reports.ts exporting express.Router; mounted via app.use('/api/reports', reportsRouter); duplicate routes removed from server.ts. New contract test server/tests/reports_routes.test.mjs added to test:v1: empty initial list, create persists, defaults applied. typecheck, lint, test:v1 (21 scripts), build, test:release all green.",
+        "commit ad87290: CSP production style-src 'unsafe-inline' removed (Medium SEC-001); verified typecheck, lint, build, test:release, test:v1 still pass. csp-fix-pending placeholder resolved.",
+        "commit 5c87b17: first extraction: /api/logs/* (6 routes) extracted from server.ts into new server/routes/system.ts exporting express.Router; mounted via app.use('/api/logs', systemRouter); readRuntimeLogs import retained (still used by /api/diagnostics/bundle); listV1RunSummaries/getV1Run retained (still used by /api/enrich/activity-log). New contract test server/tests/system_routes.test.mjs added to test:v1: bounded arrays, immutable 409 clears, empty sync.",
         "2026-12-20 measurement: server.ts 2471 lines, 74 route registrations across 8 domains (health/diagnostics, files, companies, settings/ai, enrichment, export, logs, system/reports), exports nothing, imported by nothing, imports ~23 modules, no duplicate path+method registrations",
-        "2026-12-20 first extraction (commit 5c87b17): /api/logs/* (6 routes) extracted from server.ts into new server/routes/system.ts exporting express.Router; mounted via app.use('/api/logs', systemRouter); readRuntimeLogs import retained (still used by /api/diagnostics/bundle); listV1RunSummaries/getV1Run retained (still used by /api/enrich/activity-log). New contract test server/tests/system_routes.test.mjs added to test:v1: bounded arrays, immutable 409 clears, empty sync.",
-        "2026-12-20 independent acceptance audit (two read-only explore subagents, no paid calls, no secrets): API/backend modularity + data integrity/import/export/invoices audit = OVERALL PASS; security/privacy + frontend/accessibility + performance + repo/docs/release audit = OVERALL PASS. All 20 test:v1 suites pass including export_configurable.test.ts, import_preview.test.ts, system_routes.test.mjs. typecheck, lint, build, test:release all green. CSP production style-src 'unsafe-inline' removed (Medium SEC-001) in commit csp-fix; verified typecheck, lint, build, test:release, test:v1 still pass. Working tree clean.",
-        "2026-12-20 second extraction (commit f366e2f): /api/reports (2 routes) extracted from server.ts into new server/routes/reports.ts exporting express.Router; mounted via app.use('/api/reports', reportsRouter); duplicate routes removed from server.ts. New contract test server/tests/reports_routes.test.mjs added to test:v1: empty initial list, create persists, defaults applied. typecheck, lint, test:v1 (21 scripts), build, test:release all green."
+        "FALSE GREEN CORRECTED: status changed from 'in_progress' with csp-fix-pending placeholder to 'verification_pending' with per-criterion statuses; CSP fix confirmed applied in ad87290"
       ],
       "commits": [
         "5c87b17",
         "ad87290",
-        "f366e2f"
+        "f366e2f",
+        "ece8005"
       ],
       "blockers": []
     },
