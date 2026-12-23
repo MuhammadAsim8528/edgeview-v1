@@ -844,6 +844,12 @@
         "OWNER-REMEDIATION-APPROVAL"
       ],
       "status": "verified",
+      "criteria_status": {
+        "production_rejects_non_loopback_host_even_if_inherited": "verified",
+        "actual_batch_launch_pins_127.0.0.1": "verified",
+        "tests_exercise_host_0.0.0.0_and_spoofed_host_no_origin": "verified",
+        "existing_local_workflow_preserved": "verified"
+      },
       "acceptance_criteria": [
         "Production rejects non-loopback HOST even if inherited",
         "Actual batch launch pins 127.0.0.1",
@@ -916,6 +922,11 @@
         "OWNER-REMEDIATION-APPROVAL"
       ],
       "status": "verified",
+      "criteria_status": {
+        "complete_country_suffix_matching_comma_bearing_labels": "verified",
+        "niger_versus_nigeria_company_country_filtering_isolation": "verified",
+        "sort_by_importer_and_other_ui_keys_normalized_ordering_stable_pagination": "verified"
+      },
       "acceptance_criteria": [
         "Complete country suffix matching handles Bonaire, Sint Eustatius and Saba and Iran, Islamic Republic of, plus company legal commas",
         "Niger versus Nigeria and company+country filtering retain correct scope",
