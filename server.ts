@@ -12,6 +12,7 @@ import { countriesRouter } from './server/routes/countries';
 import { statsRouter } from './server/stats_router';
 import { uploadRouter } from './server/routes/upload';
 import { systemRouter } from './server/routes/system';
+import { enrichRouter } from './server/routes/enrich';
 import { reportsRouter } from './server/routes/reports';
 import {
   saveFileToDb,
@@ -80,7 +81,7 @@ const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 if (!isTestProcess()) installRuntimeLogging(getProjectRoot());
 if (!isTestProcess()) installFatalErrorHandlers();
 
-function boundedText(value: unknown, field: string, maxLength: number, required = false): string | undefined {
+export function boundedText(value: unknown, field: string, maxLength: number, required = false): string | undefined {
   if (value === undefined) return undefined;
   if (typeof value !== 'string') throw new Error(`${field} must be text.`);
   const clean = value.trim();
@@ -298,6 +299,9 @@ app.use('/api/reports', reportsRouter);
 
 // Countries Router
 app.use('/api/countries', countriesRouter);
+
+// Enrichment Router
+app.use('/api/enrich', enrichRouter);
 
 // Upload Router (Handles /api/files/upload, /api/upload, /upload, /files/upload)
 app.use(['/api/upload', '/api/files/upload', '/upload', '/files/upload'], uploadRouter);
@@ -1367,7 +1371,7 @@ type V1Capability = {
   remediation?: string;
 };
 
-function buildV1Capabilities(providerReport: Record<string, any> = buildV1ProviderReport()): Record<string, V1Capability> {
+export function buildV1Capabilities(providerReport: Record<string, any> = buildV1ProviderReport()): Record<string, V1Capability> {
   const serper = providerReport.serper || {};
   const nvidia = providerReport.nvidia || {};
   const groq = providerReport.groq || {};
@@ -1477,7 +1481,7 @@ function buildV1Capabilities(providerReport: Record<string, any> = buildV1Provid
   };
 }
 
-function unavailableCapabilityResponse(res: express.Response, capability: V1Capability) {
+export function unavailableCapabilityResponse(res: express.Response, capability: V1Capability) {
   return res.status(503).json({
     success: false,
     code: 'CAPABILITY_UNAVAILABLE',
