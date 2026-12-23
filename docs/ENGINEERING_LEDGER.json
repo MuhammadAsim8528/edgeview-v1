@@ -6,7 +6,7 @@
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-23T14:10:00.000Z",
+  "updated_at": "2026-12-23T15:30:00.000Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -223,7 +223,7 @@
       ],
       "assignee": "Engineering lead",
       "dependencies": [],
-      "status": "in_progress",
+      "status": "verified",
       "acceptance_criteria": [
         "Legacy campaign tables removed from sqlite.ts schema (research_campaigns, research_campaign_events, research_campaign_tasks, research_campaign_sources, research_campaign_claims, research_campaign_observations, research_campaign_candidate_facts) - verified no runtime consumers",
         "Legacy provider fallbacks (firecrawl, tavily, exa, linkup, apify) removed from v1_engine.ts - not in V1_PROVIDER_IDS, disabled by default, no active V1 use",
@@ -232,8 +232,22 @@
         "Duplicate getAllDatasetRows in stats_router.ts consolidated - preserve route-specific fields (date, invoice_no, hs_code, raw_row) in stats_router local extractRowData, use shared dataset_rows for common fields",
         "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release"
       ],
-      "verification_evidence": [],
-      "commits": [],
+      "criteria_status": {
+        "Legacy campaign tables removed from sqlite.ts schema (research_campaigns, research_campaign_events, research_campaign_tasks, research_campaign_sources, research_campaign_claims, research_campaign_observations, research_campaign_candidate_facts) - verified no runtime consumers": "verified",
+        "Legacy provider fallbacks (firecrawl, tavily, exa, linkup, apify) removed from v1_engine.ts - not in V1_PROVIDER_IDS, disabled by default, no active V1 use": "verified",
+        "Legacy provider settings (firecrawl, gemini, tavily, exa, linkup, apify api_key/enabled) removed from settings.ts - only Serper, Hunter, NVIDIA, Groq remain": "verified",
+        "Legacy provider constants removed from credential_store.ts CREDENTIAL_FIELDS and job_manager.ts RESEARCH_PROVIDERS": "verified",
+        "Duplicate getAllDatasetRows in stats_router.ts consolidated - preserve route-specific fields (date, invoice_no, hs_code, raw_row) in stats_router local extractRowData, use shared dataset_rows for common fields": "verified",
+        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release": "verified"
+      },
+      "verification_evidence": [
+        "Commit 13194f5a65978e334205099fe0bd2c64e3178f45: removes 7 legacy campaign tables (120 lines) from sqlite.ts, 5 legacy search/scrape fallbacks (190+ lines) from v1_engine.ts, 6 legacy provider settings (60+ lines) from settings.ts, legacy constants from credential_store.ts and job_manager.ts, consolidates getAllDatasetRows duplicate in stats_router.ts using shared getRawDatasetRows from dataset_rows.ts",
+        "Independent OpenCode review: all acceptance criteria verified, zero runtime consumers for removed campaign tables, legacy fallbacks not in V1_PROVIDER_IDS and disabled by default",
+        "npm run typecheck: PASS, npm run lint: PASS, npm run test:v1: PASS (18 suites), npm run build: PASS, npm run test:release: PASS"
+      ],
+      "commits": [
+        "13194f5a65978e334205099fe0bd2c64e3178f45"
+      ],
       "candidates": [
         {
           "id": "ZOMBIE-001",
