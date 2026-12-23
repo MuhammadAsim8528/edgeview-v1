@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { db } from '../db';
 import { getAppSettings, saveAppSettings } from '../settings';
-import { buildV1Capabilities, unavailableCapabilityResponse, boundedText } from '../../server';
+import { buildV1Capabilities, unavailableCapabilityResponse, boundedText } from '../utils/capabilities';
 import { runV1Enrichment } from '../v1_engine';
 import { persistV1ContactOverlay, projectHistoricalContactFields } from '../job_manager';
 import { selectContactEntity } from '../contact_projection';
