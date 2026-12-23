@@ -40,6 +40,7 @@ import { useEdgeViewRuntimeState } from '../hooks/useEdgeViewRuntimeState';
 interface ContactsProps {
   contacts: CompanyContact[];
   onFetchDetailsAutomated?: (companyName: string, id?: string, forceFetch?: boolean) => Promise<any>;
+  onInvoiceBuyer?: (name: string) => void;
   onOpenExport?: (payload: GlobalExportPayload) => void;
   refreshData?: () => void;
 }
@@ -60,6 +61,7 @@ const decodeDisplayText = (value?: string) => {
 export const Contacts: React.FC<ContactsProps> = ({
   contacts,
   onFetchDetailsAutomated,
+  onInvoiceBuyer,
   onOpenExport,
   refreshData,
 }) => {
@@ -670,6 +672,8 @@ export const Contacts: React.FC<ContactsProps> = ({
                       {/* Action Buttons */}
                       <td className="px-3.5 py-2.5 text-center">
                         <div className="flex flex-col items-center space-y-1.5">
+                          {onInvoiceBuyer && <button className="text-xs text-emerald-400 hover:underline"
+                            onClick={() => onInvoiceBuyer(contact.company_name)}>Invoice as buyer</button>}
                           <button
                             onClick={() => handleFetchDetails(contact.company_name, contact.id, false)}
                             disabled={fetchingDetailsId === contact.id || !researchAvailable}

@@ -3,14 +3,14 @@ import { ParsedFile, CompanyContact, EdgeViewReport, ActiveTab } from '../types'
 import { ToastMessage } from '../components/Toast';
 import { safeFetchJson, fetchAllFileRows } from '../utils/safeFetch';
 import { GlobalExportPayload } from '../components/GlobalExportModal';
-import { InvoiceBuilder } from '../components/InvoiceBuilder';
+import type { InvoiceDraft } from '../components/InvoiceBuilder';
 
 export function useAppStore() {
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => localStorage.getItem('edgeview_sidebarOpen') !== 'false');
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
   const [exportPayload, setExportPayload] = useState<GlobalExportPayload | null>(null);
   const [invoiceModalOpen, setInvoiceModalOpen] = useState<boolean>(false);
-  const [invoiceDraft, setInvoiceDraft] = useState<Record<string, any> | null>(null);
+  const [invoiceDraft, setInvoiceDraft] = useState<InvoiceDraft | null>(null);
   const [importPreviewOpen, setImportPreviewOpen] = useState<boolean>(false);
   const [importPreviewData, setImportPreviewData] = useState<any>(null);
   const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
@@ -373,7 +373,7 @@ export function useAppStore() {
     setExportPayload(null);
   };
 
-  const openInvoiceBuilder = (draft?: Record<string, any> | null) => {
+  const openInvoiceBuilder = (draft?: InvoiceDraft | null) => {
     setInvoiceDraft(draft || null);
     setInvoiceModalOpen(true);
   };

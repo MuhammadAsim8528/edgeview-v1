@@ -10,7 +10,7 @@ import { StatsTab } from './components/StatsTab';
 import { Contacts } from './components/Contacts';
 import { Reports } from './components/Reports';
 import { SettingsTabV1 as SettingsTab } from './components/SettingsTabV1';
-import { InvoiceBuilder, InvoiceDraft } from './components/InvoiceBuilder';
+import { InvoiceBuilder, InvoiceDraft, invoiceFromRow } from './components/InvoiceBuilder';
 import { ImportPreview } from './components/ImportPreview';
 import { ToastContainer } from './components/Toast';
 import { GlobalExportModal } from './components/GlobalExportModal';
@@ -151,7 +151,7 @@ export default function App() {
                     onSaveToHistory={store.saveCurrentFileToHistory}
                     onOpenExport={store.openGlobalExport}
                     onOpenInvoice={(row) => {
-                      store.openInvoiceBuilder(row);
+                      store.openInvoiceBuilder(invoiceFromRow(row));
                     }}
                   />
                 </ErrorBoundary>
@@ -261,6 +261,7 @@ export default function App() {
               <div className="max-w-7xl mx-auto">
                 <ErrorBoundary fallbackTitle="Contacts Tab Error" onReset={store.refreshData}>
                   <Contacts
+                    onInvoiceBuyer={name => store.openInvoiceBuilder(invoiceFromRow({ Buyer: name }))}
                     contacts={store.contacts || []}
                     onFetchDetailsAutomated={store.enrichCompanyAutomated}
                     onOpenExport={store.openGlobalExport}
@@ -295,30 +296,9 @@ export default function App() {
             )}
 
             {store.activeTab === 'invoice' && (
-              <div className="max-w-7xl mx-auto">
-                <ErrorBoundary fallbackTitle="Invoice Builder Error">
-                  <div className="p-4">
-                    <InvoiceBuilder
-                      isOpen={store.invoiceModalOpen}
-                      onClose={store.closeInvoiceBuilder}
-                      initialRecord={null}
-                      onExport={(draft) => {
-                        store.closeInvoiceBuilder();
-                        const invoiceExport = buildInvoiceExportPayload(draft);
-                        store.openGlobalExport({
-                          dataset: 'invoice',
-                          title: `Invoice_${draft.invoiceNumber}`,
-                          records: invoiceExport.records,
-                          columns: invoiceExport.columns,
-                          filenamePrefix: `EdgeView_Invoice_${draft.invoiceNumber}`,
-                          format: 'pdf',
-                        });
-                        store.showToast('Invoice draft ready for PDF/DOCX export.', 'info');
-                      }}
-                    />
-                  </div>
-                </ErrorBoundary>
-              </div>
+              <button className="m-6 rounded bg-emerald-700 px-4 py-2 text-white" onClick={() => store.openInvoiceBuilder()}>
+                Create invoice draft
+              </button>
             )}
 
             {store.activeTab === 'import-preview' && (
@@ -372,10 +352,10 @@ export default function App() {
 
       {/* Invoice Builder Modal (per-record action) */}
       <ErrorBoundary fallbackTitle="Invoice Builder Modal Error">
-        <InvoiceBuilder
+        {store.invoiceModalOpen && <InvoiceBuilder
           isOpen={store.invoiceModalOpen}
           onClose={store.closeInvoiceBuilder}
-          initialRecord={null}
+          initialDraft={store.invoiceDraft}
           onExport={(draft) => {
             store.closeInvoiceBuilder();
             const invoiceExport = buildInvoiceExportPayload(draft);
@@ -389,7 +369,7 @@ export default function App() {
             });
             store.showToast('Invoice draft ready for PDF/DOCX export.', 'info');
           }}
-        />
+        />}
       </ErrorBoundary>
     </div>
   );
