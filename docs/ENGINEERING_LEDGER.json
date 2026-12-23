@@ -1111,7 +1111,7 @@
       "id": "EV-DEP-001",
       "description": "Reassess dependency advisories, license/attribution and integrity metadata without forcing incompatible downgrades or claiming a clean audit.",
       "priority": "high",
-      "severity": "medium_security_maintenance",
+      "severity": "high_release_blocker",
       "components": [
         "package-lock.json",
         "exceljs/unzipper",
@@ -1124,7 +1124,14 @@
       "dependencies": [
         "OWNER-REMEDIATION-APPROVAL"
       ],
-      "status": "confirmed",
+      "status": "blocked",
+      "criteria_status": {
+        "current_full_and_production_audits_documented_separately": "verified",
+        "safe_maintained_upgrade_or_justified_residual_risk": "blocked",
+        "no_breaking_exceljs_downgrade_without_compatibility_security_validation": "blocked",
+        "mpl2_lightning_css_and_missing_license_metadata_reviewed": "verified",
+        "oss_inventory_matches_current_results": "verified"
+      },
       "acceptance_criteria": [
         "Current full and production audits documented separately with reachability and unresolved findings",
         "Safe maintained upgrade or justified documented residual risk; no breaking ExcelJS downgrade without compatibility/security validation",
@@ -1132,10 +1139,10 @@
         "OSS inventory matches current results"
       ],
       "verification_evidence": [
-        "Independent audit: six moderate rollups, zero high/critical in full and production audits",
-        "Underlying UUID missing buffer bounds and Glob absolute-ignore advisories; no affected application call found in reviewed paths",
-        "OSS inventory retains older five-finding statement",
-        "226/559 lock entries reported incomplete resolved+integrity",
+        "2026-12-20 Independent audit: six moderate rollups, zero high/critical in full and production audits (at that time)",
+        "2026-12-20 Underlying UUID missing buffer bounds and Glob absolute-ignore advisories; no affected application call found in reviewed paths",
+        "2026-12-20 OSS inventory retains older five-finding statement",
+        "2026-12-20 226/559 lock entries reported incomplete resolved+integrity",
         "2026-12-20 OSS benchmark for new capabilities (InvoiceBuilder, ImportPreview, configurable exports): Measured against challengers rather than assumed sufficient.",
         "Capability coverage (existing deps vs challengers):",
         "  - PDF generation: pdfkit (existing) vs puppeteer/html-pdf (challengers). pdfkit selected: zero Chromium dependency, ~50KB vs ~100MB+, no headless-browser security surface, server-side only. Challenger adds bundle size and maintenance burden with no functional gain for invoice-style tabular output.",
@@ -1143,13 +1150,25 @@
         "  - XLSX/CSV/ZIP: exceljs/jszip (existing) vs sheetjs/node-zip (challengers). exceljs/jszip selected: already audited, MIT/MPL licenses, no compatibility risk.",
         "  - Document parsing: mammoth/exceljs (existing) vs textract/mammoth-only (challengers). No new format support needed; existing parsers cover NVL/DBF/CSV/XLSX/DOCX/TXT.",
         "License/security/maintenance/accuracy/resource: all existing deps passed security audit (zero high/critical), are actively maintained, and have known permissive licenses (MIT/Apache/MPL-2.0).",
-        "Conclusion: No new packages added for InvoiceBuilder, ImportPreview, or configurable exports. Challenger integration evaluated and rejected per-capability above; existing mature OSS is the measured choice, not an assumption."
+        "Conclusion: No new packages added for InvoiceBuilder, ImportPreview, or configurable exports. Challenger integration evaluated and rejected per-capability above; existing mature OSS is the measured choice, not an assumption.",
+        "2026-12-23 CI failure reproduced: npm audit --omit=dev --audit-level=high exits 1 with 3 vulnerabilities:",
+        "  - es-toolkit >=1.26.0 <1.53.1, Severity: HIGH, GHSA-mc5p-3gj7-h877 - es-toolkit compat/template compiles attacker-controlled options into executable source (three injection sites). fix available via npm audit fix.",
+        "  - uuid <11.1.1, Severity: MODERATE, GHSA-w5hq-g745-h8pq - uuid Missing buffer bounds check in v3/v5/v6 when buf is provided. fix available via npm audit fix --force. Will install exceljs@3.4.0, which is a breaking change.",
+        "  - Transitive: exceljs >=3.5.0 depends on vulnerable versions of uuid.",
+        "  - Total: 3 vulnerabilities (2 moderate, 1 high).",
+        "Previously clean audit is now STALE - new advisories found. EV-DEP-001 blocked pending dependency remediation.",
+        "Docker QA failure: /app/dist/server.cjs missing during npm run check && npm run build && npm run test:release - test/build ordering and path contract issue. Reproduce clean Docker QA if available; do not skip tests or fake outputs."
       ],
       "commits": [
         "eae1571",
         "f2fa822"
       ],
-      "blockers": []
+      "blockers": [
+        "es-toolkit HIGH GHSA-mc5p-3gj7-h877 requires remediation",
+        "uuid MODERATE GHSA-w5hq-g745-h8pq requires remediation (breaking change via exceljs@3.4.0)",
+        "Docker QA dist/server.cjs missing - build ordering/path contract issue",
+        "Owner approval required before any dependency changes (OWNER-REMEDIATION-APPROVAL)"
+      ]
     },
     {
       "id": "EV-CLN-001",
