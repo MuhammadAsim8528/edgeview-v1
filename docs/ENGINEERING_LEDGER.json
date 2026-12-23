@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 23,
+  "revision": 24,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-23T05:22:18.795Z",
+  "updated_at": "2026-12-23T05:30:20.670Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -378,11 +378,13 @@
         "2026-12-20 Reproduced immediate stop/resume returning true before old worker drained. Fixed ownership and cancellation checks around retries, projection and completion. scripts/job-lifecycle.test.mjs passed 9.065 s with Node experimental module mocks: duplicate start, delayed result discarded after stop, no cancelled retry/profile mutation, resume with exactly 3 attempts, interrupted SQL reopen to PAUSED/pending and completed count retained. In-flight provider transport itself is not aborted.",
         "2026-12-20 /root/runtime_qa backend: git show 1d218f6 -- server/job_manager.ts scripts/job-lifecycle.test.mjs and git show 1d218f6:server/job_manager.ts (filtered). Found early ownership release and manual-stop precedence. Lead reproduced before fix: overlapping restart returned true after injected checkpoint rejection. node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs exit 0 in 9.939s including gated sibling, stop during automatic pause, bounded retries, DB reopen. Synthetic checkpoint error expected.",
         "2026-12-20 Additional synthetic lifecycle checks: cancellation during backoff prevents dispatch of retry, leaves completed count zero and STOPPED after reopen. Permanent invalid-configuration error produces one attempt and failed company state retained after reopen. Node 24 experimental module mocks only in QA.",
-        "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 1 blocker remains (Owner personal acceptance and explicit production-data cutover remain separate gates)"
+        "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 1 blocker remains (Owner personal acceptance and explicit production-data cutover remain separate gates)",
+        "82ce7eb node --import tsx server/tests/runtime_capability_recovery.test.ts passed pending-request coalescing, last-subscriber cancellation, hidden 30s cadence, teardown, timeout and recovery. Release smoke passed diagnostic allowlists for app, database, provider, capability, log and job fields. QA health self-fetch explicitly allowed, other network destinations blocked."
       ],
       "commits": [
         "8ebd824 latest QA build",
-        "1d218f6"
+        "1d218f6",
+        "82ce7eb"
       ],
       "blockers": [
         "Owner personal acceptance and explicit production-data cutover remain separate gates"
@@ -457,7 +459,8 @@
         "provider investigation ses_d6d4d3270ffeaYOflU54HfYND0",
         "2026-12-20 batch (commit 2d14dd1): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock (server/tests/fixtures/provider-transport-mock.mjs) loaded into the isolated server child process via --import. The mock answers only an allowlisted provider-test host set and throws on any other outbound URL, so the run makes zero external calls and touches no paid service. Captured child-process requests verify NVIDIA/GROQ primary dispatch, fallback isolation, disabled-Groq suppression and masked settings persistence. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
         "Owner reports NVIDIA, Groq, Serper and Hunter configured in isolated QA at http://127.0.0.1:3903/; prior masked settings indicated all present/enabled with NVIDIA primary. This is masked configured state only — NOT verified authentication or quota. No real provider request made in this offline batch.",
-        "2026-12-20 independent rerun supersedes earlier fetch-only assurance. Original three routing cases passed in 4.820 s under an added guard but triggered three blocked DNS lookups outside fetch. No historical HTTP delivery, billing or unintended paid provider dispatch established. Guarded fixture now verifies child PID, suppresses external DNS and TCP, omits authorization capture and injects synthetic HTTP 400. Four cases in 2.117 s and rebuilt rerun 2.142 s: NVIDIA, Groq, NVIDIA with Groq disabled, NVIDIA then Groq. Per rerun 5 mock chats, 16 mock Serper, 4 synthetic DNS, zero unexpected fetch/DNS/socket events. No live credentials or external provider traffic. 3903 previously located, masked state only."
+        "2026-12-20 independent rerun supersedes earlier fetch-only assurance. Original three routing cases passed in 4.820 s under an added guard but triggered three blocked DNS lookups outside fetch. No historical HTTP delivery, billing or unintended paid provider dispatch established. Guarded fixture now verifies child PID, suppresses external DNS and TCP, omits authorization capture and injects synthetic HTTP 400. Four cases in 2.117 s and rebuilt rerun 2.142 s: NVIDIA, Groq, NVIDIA with Groq disabled, NVIDIA then Groq. Per rerun 5 mock chats, 16 mock Serper, 4 synthetic DNS, zero unexpected fetch/DNS/socket events. No live credentials or external provider traffic. 3903 previously located, masked state only.",
+        "node scripts/provider-routing-acceptance.test.mjs passed built child request-log assertions with synthetic DNS and socket/fetch deny rules. No live provider health inferred."
       ],
       "commits": [
         "f2fa822",
@@ -1061,7 +1064,8 @@
         "Archived package gitCommit null; internal 134-file manifest valid, no publisher signature",
         "226/559 lock entries reported missing complete resolved+integrity metadata",
         "Current local running build fc080741…05bd6 is a different verified build observation, not a contradiction of audit's clean build",
-        "2026-12-23 CI failure: Docker QA job failed - dist/server.cjs missing during npm run check && npm run build && npm run test:release - test/build ordering and path contract issue, reproduce clean Linux Docker QA if available, do not skip tests or fake outputs"
+        "2026-12-23 CI failure: Docker QA job failed - dist/server.cjs missing during npm run check && npm run build && npm run test:release - test/build ordering and path contract issue, reproduce clean Linux Docker QA if available, do not skip tests or fake outputs",
+        "2026-12-23 clean Windows scratch npm ci --ignore-scripts --no-audit --no-fund --prefer-offline installed 458 packages. check, build, test:release:runtime, package:windows and verify:package exited 0 (150 files). 82ce7eb source passed typecheck, lint, test:v1, build, test:release. Release graph 52 backend and 39 frontend files, zero retired inputs. Local legacy archive not verified."
       ],
       "commits": [
         "f2fa822 contains limitation"
@@ -1111,7 +1115,8 @@
         "2026-12-20 Lead npm run gates passed at backend change, seconds: build 6.441, test:release 10.003 (2), typecheck 8.286, lint 6.269, test:v1 16.479 (17), package:windows 3.751, verify:package 0.957 (144 files). Synthetic http://127.0.0.1:3922 build 4efa883601ce538485c39eba6b6f120fd54b76ec8bace9e06473dbf7aa4d1ff3 built from 4410c10 with pending backend changes. Subsequent fixture-only changes independently tested. No previous QA port modified.",
         "2026-12-20 Lead Codex gpt-6.3-astra low, no paid audit agents. Windows CI offline gate wiring. Local PyYAML comparison confirmed exactly four new steps, routing after build, all prior steps and permissions unchanged. Executed locally: node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs 11.709s; node --import tsx scripts/docx-xml.test.mjs 0.601s (24 parts); python -B scripts/protected_reference.py --test-headers 0.172s (4 synthetic checks, no dataset); node scripts/provider-routing-acceptance.test.mjs 2.217s (mocked built child). All exit 0. No hosted jobs, push, deployment or live calls. No AWS or application-provider usage, estimated incremental provider spend USD 0, billing not queried; ChatGPT token/charge figures unavailable.",
         "2026-12-20 PDF release gates npm run seconds: typecheck 6.897, lint 4.929, test:v1 10.704 (17 scripts), build 5.857, test:release 8.329 (2), package:windows 3.035, verify:package 0.705 (144 files). All passed. Synthetic http://127.0.0.1:3923 PID 1732 build 546dec2707a6f88abd248f3eae2205e8c159f66f3af62daed359f62f70cab66a (fa95c8c plus changes committed as 93c8205). Python urllib loopback POST /api/export and PyMuPDF verified 2 pages, 120 descriptions, single final marker preceding next row. Hosted CI not run.",
-        "Temporary sample-only QA http://127.0.0.1:3923 with separate config, JSON, SQLite and runs, minimal environment and outbound socket guard. HTTP 200 for /, health, missing file (empty array) and nonexistent summary. Recheck listener in future sessions."
+        "Temporary sample-only QA http://127.0.0.1:3923 with separate config, JSON, SQLite and runs, minimal environment and outbound socket guard. HTTP 200 for /, health, missing file (empty array) and nonexistent summary. Recheck listener in future sessions.",
+        "2026-12-23 rechecked isolated 127.0.0.1:3923 after 82ce7eb source rebuild. HTTP 200 for /, health, diagnostics bundle, nonexistent country summary and missing file scope returning []. No browser or live data acceptance inferred."
       ],
       "commits": [
         "f2fa822 contains gap",
