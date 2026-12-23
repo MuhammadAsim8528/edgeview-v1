@@ -65,11 +65,41 @@ for (const m of none) {
 
 console.log('PASS field mapping suggestions: exact high, alias medium, none low');
 
-// Candidates include every matching column.
+// Candidates include every matching column (no collapse on duplicates).
 const multi = suggestFieldMappings(['Country', 'country', 'ORIGIN']);
 assert.equal(multi[2].field, 'Country');
-// indexOf resolves each alias to the first matching column, so case-duplicate
-// columns collapse to their first occurrence.
-assert.deepEqual(multi[2].candidates, ['Country', 'ORIGIN']);
+// All case-duplicate columns are preserved as candidates; ambiguity => low confidence.
+assert.deepEqual(multi[2].candidates, ['Country', 'country', 'ORIGIN']);
+assert.equal(multi[2].confidence, 'low');
+assert.equal(multi[2].suggestedColumn, 'Country');
+
+// Whitespace-normalized discovery without changing raw labels.
+const spaced = suggestFieldMappings(['  Importer  ', '  Country  ']);
+assert.equal(spaced[1].field, 'Importer');
+assert.equal(spaced[1].suggestedColumn, '  Importer  ');
+assert.equal(spaced[1].confidence, 'high');
+assert.equal(spaced[1].candidates.length, 1);
+assert.equal(spaced[2].field, 'Country');
+assert.equal(spaced[2].suggestedColumn, '  Country  ');
+assert.equal(spaced[2].confidence, 'high');
+
+// Unqualified amount column does not auto-map to Total FC (USD) unless an exact alias matches.
+const unqualified = suggestFieldMappings(['Invoice_Value', 'Currency']);
+assert.equal(unqualified[5].field, 'Total FC (USD)');
+assert.equal(unqualified[5].suggestedColumn, 'Invoice_Value');
+assert.equal(unqualified[5].confidence, 'medium');
+assert.equal(unqualified[5].candidates.length, 1);
+assert.equal(unqualified[5].candidates[0], 'Invoice_Value');
+assert.equal(unqualified[2].field, 'Country');
+assert.equal(unqualified[2].suggestedColumn, null);
+assert.equal(unqualified[2].confidence, 'low');
+assert.deepEqual(unqualified[2].candidates, []);
+
+// Distinct origin/destination: both are candidates for Country, ambiguity => low confidence.
+const originDest = suggestFieldMappings(['origin_country', 'destination_country']);
+assert.equal(originDest[2].field, 'Country');
+assert.deepEqual(originDest[2].candidates, ['origin_country', 'destination_country']);
+assert.equal(originDest[2].confidence, 'low');
+assert.equal(originDest[2].suggestedColumn, 'origin_country');
 
 console.log('PASS import preview helpers: encoding detection and field mapping suggestions');

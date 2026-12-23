@@ -307,25 +307,36 @@ export function suggestFieldMappings(columns: string[]): Array<{ field: string; 
   const standardFields: Array<{ field: string; aliases: string[] }> = [
     { field: 'Date', aliases: ['date', 'be_date', 'be_date_1', 'be_dt', 'ship_date', 'shipment_date'] },
     { field: 'Importer', aliases: ['importer', 'importer_name', 'buyer_name', 'buyer', 'consignee'] },
-    { field: 'Country', aliases: ['country', 'country_name', 'origin', 'origin_country'] },
+    { field: 'Country', aliases: ['country', 'country_name', 'origin', 'origin_country', 'destination_country'] },
     { field: 'Exporter', aliases: ['exporter', 'exporter_name', 'supplier_name', 'supplier', 'seller'] },
     { field: 'Item', aliases: ['item', 'item_name', 'product_name', 'goods_description'] },
     { field: 'Total FC (USD)', aliases: ['tot_fc', 'total_fc_usd', 'total_value_usd', 'invoice_value'] },
   ];
-  const colLower = columns.map(c => c.toLowerCase());
+  // Whitespace-normalized lowercase column names for discovery without changing raw labels.
+  const colLower = columns.map(c => c.trim().toLowerCase());
   return standardFields.map(({ field, aliases }) => {
     const candidates: string[] = [];
     let suggestedColumn: string | null = null;
     let confidence: 'high' | 'medium' | 'low' = 'low';
-    for (const alias of aliases) {
-      const idx = colLower.indexOf(alias.toLowerCase());
-      if (idx !== -1) {
-        candidates.push(columns[idx]);
+    const fieldLower = field.toLowerCase();
+    for (let i = 0; i < colLower.length; i++) {
+      const col = colLower[i];
+      const isExactMatch = col === fieldLower;
+      const isAliasMatch = aliases.some(a => a.toLowerCase() === col);
+      if (isExactMatch || isAliasMatch) {
+        candidates.push(columns[i]);
         if (suggestedColumn === null) {
-          suggestedColumn = columns[idx];
-          confidence = alias.toLowerCase() === field.toLowerCase() ? 'high' : 'medium';
+          suggestedColumn = columns[i];
+          // Exact name match = high confidence; alias match = medium.
+          // Multiple candidates for the same field => ambiguity => downgrade.
+          confidence = isExactMatch ? 'high' : 'medium';
         }
       }
+    }
+    // Ambiguity: more than one candidate for the same target field means the
+    // suggestion cannot be relied upon without manual confirmation.
+    if (candidates.length > 1) {
+      confidence = 'low';
     }
     return { field, suggestedColumn, confidence, candidates };
   });

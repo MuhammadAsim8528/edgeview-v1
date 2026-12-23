@@ -330,8 +330,17 @@ export default function App() {
                         previewData={store.importPreviewData}
                         onConfirm={async (params) => {
                           store.closeImportPreview();
-                          await store.uploadFile(params.file);
-                          store.showToast(`Imported ${params.file.name}`, 'success');
+                          try {
+                            await store.uploadFile(
+                              params.file,
+                              params.fieldMappings,
+                              params.selectedRowIndexes,
+                              params.displayLabels,
+                            );
+                            store.showToast(`Imported ${params.file.name}`, 'success');
+                          } catch (err: any) {
+                            store.showToast(err?.message || `Failed to import ${params.file.name}`, 'error');
+                          }
                         }}
                       />
                     ) : (

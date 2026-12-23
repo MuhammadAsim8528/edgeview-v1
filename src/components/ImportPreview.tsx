@@ -117,7 +117,7 @@ export const ImportPreview: React.FC<ImportPreviewProps> = ({
     setError(null);
     try {
       if (onConfirm) {
-        onConfirm({
+        await onConfirm({
           file,
           fieldMappings: mappings,
           selectedRowIndexes,
