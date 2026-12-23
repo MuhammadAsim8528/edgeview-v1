@@ -38,6 +38,7 @@ import {
 } from './server/settings';
 import { processExportRequest, transformFullDatasetRecords, FULL_DATASET_COLUMNS, generateCsvData, generateXlsxWorkbook, contactReportColumns, flattenContactReportRows } from './server/export_manager';
 import { buildContactReport } from './server/contact_report_model';
+import { cleanMarkdown } from './server/docx_report';
 import { ExportValidationError } from './server/export_validation';
 import { getSafeContentDisposition, getSafeAsciiHeaderValue } from './server/utils/header_encoder';
 import { getBackendLockPath, getProjectRoot, getSqlitePath, isTestProcess } from './server/db_paths';
@@ -1746,14 +1747,6 @@ app.all(['/api/export/report', '/api/export/docx', '/api/export/pdf'], async (re
     // Build the trade index ONCE (single pass over the dataset) so that every
     // importer/exporter below resolves its history in O(1).
     const tradeIndex = await TradeRelationshipResolver.buildTradeIndex();
-
-    const cleanMarkdown = (text: string | null | undefined): string => {
-      if (!text) return '';
-      let s = String(text).trim();
-      s = s.replace(/\[([^\]]+)\]\((?:mailto:)?(?:https?:\/\/[^\)]+|[^\)]+)\)/gi, '$1');
-      s = s.replace(/[\*_`~]/g, '');
-      return s.trim();
-    };
 
     // Build normalized reports (once each) from the pre-built trade index so that
     // CSV/XLSX/PDF/DOCX all share the exact same logical directory structure.
