@@ -241,7 +241,16 @@
         "EV-EXP-001",
         "EV-ID-001"
       ],
-      "status": "verified",
+      "status": "verification_pending",
+      "criteria_status": {
+        "original_files_hashed_unchanged_isolated_QA_copy_imported": "verified",
+        "independent_Python_byte_first_DBF_oracle_validates_all_rows_fields_cells": "verified",
+        "stable_source_row_identity_preserves_dataset_SHA256_physical_index_record_hash_duplicate": "verified",
+        "every_source_field_reconciles_documented_normalization": "verified",
+        "raw_and_grouped_views_exports_reconcile_separately_contributing_raw_IDs": "verified",
+        "BE_LINK_BE_DATE_QTY_UNT_history_loss_omitted_HS_Code_corrected_deterministic": "verified",
+        "durable_redacted_repeatable_reconciliation_report_before_local_acceptance": "verified"
+      },
       "acceptance_criteria": [
         "Original files hashed and unchanged; only isolated QA copy imported",
         "Independent Python byte-first DBF oracle validates all 17,612 rows, 41 physical fields, 722,092 cells, encoding/control bytes and duplicate occurrences",
@@ -267,7 +276,8 @@
         "Lossless /api/files/:id/source-export verified exact original 15,095,093 DBF bytes and manifest; six-column presentation export remains separately labeled",
         "UI source+provenance download available when immutable bytes exist; no provider calls or live mutation",
         "2026-12-20 Independent protected-copy rerun: original and scratch before/after SHA256 c85ba4919de8c9a615274183231fdcb713cb617cd6fb2623aa95f586344b4276. No HTTP or provider use. Python DBF oracle vs in-process app, 17612 rows, 41 fields, 722092 cells, 789 duplicate occurrences, 140896 numeric blanks. Zero cell, ID, order, manifest, date, alias, FC-bucket Decimal total, contributor or partition differences. Preserved bytes matched. Raw and grouped presentation CSV parsed independently, zero roundtrip/text/rounded amount differences. CP1252 semantics remain provisional. Disposable Python SQLite backup compared reference records, not app recovery.",
-        "2026-12-20 /root/data_qa reviewed only source with rg -n \"time|elapsed|count|assert|equal|match|pass|sample|hash|limit\" scripts/protected_reference.py scripts/protected-reconciliation.mjs scripts/dbf_source_oracle.py and Get-Content scripts/protected-reconciliation.mjs; Get-Content scripts/protected_reference.py | Select-Object -Last 16. Found omission risk in self-derived CSV headers. Lead pinned six-column order and two projections. python -B scripts/protected_reference.py --test-headers passed 4 cases; node --import tsx scripts/protected-reconciliation.mjs on previously protected copy passed 17612 rows/6876 groups/722092 cells, zero CSV schema, text, amount and row differences, copy unchanged. Sanitized counts only."
+        "2026-12-20 /root/data_qa reviewed only source with rg -n \"time|elapsed|count|assert|equal|match|pass|sample|hash|limit\" scripts/protected_reference.py scripts/protected-reconciliation.mjs scripts/dbf_source_oracle.py and Get-Content scripts/protected-reconciliation.mjs; Get-Content scripts/protected_reference.py | Select-Object -Last 16. Found omission risk in self-derived CSV headers. Lead pinned six-column order and two projections. python -B scripts/protected_reference.py --test-headers passed 4 cases; node --import tsx scripts/protected-reconciliation.mjs on previously protected copy passed 17612 rows/6876 groups/722092 cells, zero CSV schema, text, amount and row differences, copy unchanged. Sanitized counts only.",
+        "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 6 blockers remain (scope limited to isolated deletion-free expconfig.nvl, USD/currency semantics need codebook, grouped shipments ambiguous under EV-GRP-001, six-column CSV is presentation only, blank-vs-zero projection, encoding provenance provisional)"
       ],
       "commits": [
         "2940b13 feat: reconcile imported trade records with source evidence",
@@ -338,7 +348,14 @@
       "dependencies": [
         "EV-GOV-001"
       ],
-      "status": "verified",
+      "status": "verification_pending",
+      "criteria_status": {
+        "existing_production_build_serves_loopback_only": "verified",
+        "correct_repository_and_build_identity": "verified",
+        "dataset_and_operational_database_health_ok": "verified",
+        "no_rebuild_provider_test_or_business_data_mutation_during_setup": "verified",
+        "owner_acceptance_feedback_captured_after_personal_workflows": "not_run"
+      },
       "acceptance_criteria": [
         "Existing production build serves loopback only",
         "Correct repository and build identity",
@@ -351,12 +368,12 @@
         "Owner acceptance feedback remains to be captured in this ledger after personal workflows",
         "2026-12-20 Reproduced immediate stop/resume returning true before old worker drained. Fixed ownership and cancellation checks around retries, projection and completion. scripts/job-lifecycle.test.mjs passed 9.065 s with Node experimental module mocks: duplicate start, delayed result discarded after stop, no cancelled retry/profile mutation, resume with exactly 3 attempts, interrupted SQL reopen to PAUSED/pending and completed count retained. In-flight provider transport itself is not aborted.",
         "2026-12-20 /root/runtime_qa backend: git show 1d218f6 -- server/job_manager.ts scripts/job-lifecycle.test.mjs and git show 1d218f6:server/job_manager.ts (filtered). Found early ownership release and manual-stop precedence. Lead reproduced before fix: overlapping restart returned true after injected checkpoint rejection. node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs exit 0 in 9.939s including gated sibling, stop during automatic pause, bounded retries, DB reopen. Synthetic checkpoint error expected.",
-        "2026-12-20 Additional synthetic lifecycle checks: cancellation during backoff prevents dispatch of retry, leaves completed count zero and STOPPED after reopen. Permanent invalid-configuration error produces one attempt and failed company state retained after reopen. Node 24 experimental module mocks only in QA."
+        "2026-12-20 Additional synthetic lifecycle checks: cancellation during backoff prevents dispatch of retry, leaves completed count zero and STOPPED after reopen. Permanent invalid-configuration error produces one attempt and failed company state retained after reopen. Node 24 experimental module mocks only in QA.",
+        "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 1 blocker remains (Owner personal acceptance and explicit production-data cutover remain separate gates)"
       ],
       "commits": [
         "8ebd824 latest QA build",
-        "1d218f6",
-        "4d029a9"
+        "1d218f6"
       ],
       "blockers": [
         "Owner personal acceptance and explicit production-data cutover remain separate gates"
@@ -457,7 +474,13 @@
       ],
       "assignee": "Engineering lead",
       "dependencies": [],
-      "status": "verified",
+      "status": "verification_pending",
+      "criteria_status": {
+        "installed_tools_and_official_delegation_docs_checked": "verified",
+        "native_agents_actually_execute_and_return_evidence": "verified",
+        "requested_Bedrock_Qwen_path_verified_by_completed_bounded_task": "verified",
+        "resource_usage_and_unknown_costs_quotas_stated_honestly": "not_run"
+      },
       "acceptance_criteria": [
         "Installed tools and official delegation docs checked",
         "Native agents actually execute and return evidence",
@@ -472,7 +495,8 @@
         "current Kimi model is amazon-bedrock/global.moonshotai.kimi-k3.1; no inference of unlimited access or zero actual billing",
         "2026-12-20 Lead /root Codex gpt-6.3-astra low sole writer. Three native read-only reviewers, same inherited model and effort, 4 bounded assignments with no data or runtime access. T3 orchestrator_capabilities reported Codex; codex login status confirmed ChatGPT login. Estimated incremental AWS/application spend USD 0; actual invocations 0 for both, no billed statement queried. Agent token counts, remaining ChatGPT allowance and estimated/actual model charges unavailable. No Bedrock call or automatic fallback. Historical assignee strings are retained for attribution, not current model claims.",
         "2026-12-20 DEC-006: AWS audit authorization declined. Bedrock inactive, paid audit ceiling USD 0. No account lookup or billing action needed for ongoing offline work.",
-        "2026-12-20 One concurrent reviewer, existing /root/ui_release_qa, inherited Codex gpt-6.3-astra low via ChatGPT login. Lead /root same model sole writer. Reviewer inspected git show fa95c8c:server/pdf_report.ts with PowerShell line filtering and Select-Object -Skip 275 -First 100, plus git show fa95c8c:server/tests/contact_directory_pdf_pagination.test.ts. Predicted continuation overlap. No reviewer runtime/data access. Lead independently rendered synthetic PDFs while investigating generic exports. Estimated AWS/application spend USD 0, actual calls 0. ChatGPT usage and actual billing unavailable."
+        "2026-12-20 One concurrent reviewer, existing /root/ui_release_qa, inherited Codex gpt-6.3-astra low via ChatGPT login. Lead /root same model sole writer. Reviewer inspected git show fa95c8c:server/pdf_report.ts with PowerShell line filtering and Select-Object -Skip 275 -First 100, plus git show fa95c8c:server/tests/contact_directory_pdf_pagination.test.ts. Predicted continuation overlap. No reviewer runtime/data access. Lead independently rendered synthetic PDFs while investigating generic exports. Estimated AWS/application spend USD 0, actual calls 0. ChatGPT usage and actual billing unavailable.",
+        "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 1 blocker remains (No provider dashboard quota/billing verification; OpenCode stats query showed zero sessions for its local filter and is not evidence of no charges)"
       ],
       "commits": [],
       "blockers": [
@@ -494,7 +518,20 @@
       "dependencies": [
         "OWNER-REMEDIATION-APPROVAL"
       ],
-      "status": "verified",
+      "status": "verification_pending",
+      "criteria_status": {
+        "raw_line_and_grouped_export_contracts_explicitly_defined": "verified",
+        "grouped_Tea_Rice_example_preserves_both_items_value_100": "verified",
+        "displayed_rows_selected_scope_parsed_content_agree_every_format": "verified",
+        "regression_covers_combined_raw_export_cases_pagination_malformed_data": "verified",
+        "configurable_exports_country_grouping_alphabetical_ordering": "verified",
+        "within_country_alphabetical_importer_ordering": "verified",
+        "country_company_record_selection": "verified",
+        "substring_search": "verified",
+        "exact_match_filters": "verified",
+        "custom_column_projection": "verified",
+        "all_filtered_matches_beyond_pagination_page": "verified"
+      },
       "acceptance_criteria": [
         "Raw-line and grouped export contracts explicitly defined",
         "Grouped Tea,Rice example preserves both items and value 100, not Tea/40",
@@ -512,7 +549,8 @@
         "2026-12-20 Reproduced malformed document XML in browser ZIP and new strict release assertion 1:818. Fixed shared spacing attributes, XML-invalid characters and double escaping. Direct dev dependency saxes 5.0.1 already in lock via ExcelJS. Three synthetic DOCX variants, all 24 XML/relationship parts passed in 0.806 s. Rebuilt browser ZIP 27066 bytes CRC pass, generic DOCX 8 valid parts/61 items, XLSX 10 valid parts/62 rows, unchanged CSV checksum, PDF 3 pages with 31 Alpha and 30 Beta items. Visual Office layout not asserted.",
         "2026-12-20 /root/ui_release_qa UI and release review: git show 4410c10 -- src/components/GlobalExportModal.tsx; git show c9381b4 --stat; git show c9381b4 -- scripts server/docx_stream.ts. Empty country section and unasserted spacing identified. Lead node --import tsx scripts/docx-xml.test.mjs passed 3 containers/24 parts with ampersand heading and before/after spacing.",
         "2026-12-20 Lead reproduced directory overlap on page 2 with a 100-repeat synthetic name (200 tokens instead of 100, end marker twice), and generic PDF truncation (120 repeated descriptions, missing final marker). Fixed numbered continuation, footer clearance and measured wrapping with page splitting. node --import tsx server/tests/contact_directory_pdf_pagination.test.ts passed in 2.216s, three 2-page cases including unbroken token. Added Windows CI step. PyMuPDF rendered all four pages of long-name and long-product probes, no out-of-page words; affected regions visually inspected before and after. No general multilingual/Office readability claim.",
-        "2026-12-20 batch (commit 0185977 lineage): configurable exports added to processFullDatasetExport (server/export_manager.ts) — country grouping A→Z with within-country importer alphabetical ordering, exact-match filters, substring search across canonical fields, custom column projection, all filtered matches exported regardless of pagination. New suite server/tests/export_configurable.test.ts added to test:v1 and passes. typecheck, lint, test:v1, build all green."
+        "2026-12-20 batch (commit 0185977 lineage): configurable exports added to processFullDatasetExport (server/export_manager.ts) — country grouping A→Z with within-country importer alphabetical ordering, exact-match filters, substring search across canonical fields, custom column projection, all filtered matches exported regardless of pagination. New suite server/tests/export_configurable.test.ts added to test:v1 and passes. typecheck, lint, test:v1, build all green.",
+        "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 1 blocker remains (Business aggregate semantics remain EV-GRP-001. Visual verification limited to the tested synthetic PDF cases.)"
       ],
       "commits": [
         "f1867e3585ae0165fc84c8e6d3c583355275712f fix: preserve grouped values in dataset exports",
@@ -659,7 +697,20 @@
         "OWNER-REMEDIATION-APPROVAL",
         "EV-PRV-001 for live accuracy only"
       ],
-      "status": "verified",
+      "status": "verification_pending",
+      "criteria_status": {
+        "person_and_role_separately_bound_to_exact_supporting_evidence": "verified",
+        "unsupported_designation_remains_unknown": "verified",
+        "persisted_accepted_claims_cannot_bypass_quote_chunk_source_URL_checks": "verified",
+        "evidence_UI_shows_actual_quotes_linkage_acceptance_rejection_unknown_states": "verified",
+        "synthetic_engine_to_profile_adversarial_cases_pass": "verified",
+        "historical_retention_never_upgrades_unsupported_facts": "verified",
+        "deterministic_validated_profile_projection_stable_evidence_run_result_claim_references": "not_run",
+        "field_level_source_date": "not_run",
+        "dedup_identical_facts_without_losing_supporting_sources": "not_run",
+        "unresolved_conflicting_claims_exposed": "not_run",
+        "progressive_detail_pagination": "not_run"
+      },
       "acceptance_criteria": [
         "Person and role separately bound to exact supporting evidence; unsupported designation remains unknown",
         "Persisted accepted_claims cannot bypass quote/chunk/source/URL checks",
@@ -674,7 +725,8 @@
         "Startup preserves bounded historically merged overlay and does not filter stronger facts against a weaker latest run; every new deterministic/historical projection revalidates retained accepted claims",
         "Established historical fixture proves supported designation survives weak run; normal test:v1 now includes historical/startup/contact-export suites",
         "SourceEvidenceModal displays actual quote or explicit quote-not-retained state, not unconditional Source-grounded",
-        "Typecheck, lint, all V1 suites and isolated startup/evidence tests passed"
+        "Typecheck, lint, all V1 suites and isolated startup/evidence tests passed",
+        "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 2 blockers remain (Live accuracy truthsets require secure QA provider access and authoritative independent validation; Evidence UI exposes accepted retained quotes but rejected/unknown claims remain inspectable in run workspace not every rejected claim in contact modal)"
       ],
       "commits": [
         "e6e89ff fix: require retained evidence for promoted contact claims"
@@ -699,7 +751,15 @@
       "dependencies": [
         "OWNER-REMEDIATION-APPROVAL"
       ],
-      "status": "verified",
+      "status": "verification_pending",
+      "criteria_status": {
+        "country_codes_and_names_match_complete_tokens_phrases_not_KE_IN_inside_marketing": "verified",
+        "explicitly_conflicting_foreign_address_not_promoted_as_target_company_address": "verified",
+        "aliases_preserve_originals_merge_only_with_sufficient_evidence": "verified",
+        "subsidiaries_unrelated_similar_names_remain_separate": "verified",
+        "false_positive_negative_truthsets_cover_legal_suffixes_punctuation_transliteration": "not_run",
+        "conflicting_countries_subsidiaries": "not_run"
+      },
       "acceptance_criteria": [
         "Country codes and names match complete tokens/phrases, not KE/IN inside marketing or Niger inside Nigeria",
         "Explicitly conflicting foreign address not promoted as target-company address",
@@ -712,7 +772,8 @@
         "Conflicting country locations block suffix and exact-global domain acceptance; overlapping aliases (South Sudan, Kazakhstan, Czechia) do not self-conflict",
         "Explicit foreign/mixed addresses remain unresolved in projection and hydration; ordinary state abbreviations are not country conflicts",
         "Contacts country-only queries cannot fall through to other-country company substring matches",
-        "Raw UI sort aliases include Consignee and AV_FC/DV_FC; full V1, typecheck, lint, build and release smoke passed"
+        "Raw UI sort aliases include Consignee and AV_FC/DV_FC; full V1, typecheck, lint, build and release smoke passed",
+        "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 2 blockers remain (Live identity truthsets and provider accuracy remain EV-LIVE-001; Broad multilingual/country-less city resolution is not claimed)"
       ],
       "commits": [
         "1f78258 fix: enforce country evidence boundaries and source-aware sorting"
@@ -737,7 +798,14 @@
       "dependencies": [
         "OWNER-REMEDIATION-APPROVAL"
       ],
-      "status": "verified",
+      "status": "verification_pending",
+      "criteria_status": {
+        "empty_malformed_or_non_array_existing_JSON_preserved_degraded_health_explicit_error": "verified",
+        "no_new_upload_reported_durable_when_recovery_fails": "verified",
+        "rollback_recovery_state_across_both_stores_explicit_tested_under_interruption_duplicate_hash": "verified",
+        "tests_never_mutate_production_data": "verified",
+        "migration_plan_precedes_authority_consolidation": "not_run"
+      },
       "acceptance_criteria": [
         "Empty, malformed or non-array existing JSON is preserved and produces degraded health/explicit error rather than replacement",
         "No new upload reported durable when recovery fails",
@@ -750,7 +818,8 @@
         "Health degrades and System Health displays storage warning; persistence_health_cache.test.ts proves one full read for unchanged valid data, one reread after external corruption, no repeated reads of unchanged broken data and recovery after removal",
         "Upload returns 507 PERSISTENCE_READ_FAILED with preservation/restore guidance; release test verifies original bytes",
         "Cold-start isolates dataset read failure while retaining operational contact/job recovery",
-        "Typecheck, lint, all V1 suites, build and release smoke passed"
+        "Typecheck, lint, all V1 suites, build and release smoke passed",
+        "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 2 blockers remain (Cross-store upload transaction/recovery remains EV-STORE-002; Restore/backup completeness remains EV-REC-001)"
       ],
       "commits": [
         "b1c9dbf fix: preserve unknown persistence and enforce loopback binding"
