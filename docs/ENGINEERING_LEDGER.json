@@ -248,6 +248,14 @@
       "commits": [
         "13194f5a65978e334205099fe0bd2c64e3178f45"
       ],
+      "criterion_evidence": {
+        "Legacy campaign tables removed from sqlite.ts schema (research_campaigns, research_campaign_events, research_campaign_tasks, research_campaign_sources, research_campaign_claims, research_campaign_observations, research_campaign_candidate_facts) - verified no runtime consumers": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
+        "Legacy provider fallbacks (firecrawl, tavily, exa, linkup, apify) removed from v1_engine.ts - not in V1_PROVIDER_IDS, disabled by default, no active V1 use": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
+        "Legacy provider settings (firecrawl, gemini, tavily, exa, linkup, apify api_key/enabled) removed from settings.ts - only Serper, Hunter, NVIDIA, Groq remain": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
+        "Legacy provider constants removed from credential_store.ts CREDENTIAL_FIELDS and job_manager.ts RESEARCH_PROVIDERS": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
+        "Duplicate getAllDatasetRows in stats_router.ts consolidated - preserve route-specific fields (date, invoice_no, hs_code, raw_row) in stats_router local extractRowData, use shared dataset_rows for common fields": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
+        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" }
+      },
       "candidates": [
         {
           "id": "ZOMBIE-001",
