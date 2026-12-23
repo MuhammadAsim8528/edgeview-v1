@@ -6,7 +6,7 @@
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-23T15:30:00.000Z",
+  "updated_at": "2026-12-23T16:30:00.000Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -288,6 +288,51 @@
           "classification": "duplicate_consolidate"
         }
       ]
+    },
+    {
+      "id": "EV-DEAD-001",
+      "description": "Dead code removal - unreachable code or code without consumers across supported workflows",
+      "priority": "immediate",
+      "severity": "repository_cleanup",
+      "components": [
+        "server/sqlite.ts",
+        "server/settings.ts",
+        "server/v1_engine.ts",
+        "server/credential_store.ts",
+        "server/job_manager.ts"
+      ],
+      "assignee": "Engineering lead",
+      "dependencies": [],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Legacy campaign tables removed - zero runtime consumers (proven by EV-ZOMBIE-001)",
+        "Legacy provider fallbacks removed - not in V1_PROVIDER_IDS, disabled by default, no active V1 use (proven by EV-ZOMBIE-001)",
+        "Legacy provider settings removed - only Serper, Hunter, NVIDIA, Groq remain (proven by EV-ZOMBIE-001)",
+        "Legacy provider constants removed from credential_store.ts and job_manager.ts (proven by EV-ZOMBIE-001)",
+        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release"
+      ],
+      "criteria_status": {
+        "Legacy campaign tables removed - zero runtime consumers (proven by EV-ZOMBIE-001)": "verified",
+        "Legacy provider fallbacks removed - not in V1_PROVIDER_IDS, disabled by default, no active V1 use (proven by EV-ZOMBIE-001)": "verified",
+        "Legacy provider settings removed - only Serper, Hunter, NVIDIA, Groq remain (proven by EV-ZOMBIE-001)": "verified",
+        "Legacy provider constants removed from credential_store.ts and job_manager.ts (proven by EV-ZOMBIE-001)": "verified",
+        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release": "verified"
+      },
+      "verification_evidence": [
+        "Addressed by EV-ZOMBIE-001 commit 13194f5a65978e334205099fe0bd2c64e3178f45: removed 7 legacy campaign tables, 5 legacy provider fallbacks, 6 legacy provider settings, legacy provider constants",
+        "Independent OpenCode review: all acceptance criteria verified, zero runtime consumers for removed campaign tables, legacy fallbacks not in V1_PROVIDER_IDS and disabled by default",
+        "npm run typecheck: PASS, npm run lint: PASS, npm run test:v1: PASS (18 suites), npm run build: PASS, npm run test:release: PASS"
+      ],
+      "commits": [
+        "13194f5a65978e334205099fe0bd2c64e3178f45"
+      ],
+      "criterion_evidence": {
+        "Legacy campaign tables removed - zero runtime consumers (proven by EV-ZOMBIE-001)": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
+        "Legacy provider fallbacks removed - not in V1_PROVIDER_IDS, disabled by default, no active V1 use (proven by EV-ZOMBIE-001)": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
+        "Legacy provider settings removed - only Serper, Hunter, NVIDIA, Groq remain (proven by EV-ZOMBIE-001)": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
+        "Legacy provider constants removed from credential_store.ts and job_manager.ts (proven by EV-ZOMBIE-001)": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
+        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" }
+      }
     },
     {
       "id": "EV-ENV-001",
