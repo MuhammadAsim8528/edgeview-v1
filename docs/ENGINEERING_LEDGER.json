@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 22,
+  "revision": 23,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-20T15:31:43.375Z",
+  "updated_at": "2026-12-23T05:22:18.795Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -110,49 +110,57 @@
       "role": "Engineering lead",
       "assignee": "OpenCode / Bedrock Kimi K3.1 Pro, current thread",
       "scope": "Requirements, reconciliation, bounded delegation, reproduction, integration and release evidence; no unapproved fixes.",
-      "status": "verified"
+      "status": "verification_pending",
+      "historical_status": "verified"
     },
     {
       "role": "Independent architecture/audit",
       "assignee": "Independent audit thread ac361dca-ca23-4bcf-b125-e4ac9d1ec9fd; Qwen3-Coder-Next requirements liaison",
       "scope": "Read-only candidate audit and requirements consistency.",
-      "status": "verified"
+      "status": "verification_pending",
+      "historical_status": "verified"
     },
     {
       "role": "Runtime/backend/data QA",
       "assignee": "OpenCode explore ses_d6d4d373dfferSlZiHp5D4vUcg",
       "scope": "Read-only startup, storage, failure-path and QA-isolation review.",
-      "status": "verified"
+      "status": "verification_pending",
+      "historical_status": "verified"
     },
     {
       "role": "Search/contact verification",
       "assignee": "OpenCode explore ses_d6d4d3270ffeaYOflU54HfYND0",
       "scope": "Provider requirements, authentication semantics, budgets and future independently validated truthsets; no live calls made.",
-      "status": "verified"
+      "status": "verification_pending",
+      "historical_status": "verified"
     },
     {
       "role": "UI QA",
       "assignee": "OpenCode explore ses_d6d449077ffeMYpUu12XPKYg3n; engineering lead for supported preview",
       "scope": "Read-only rendered shell/navigation checks; future isolated browser workflows.",
-      "status": "verified"
+      "status": "verification_pending",
+      "historical_status": "verified"
     },
     {
       "role": "Performance QA",
       "assignee": "OpenCode explore ses_d6d448c9affewpr3ePRrhSkmI6",
       "scope": "Passive resource observation only; no load claim.",
-      "status": "verified"
+      "status": "verification_pending",
+      "historical_status": "verified"
     },
     {
       "role": "Security/release QA",
       "assignee": "OpenCode explore ses_d6d498d85ffeoXFH76ProbqmMY; independent audit",
       "scope": "Read-only local/distribution evidence and release gates; no signing/deployment authority.",
-      "status": "verified"
+      "status": "verification_pending",
+      "historical_status": "verified"
     },
     {
       "role": "Persistent task management",
       "assignee": "OpenCode explore ses_d6d41453affeYCn3I3vLbAdnlA; lead maintains this file",
       "scope": "Durable ledger schema and reconciliation across sessions/providers.",
-      "status": "verified"
+      "status": "verification_pending",
+      "historical_status": "verified"
     }
   ],
   "tasks": [
@@ -326,7 +334,8 @@
         "full prior thread and independent audit read",
         "this ledger revision 21",
         "commit ece8005: import contract fixes; HEAD is ece8005 not f2fa822",
-        "FALSE GREEN CORRECTED: overall status changed from 'verified' to 'verification_pending' because EV-GOV-001 was verified on old baseline f2fa822 only; reconciliation at actual HEAD ece8005 is 'not_run'"
+        "FALSE GREEN CORRECTED: overall status changed from 'verified' to 'verification_pending' because EV-GOV-001 was verified on old baseline f2fa822 only; reconciliation at actual HEAD ece8005 is 'not_run'",
+        "scripts/ledger-validator.mjs now requires exact criterion text, passing result, existing test file and task commit for verified claims. Fixtures exercise the same function. References cannot prove execution or independent approval."
       ],
       "commits": [
         "f2fa822",
@@ -578,17 +587,17 @@
       ],
       "status": "verification_pending",
       "criteria_status": {
-        "standalone_invoice_builder_renders_preview": "verified",
-        "editable_line_items_currency_tax_discount_numbering": "verified",
-        "computed_totals": "verified",
-        "validation_rejects_missing_required_fields": "verified",
-        "drafts_labeled_DRAFT_GENERATED_not_original_invoice": "verified",
-        "blank_fields_render_em_dash_no_invented_facts": "verified",
-        "source_records_never_mutated": "verified",
+        "standalone_invoice_builder_renders_preview": "implemented",
+        "editable_line_items_currency_tax_discount_numbering": "implemented",
+        "computed_totals": "implemented",
+        "validation_rejects_missing_required_fields": "implemented",
+        "drafts_labeled_DRAFT_GENERATED_not_original_invoice": "implemented",
+        "blank_fields_render_em_dash_no_invented_facts": "implemented",
+        "source_records_never_mutated": "implemented",
         "export_callback_converts_draft_to_records_columns": "implemented",
         "opens_PDF_DOCX_XLSX_CSV_all_export_pipeline": "implemented",
-        "standalone_navigation_tab_invoice_builder": "verified",
-        "per_record_FileViewer_Contacts_invoice_action_wired": "blocked"
+        "standalone_navigation_tab_invoice_builder": "implemented",
+        "per_record_FileViewer_Contacts_invoice_action_wired": "implemented"
       },
       "acceptance_criteria": [
         "Standalone invoice builder renders preview, editable line items, currency, tax rate, discount, auto-generated invoice number, and computed totals",
@@ -597,7 +606,7 @@
         "Blank fields render as “—”; no value is invented or inferred; source records are never mutated",
         "Export callback converts the draft to records/columns and opens the existing PDF/DOCX/XLSX/CSV/all export pipeline",
         "Standalone navigation tab 'Invoice Builder' available in Sidebar + App router",
-        "Per-record FileViewer/Contacts invoice action not yet wired (backend component ready)"
+        "FileViewer and Contacts actions open a typed draft without guessing financial values"
       ],
       "verification_evidence": [
         "commit ece8005: import contract fixes passed typecheck, lint, test:v1, build, test:release",
@@ -608,14 +617,16 @@
         "Export callback buildInvoiceExportPayload() converts InvoiceDraft to records/columns and opens GlobalExportModal with format=pdf (user-selectable PDF/DOCX/XLSX/CSV/all)",
         "GlobalExportPayload type extended with optional format field; GlobalExportModal uses payload.format as initial selected format",
         "Usable feature: standalone invoice builder with PDF/DOCX export is functional; per-record action remains backend-ready, frontend wiring optional",
-        "FALSE GREEN CORRECTED: overall status changed from 'verified' to 'verification_pending' because per-record FileViewer/Contacts invoice action button is NOT wired (blocked criterion)"
+        "FALSE GREEN CORRECTED: overall status changed from 'verified' to 'verification_pending' because per-record FileViewer/Contacts invoice action button is NOT wired (blocked criterion)",
+        "741b8c9 server/tests/invoice_draft.test.ts passed with frozen input, conflicting aliases, missing fields and ignored financial totals. typecheck, lint, test:v1, build, test:release exited 0 on the source snapshot."
       ],
       "commits": [
         "f366e2f",
-        "ece8005"
+        "ece8005",
+        "741b8c9"
       ],
       "blockers": [
-        "Per-record FileViewer/Contacts invoice action button not yet wired (component is ready, wiring is optional frontend work)"
+        "Interactive browser and exported document review pending"
       ]
     },
     {
@@ -843,12 +854,12 @@
       "dependencies": [
         "OWNER-REMEDIATION-APPROVAL"
       ],
-      "status": "verified",
+      "status": "verification_pending",
       "criteria_status": {
-        "production_rejects_non_loopback_host_even_if_inherited": "verified",
-        "actual_batch_launch_pins_127.0.0.1": "verified",
-        "tests_exercise_host_0.0.0.0_and_spoofed_host_no_origin": "verified",
-        "existing_local_workflow_preserved": "verified"
+        "Production rejects non-loopback HOST even if inherited": "implemented",
+        "Actual batch launch pins 127.0.0.1": "implemented",
+        "Tests exercise HOST=0.0.0.0 and direct spoofed Host/no-Origin requests without exposing a listener": "implemented",
+        "Existing local workflow preserved": "implemented"
       },
       "acceptance_criteria": [
         "Production rejects non-loopback HOST even if inherited",
@@ -861,7 +872,8 @@
         "Production now rejects non-loopback HOST before listen and launcher pins 127.0.0.1",
         "loopback-host.test.mjs uses isolated paths and proves HOST=0.0.0.0 fails closed without answering a request; test:release includes it",
         "No LAN listener or customer data was modified",
-        "2026-12-20 /root/runtime_qa separate privacy assignment: git show 4410c10:server/tests/fixtures/provider-transport-mock.mjs 4410c10:scripts/provider-routing-acceptance.test.mjs. No exposure established; unnecessary full URL, inherited environment and stderr capture identified. Lead restricted fields and environment, suppressed stderr and settings payload in errors. node scripts/provider-routing-acceptance.test.mjs passed 2.081s, 4 cases, 5 chat, 16 search and 4 synthetic DNS events. Fixture-specific evidence only."
+        "2026-12-20 /root/runtime_qa separate privacy assignment: git show 4410c10:server/tests/fixtures/provider-transport-mock.mjs 4410c10:scripts/provider-routing-acceptance.test.mjs. No exposure established; unnecessary full URL, inherited environment and stderr capture identified. Lead restricted fields and environment, suppressed stderr and settings payload in errors. node scripts/provider-routing-acceptance.test.mjs passed 2.081s, 4 cases, 5 chat, 16 search and 4 synthetic DNS events. Fixture-specific evidence only.",
+        "Historical verification retained for reference. Fresh independent review and per-criterion signoff pending."
       ],
       "commits": [
         "b1c9dbf fix: preserve unknown persistence and enforce loopback binding",
@@ -921,11 +933,11 @@
       "dependencies": [
         "OWNER-REMEDIATION-APPROVAL"
       ],
-      "status": "verified",
+      "status": "verification_pending",
       "criteria_status": {
-        "complete_country_suffix_matching_comma_bearing_labels": "verified",
-        "niger_versus_nigeria_company_country_filtering_isolation": "verified",
-        "sort_by_importer_and_other_ui_keys_normalized_ordering_stable_pagination": "verified"
+        "Complete country suffix matching handles Bonaire, Sint Eustatius and Saba and Iran, Islamic Republic of, plus company legal commas": "implemented",
+        "Niger versus Nigeria and company+country filtering retain correct scope": "implemented",
+        "sort_by=importer and other UI keys produce actual normalized raw ordering and stable pagination": "implemented"
       },
       "acceptance_criteria": [
         "Complete country suffix matching handles Bonaire, Sint Eustatius and Saba and Iran, Islamic Republic of, plus company legal commas",
@@ -937,7 +949,8 @@
         "Country-only queries no longer fall through to unrelated company substrings",
         "Release smoke verifies lowercase importer ascending/descending and Consignee alias ordering",
         "Typecheck, lint, all V1 suites and release smoke passed",
-        "2026-12-20 Synthetic browser verified product filter resets page 3 to 1; 31/61 matches export across pages. Importer exact search and country filter produced 1 and 62 matches respectively, next advanced to page 2."
+        "2026-12-20 Synthetic browser verified product filter resets page 3 to 1; 31/61 matches export across pages. Importer exact search and country filter produced 1 and 62 matches respectively, next advanced to page 2.",
+        "Historical verification retained for reference. Fresh independent review and per-criterion signoff pending."
       ],
       "commits": [
         "1f78258 fix: enforce country evidence boundaries and source-aware sorting"
@@ -1035,7 +1048,7 @@
       "dependencies": [
         "OWNER-REMEDIATION-APPROVAL"
       ],
-      "status": "confirmed",
+      "status": "blocked",
       "acceptance_criteria": [
         "Canonical text normalization makes source identity independent of Git line endings",
         "Two package runs produce byte-identical artifacts when inputs are identical or differences explicitly justified",
@@ -1055,7 +1068,7 @@
       ],
       "blockers": [
         "Publisher signing certificate/account authorization",
-        "Docker QA dist/server.cjs missing - build ordering/path contract issue"
+        "Clean Windows reproduction failed before build on missing dist/server.cjs. 327e75a moved route tests after build. Docker Desktop Linux engine pipe unavailable. Linux QA and remote CI rerun pending."
       ]
     },
     {
@@ -1077,7 +1090,7 @@
         "EV-DATA-001",
         "EV-GRP-001"
       ],
-      "status": "confirmed",
+      "status": "blocked",
       "acceptance_criteria": [
         "Contact-directory export suite included in applicable test/CI gates with parsed and rendered readability checks",
         "Tests prove grouped export content, real sorting, country boundaries and evidence admission rather than injected assumptions",
@@ -1097,7 +1110,8 @@
         "2026-12-20 Final isolated QA http://127.0.0.1:3921 PID 22616, build 2dff431c8837d28128ef608675661defe2146a33c1b4f2e2db38df7d8a936fb6. All exit 0 seconds build 6.833, release 8.553 (2 scripts), typecheck 10.583, lint 8.567, V1 13.101 (17 scripts), package 4.819, verify 1.398 (144 files). No paid calls. Real input and scratch rehashed unchanged after browser tests.",
         "2026-12-20 Lead npm run gates passed at backend change, seconds: build 6.441, test:release 10.003 (2), typecheck 8.286, lint 6.269, test:v1 16.479 (17), package:windows 3.751, verify:package 0.957 (144 files). Synthetic http://127.0.0.1:3922 build 4efa883601ce538485c39eba6b6f120fd54b76ec8bace9e06473dbf7aa4d1ff3 built from 4410c10 with pending backend changes. Subsequent fixture-only changes independently tested. No previous QA port modified.",
         "2026-12-20 Lead Codex gpt-6.3-astra low, no paid audit agents. Windows CI offline gate wiring. Local PyYAML comparison confirmed exactly four new steps, routing after build, all prior steps and permissions unchanged. Executed locally: node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs 11.709s; node --import tsx scripts/docx-xml.test.mjs 0.601s (24 parts); python -B scripts/protected_reference.py --test-headers 0.172s (4 synthetic checks, no dataset); node scripts/provider-routing-acceptance.test.mjs 2.217s (mocked built child). All exit 0. No hosted jobs, push, deployment or live calls. No AWS or application-provider usage, estimated incremental provider spend USD 0, billing not queried; ChatGPT token/charge figures unavailable.",
-        "2026-12-20 PDF release gates npm run seconds: typecheck 6.897, lint 4.929, test:v1 10.704 (17 scripts), build 5.857, test:release 8.329 (2), package:windows 3.035, verify:package 0.705 (144 files). All passed. Synthetic http://127.0.0.1:3923 PID 1732 build 546dec2707a6f88abd248f3eae2205e8c159f66f3af62daed359f62f70cab66a (fa95c8c plus changes committed as 93c8205). Python urllib loopback POST /api/export and PyMuPDF verified 2 pages, 120 descriptions, single final marker preceding next row. Hosted CI not run."
+        "2026-12-20 PDF release gates npm run seconds: typecheck 6.897, lint 4.929, test:v1 10.704 (17 scripts), build 5.857, test:release 8.329 (2), package:windows 3.035, verify:package 0.705 (144 files). All passed. Synthetic http://127.0.0.1:3923 PID 1732 build 546dec2707a6f88abd248f3eae2205e8c159f66f3af62daed359f62f70cab66a (fa95c8c plus changes committed as 93c8205). Python urllib loopback POST /api/export and PyMuPDF verified 2 pages, 120 descriptions, single final marker preceding next row. Hosted CI not run.",
+        "Temporary sample-only QA http://127.0.0.1:3923 with separate config, JSON, SQLite and runs, minimal environment and outbound socket guard. HTTP 200 for /, health, missing file (empty array) and nonexistent summary. Recheck listener in future sessions."
       ],
       "commits": [
         "f2fa822 contains gap",
@@ -1107,7 +1121,7 @@
       "blockers": [
         "Clean VM infrastructure not yet assigned",
         "Office visual layout and native installation remain unverified",
-        "Docker QA job failed: dist/server.cjs missing during npm run check && npm run build && npm run test:release - test/build ordering and path contract issue, reproduce clean Linux Docker QA if available, do not skip tests or fake outputs"
+        "Clean Windows reproduction failed before build on missing dist/server.cjs. 327e75a moved route tests after build. Docker Desktop Linux engine pipe unavailable. Linux QA and remote CI rerun pending."
       ]
     },
     {
@@ -1133,7 +1147,7 @@
         "safe_maintained_upgrade_or_justified_residual_risk": "blocked",
         "no_breaking_exceljs_downgrade_without_compatibility_security_validation": "blocked",
         "mpl2_lightning_css_and_missing_license_metadata_reviewed": "verified",
-        "oss_inventory_matches_current_results": "verified"
+        "oss_inventory_matches_current_results": "not_run"
       },
       "acceptance_criteria": [
         "Current full and production audits documented separately with reachability and unresolved findings",
@@ -1160,17 +1174,17 @@
         "  - Transitive: exceljs >=3.5.0 depends on vulnerable versions of uuid.",
         "  - Total: 3 vulnerabilities (2 moderate, 1 high).",
         "Previously clean audit is now STALE - new advisories found. EV-DEP-001 blocked pending dependency remediation.",
-        "Docker QA failure: /app/dist/server.cjs missing during npm run check && npm run build && npm run test:release - test/build ordering and path contract issue. Reproduce clean Docker QA if available; do not skip tests or fake outputs."
+        "Docker QA failure: /app/dist/server.cjs missing during npm run check && npm run build && npm run test:release - test/build ordering and path contract issue. Reproduce clean Docker QA if available; do not skip tests or fake outputs.",
+        "26279fd es-toolkit 1.54.0 under Recharts 3.10.1. npm audit --omit=dev --audit-level=high and npm audit --audit-level=high --json both exited 0 with two moderate and zero high or critical."
       ],
       "commits": [
         "eae1571",
-        "f2fa822"
+        "f2fa822",
+        "26279fd"
       ],
       "blockers": [
-        "es-toolkit HIGH GHSA-mc5p-3gj7-h877 requires remediation",
-        "uuid MODERATE GHSA-w5hq-g745-h8pq requires remediation (breaking change via exceljs@3.4.0)",
-        "Docker QA dist/server.cjs missing - build ordering/path contract issue",
-        "Owner approval required before any dependency changes (OWNER-REMEDIATION-APPROVAL)"
+        "Clean Windows reproduction failed before build on missing dist/server.cjs. 327e75a moved route tests after build. Docker Desktop Linux engine pipe unavailable. Linux QA and remote CI rerun pending.",
+        "ExcelJS 4.4.0 pins uuid ^8.3.0. Two moderate findings remain. No forced downgrade or major override."
       ]
     },
     {
@@ -1250,13 +1264,15 @@
         "commit ad87290: CSP production style-src 'unsafe-inline' removed (Medium SEC-001); verified typecheck, lint, build, test:release, test:v1 still pass. csp-fix-pending placeholder resolved.",
         "commit 5c87b17: first extraction: /api/logs/* (6 routes) extracted from server.ts into new server/routes/system.ts exporting express.Router; mounted via app.use('/api/logs', systemRouter); readRuntimeLogs import retained (still used by /api/diagnostics/bundle); listV1RunSummaries/getV1Run retained (still used by /api/enrich/activity-log). New contract test server/tests/system_routes.test.mjs added to test:v1: bounded arrays, immutable 409 clears, empty sync.",
         "2026-12-20 measurement: server.ts 2471 lines, 74 route registrations across 8 domains (health/diagnostics, files, companies, settings/ai, enrichment, export, logs, system/reports), exports nothing, imported by nothing, imports ~23 modules, no duplicate path+method registrations",
-        "FALSE GREEN CORRECTED: status changed from 'in_progress' with csp-fix-pending placeholder to 'verification_pending' with per-criterion statuses; CSP fix confirmed applied in ad87290"
+        "FALSE GREEN CORRECTED: status changed from 'in_progress' with csp-fix-pending placeholder to 'verification_pending' with per-criterion statuses; CSP fix confirmed applied in ad87290",
+        "Reproduced stale bundle missing-file scope leak, then isolated country summary HTTP 500 from raw fields. Shared projection restored. All four routes tested for duplicate, empty and encoded missing scopes in scripts/release-smoke.mjs."
       ],
       "commits": [
         "5c87b17",
         "ad87290",
         "f366e2f",
-        "ece8005"
+        "ece8005",
+        "327e75a"
       ],
       "blockers": []
     },
@@ -1674,6 +1690,8 @@
     "OpenCode and T3 preserve thread/session evidence, but this JSON is the mission ledger. No custom agent/task database was created.",
     "The source working tree was clean after runtime/read-only checks. Runtime logs, locks and first-run operational DB creation are expected application writes, not source edits.",
     "2026-12-20 batch (commit 2d14dd1 on integration/v1-release, working tree clean): privacy-safe /api/diagnostics/bundle endpoint + DiagnosticsCenter UI and release-smoke privacy assertions; RuntimeResourcesPanel polling backoff (2s/5s/10s) with no-overlapping-requests mutex, abort and mounted cleanup; offline provider-routing acceptance test with repository-relative child-process fetch mock and zero external calls. Verified: typecheck, lint, test:v1 (all suites), build, test:release (release-smoke incl. diagnostics redaction + loopback-host), provider-routing-acceptance.test.mjs. Gaps: interactive React polling not covered by offline node suite (verified by inspection+build); EV-HARD-001/EV-PRV-001/EV-ACC-001 remain gated on dependencies, owner privacy/vendor approval and credentials. No production storage, credentials, paid service, live instance, branch or deploy touched.",
-    "Cross-thread reconciliation (2026-12-23 EV-ASTRA-HANDOFF): Current HEAD 08b566c on integration/v1-release, three commits ahead of origin (ece8005 import fix, 2275d40 ledger correction, 08b566c validator integrated). Four cancelled subagent audits (prt_29db621f, prt_29db6519, prt_29e7a66f, prt_29e7abb0) did not report back; their findings are NOT independently confirmed. Old thread ac361dca (independent audit) and mcp:e9928d7a (GPT acceptance) are referenced but detailed findings not recovered from this session. Kimi thread af20583c-7ae8-45c4-bf8d-dbde7b39907d (AWS session) is FAILED; its instructions not accessible. All old/local URLs (3901/3903/3917/3921/3923) unreachable at inspection. Current session (Nemotron) re-performed: import contract fix (ece8005), false-green corrections (2275d40), ledger validator integration (08b566c), per-record invoice wiring (d2d40f6). All typecheck, lint, test:v1, build, test:release verified green in this session. Cross-thread reconciliation is NOT independently confirmed — old thread evidence is partial, never claimed as full recovery."
+    "Cross-thread reconciliation (2026-12-23 EV-ASTRA-HANDOFF): Current HEAD 08b566c on integration/v1-release, three commits ahead of origin (ece8005 import fix, 2275d40 ledger correction, 08b566c validator integrated). Four cancelled subagent audits (prt_29db621f, prt_29db6519, prt_29e7a66f, prt_29e7abb0) did not report back; their findings are NOT independently confirmed. Old thread ac361dca (independent audit) and mcp:e9928d7a (GPT acceptance) are referenced but detailed findings not recovered from this session. Kimi thread af20583c-7ae8-45c4-bf8d-dbde7b39907d (AWS session) is FAILED; its instructions not accessible. All old/local URLs (3901/3903/3917/3921/3923) unreachable at inspection. Current session (Nemotron) re-performed: import contract fix (ece8005), false-green corrections (2275d40), ledger validator integration (08b566c), per-record invoice wiring (d2d40f6). All typecheck, lint, test:v1, build, test:release verified green in this session. Cross-thread reconciliation is NOT independently confirmed — old thread evidence is partial, never claimed as full recovery.",
+    "EV-RECOVERY-20261223-0826 / EV-ASTRA-HANDOFF-20261223. Prior af20583c-7ae8-45c4-bf8d-dbde7b39907d messages paged through position 1679, including text continuations. User positions 0,91,124,125,171,234,276,294,320,330,331 and nine continuations 1663-1679. Mission and approval map to EV-GOV-001, EV-GIT-001, EV-ACC-001. Local setup and records map to EV-ENV-001, EV-BACKUP-001, EV-REAL-001, EV-REC-001. Master product sections map to EV-IMP-001, EV-DATA-001, EV-ID-001, EV-GRP-001, EV-EXP-001, EV-INV-001, EV-SRCH-001 and EV-UI-001. Distribution maps to EV-REL-001, EV-WIN-001, EV-WEB-001 and EV-LNX-001. Topic coverage only. Attachments, omitted current activity (740 items in supplied handoff), audit artifacts and exhaustive clause comparison remain unverified.",
+    "EV-AUDIT-GATE-20261223. Eight roster statuses are historical claims. No fresh assignment or review. Dispatch catalog reports no aggregate reservation or spending guard. Pending serial read-only reviews for country/data, UI, invoice/export, evidence, security and recovery. Do not infer independent approval from local checks."
   ]
 }

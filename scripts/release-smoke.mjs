@@ -1,3 +1,4 @@
+import { get } from 'node:http';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -78,6 +79,14 @@ try {
 
   const badOrigin = await fetch(`${base}/api/health`, { headers: { Origin: 'https://evil.example' } });
   assert.equal(badOrigin.status, 403);
+  const spoofedHost = await new Promise((resolve, reject) => {
+    get(base + '/api/health', { headers: { Host: 'outside.example' } }, response => {
+      response.resume();
+      resolve(response.statusCode);
+    }).on('error', reject);
+  });
+  assert.equal(spoofedHost, 403);
+  assert.match(fs.readFileSync('EdgeView.bat', 'utf8'), /^set HOST=127\.0\.0\.1\s*$/mi);
 
   const diagnosticsResponse = await fetch(`${base}/api/diagnostics/bundle`);
   assert.equal(diagnosticsResponse.status, 200, 'diagnostics bundle must be available locally');

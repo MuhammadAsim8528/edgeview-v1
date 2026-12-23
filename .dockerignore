@@ -6,6 +6,7 @@
 !eslint.config.js
 !index.html
 !server.ts
+!EdgeView.bat
 !server/
 !server/**
 !shared/
