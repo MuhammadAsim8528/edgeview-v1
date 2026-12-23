@@ -124,6 +124,12 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/ledger-validator.mjs
       - run: docker build --target qa --tag edgeview-qa .
       - run: docker run --rm --network none --memory 2g --cpus 2 edgeview-qa
 

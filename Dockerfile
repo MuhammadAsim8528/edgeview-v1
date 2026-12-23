@@ -13,5 +13,6 @@ COPY --chown=node:node assets ./assets
 COPY --chown=node:node scripts ./scripts
 RUN chown node:node /app
 USER node
-RUN npm run check && npm run build && npm run test:release
-CMD ["npm", "run", "test:release"]
+# Git history is checked by the host workflow before this source-only build.
+RUN npm run check && npm run build && npm run test:release:runtime
+CMD ["npm", "run", "test:release:runtime"]

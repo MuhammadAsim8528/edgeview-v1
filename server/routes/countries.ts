@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { db } from '../db';
+import { getAllDatasetRows } from '../dataset_rows';
 
 export const countriesRouter = Router();
 
@@ -13,33 +13,16 @@ function safeDecode(str: any): string {
   }
 }
 
-function getFileId(req: Request): string | undefined {
-  // Extract file_id from query string reliably, bypassing Express query parser quirks
-  const match = req.url.match(/[?&]file_id=([^&]*)/);
-  if (!match) return undefined;
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    return match[1];
-  }
-}
-
-function getRowsForFile(fileId?: string): Record<string, any>[] {
-  const rows: Record<string, any>[] = [];
-  if (fileId) {
-    const file = db.files.get(fileId);
-    if (file) rows.push(...(file.rows || []));
-  } else {
-    for (const f of db.files.values()) {
-      rows.push(...(f.rows || []));
-    }
-  }
-  return rows;
+function getRowsForFile(req: Request) {
+  const scope = req.query.file_id;
+  if (scope === undefined) return getAllDatasetRows();
+  if (typeof scope !== 'string' || !scope.trim()) return [];
+  return getAllDatasetRows(scope);
 }
 
 // GET /api/countries — list all countries with importer counts
 countriesRouter.get('/', (req: Request, res: Response) => {
-  const rows = getRowsForFile(getFileId(req));
+  const rows = getRowsForFile(req);
   const countryImporters = new Map<string, Set<string>>();
 
   for (const r of rows) {
@@ -67,7 +50,7 @@ countriesRouter.get('/', (req: Request, res: Response) => {
 countriesRouter.get('/:country/summary', (req: Request, res: Response) => {
   try {
     const countryParam = safeDecode(req.params.country).toLowerCase();
-    const rows = getRowsForFile(getFileId(req));
+    const rows = getRowsForFile(req);
 
     const matched = rows.filter((r) => r.country.toLowerCase() === countryParam);
 
@@ -98,7 +81,7 @@ countriesRouter.get('/:country/summary', (req: Request, res: Response) => {
 countriesRouter.get('/:country/importers', (req: Request, res: Response) => {
   try {
     const countryParam = safeDecode(req.params.country).toLowerCase();
-    const rows = getRowsForFile(getFileId(req));
+    const rows = getRowsForFile(req);
 
     const matched = rows.filter((r) => r.country.toLowerCase() === countryParam);
 
@@ -138,7 +121,7 @@ countriesRouter.get('/:country/:importer/details', (req: Request, res: Response)
   try {
     const countryParam = safeDecode(req.params.country).toLowerCase();
     const importerParam = safeDecode(req.params.importer).toLowerCase();
-    const rows = getRowsForFile(getFileId(req));
+    const rows = getRowsForFile(req);
 
     const matched = rows.filter(
       (r) =>

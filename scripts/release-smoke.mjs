@@ -174,6 +174,12 @@ try {
   const statsImporters = await jsonGet(`/api/stats/countries/Niger/importers?${fileScope}`);
   assert.equal(statsImporters.length, 2);
   assert.deepEqual(await jsonGet('/api/countries?file_id=missing-synthetic-file'), [], 'missing file scope must not silently widen to all files');
+  for (const scope of ['file_id=', 'file_id=missing&' + fileScope, '%66ile_id=missing']) {
+    assert.deepEqual(await jsonGet('/api/countries?' + scope), []);
+    assert.equal((await jsonGet('/api/countries/Niger/summary?' + scope)).importers_count, 0);
+    assert.deepEqual(await jsonGet('/api/countries/Niger/importers?' + scope), []);
+    assert.deepEqual(await jsonGet('/api/countries/Niger/Alpha/details?' + scope), []);
+  }
   const savedHistory = await fetch(`${base}/api/files/${uploadedId}/save-to-history`, { method: 'POST' });
   assert.equal(savedHistory.status, 200);
   const savedHistoryBody = await savedHistory.json();
