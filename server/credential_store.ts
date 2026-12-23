@@ -3,7 +3,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 
 const FIELD = '_edgeview_credentials';
-export const CREDENTIAL_FIELDS = ['serper', 'firecrawl', 'nvidia', 'groq', 'gemini', 'hunter', 'tavily', 'exa', 'linkup', 'apify'].map(p => `${p}_api_key`);
+export const CREDENTIAL_FIELDS = ['serper', 'nvidia', 'groq', 'hunter'].map(p => `${p}_api_key`);
 const cache = new Map<string, Record<string, string>>();
 export class CredentialStorageError extends Error {
   constructor(readonly code: 'DPAPI_TIMEOUT' | 'DPAPI_UNAVAILABLE' = 'DPAPI_UNAVAILABLE', readonly stage = 'unknown') { super(`Saved credentials could not be protected or opened for this Windows user (${code}, ${stage}). Configuration was not replaced.`); }

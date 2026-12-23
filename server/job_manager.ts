@@ -9,7 +9,7 @@ import { normalizeV1ContactOverlay } from '../shared/v1_contact_contract';
 import { OrderedFailureStreak } from './ordered_failure_tracker';
 import { validateV1Claim } from './v1_claims';
 
-const RESEARCH_PROVIDERS = ['serper', 'firecrawl', 'nvidia', 'groq', 'gemini', 'hunter', 'tavily', 'exa', 'linkup', 'apify'] as const;
+const RESEARCH_PROVIDERS = ['serper', 'nvidia', 'groq', 'hunter'] as const;
 type ResearchProvider = typeof RESEARCH_PROVIDERS[number];
 const emptyProviderUsage = (): Record<ResearchProvider, number> => Object.fromEntries(RESEARCH_PROVIDERS.map((id) => [id, 0])) as Record<ResearchProvider, number>;
 
@@ -939,16 +939,14 @@ export function getStatsAndProjection(job: ResearchJob, remainingCompanies: numb
 
   const totals = completed.reduce((acc, curr) => {
     acc.serper += curr.resourceUsage.serper;
-    acc.firecrawl += curr.resourceUsage.firecrawl;
     acc.nvidia += curr.resourceUsage.nvidia;
     acc.groq += curr.resourceUsage.groq;
     acc.durationMs += curr.durationMs || 0;
     return acc;
-  }, { serper: 0, firecrawl: 0, nvidia: 0, groq: 0, durationMs: 0 });
+  }, { serper: 0, nvidia: 0, groq: 0, durationMs: 0 });
 
   const avgs = {
     averageSerper: totals.serper / count,
-    averageFirecrawl: totals.firecrawl / count,
     averageNvidia: totals.nvidia / count,
     averageGroq: totals.groq / count,
     averageDurationMs: totals.durationMs / count,
@@ -957,7 +955,6 @@ export function getStatsAndProjection(job: ResearchJob, remainingCompanies: numb
   return {
     ...avgs,
     projectedSerper: Math.ceil(avgs.averageSerper * remainingCompanies),
-    projectedFirecrawl: Math.ceil(avgs.averageFirecrawl * remainingCompanies),
     projectedNvidia: Math.ceil(avgs.averageNvidia * remainingCompanies),
     projectedGroq: Math.ceil(avgs.averageGroq * remainingCompanies),
     projectedDurationMs: Math.ceil(avgs.averageDurationMs * remainingCompanies),

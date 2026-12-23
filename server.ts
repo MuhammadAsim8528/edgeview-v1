@@ -228,7 +228,7 @@ app.get('/api/health', async (req, res) => {
     settings = getAppSettings();
   } catch (err: any) {
     console.error('Failed to read app settings for /api/health:', err);
-    settings = { nvidia_api_key: '', groq_api_key: '', serper_api_key: '', firecrawl_api_key: '', hunter_api_key: '', tavily_api_key: '', exa_api_key: '', linkup_api_key: '', apify_api_key: '' } as ReturnType<typeof getAppSettings>;
+    settings = { nvidia_api_key: '', groq_api_key: '', serper_api_key: '', hunter_api_key: '', nvidia_model: '', nvidia_temperature: 0.7, nvidia_max_tokens: 1024, nvidia_fallback_model: '', nvidia_base_url: '', nvidia_reasoning_mode: 'INSTRUCT', groq_model: '', groq_temperature: 0.7, groq_max_tokens: 1024, groq_fallback_model: '', primary_ai_provider: 'NVIDIA', api_timeout_seconds: 30, serper_enabled: true, nvidia_enabled: true, groq_enabled: true, hunter_enabled: true } as ReturnType<typeof getAppSettings>;
   }
 
   const providerStatus = (configured: boolean, enabled = true) => ({
@@ -758,7 +758,7 @@ app.post('/api/settings', (req, res) => {
     // Legacy provider credentials remain recoverable in the private config but
     // cannot be enabled or changed through the V1 UI/API.
     const before = getAppSettings();
-    const updated = saveAppSettings({ ...sanitized, firecrawl_enabled: false, gemini_enabled: false, tavily_enabled: false, exa_enabled: false, linkup_enabled: false, apify_enabled: false });
+    const updated = saveAppSettings({ ...sanitized });
     for (const provider of ['serper','hunter','nvidia','groq'] as const) {
       const connectionChanged = before[`${provider}_api_key`] !== updated[`${provider}_api_key`]
         || (provider === 'nvidia' && (before.nvidia_model !== updated.nvidia_model || before.nvidia_base_url !== updated.nvidia_base_url))

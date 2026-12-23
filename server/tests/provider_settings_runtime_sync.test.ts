@@ -20,11 +20,9 @@ saveAppSettings({
   groq_api_key: 'test-groq-key',
   nvidia_api_key: 'test-nvidia-key',
   groq_model: 'user-selected-model',
-  gemini_model: 'user-selected-gemini-model',
 });
 const reloaded = getAppSettings();
 assert.equal(reloaded.groq_model, 'user-selected-model');
-assert.equal(reloaded.gemini_model, 'user-selected-gemini-model');
 assert.equal(reloaded.groq_api_key, 'test-groq-key');
 assert.equal(reloaded.nvidia_api_key, 'test-nvidia-key');
 assert.equal(process.env.GROQ_API_KEY, 'startup-env-groq');

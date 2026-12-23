@@ -10,7 +10,6 @@ fs.writeFileSync(process.env.EDGEVIEW_CONFIG, JSON.stringify({
   nvidia_api_key: 'test-ai', nvidia_enabled: true, nvidia_model: 'test-model', nvidia_base_url: 'https://ai.test/v1',
   groq_api_key: 'test-groq', groq_enabled: true, groq_model: 'test-groq-model', primary_ai_provider: 'GROQ',
   serper_api_key: 'test-search', serper_enabled: true, hunter_enabled: false,
-  firecrawl_enabled: false, tavily_enabled: false, exa_enabled: false, linkup_enabled: false, apify_enabled: false,
 }));
 
 let searchCalls = 0;

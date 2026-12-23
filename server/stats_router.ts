@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { db } from './db';
+import { getRawDatasetRows } from './dataset_rows';
 import { getHistoryFilesFromDb, deleteFileFromHistory } from './sqlite_persistence';
 import { getSafeContentDisposition } from './utils/header_encoder';
 
@@ -81,14 +82,7 @@ export function extractRowData(row: Record<string, any>) {
 }
 
 function getAllDatasetRows(fileId?: string) {
-  let rawRows: Record<string, any>[] = [];
-  if (fileId) {
-    rawRows = db.files.get(fileId)?.rows || [];
-  } else {
-    for (const f of db.files.values()) {
-      rawRows.push(...(f.rows || []));
-    }
-  }
+  const rawRows = getRawDatasetRows(fileId);
   return rawRows.map(extractRowData);
 }
 

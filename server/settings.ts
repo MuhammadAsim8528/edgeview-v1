@@ -42,7 +42,6 @@ function configReadPath(): string {
 
 export interface AppSettings {
   serper_api_key: string;
-  firecrawl_api_key: string;
   nvidia_api_key: string;
   nvidia_model: string;
   nvidia_temperature: number;
@@ -55,29 +54,15 @@ export interface AppSettings {
   groq_temperature: number;
   groq_max_tokens: number;
   groq_fallback_model: string;
-  gemini_api_key: string;
-  gemini_model?: string;
-  primary_ai_provider: 'NVIDIA' | 'GROQ' | 'GEMINI';
+  primary_ai_provider: 'NVIDIA' | 'GROQ';
   api_timeout_seconds: number;
   
-  // New Providers
   hunter_api_key: string;
-  tavily_api_key: string;
-  exa_api_key: string;
-  linkup_api_key: string;
-  apify_api_key: string;
 
-  // Enable/Disable toggles
   serper_enabled: boolean;
-  firecrawl_enabled: boolean;
   nvidia_enabled: boolean;
   groq_enabled: boolean;
-  gemini_enabled: boolean;
   hunter_enabled: boolean;
-  tavily_enabled: boolean;
-  exa_enabled: boolean;
-  linkup_enabled: boolean;
-  apify_enabled: boolean;
 }
 
 export const DEFAULT_NVIDIA_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
@@ -88,7 +73,6 @@ const DEPRECATED_NVIDIA_MODELS = new Set([
 
 const DEFAULT_SETTINGS: AppSettings = {
   serper_api_key: '',
-  firecrawl_api_key: '',
   nvidia_api_key: '',
   nvidia_model: DEFAULT_NVIDIA_MODEL,
   nvidia_temperature: 0.7,
@@ -101,27 +85,15 @@ const DEFAULT_SETTINGS: AppSettings = {
   groq_temperature: 0.7,
   groq_max_tokens: 1024,
   groq_fallback_model: 'openai/gpt-oss-20b',
-  gemini_api_key: '',
-  gemini_model: 'gemini-3.6-flash',
   primary_ai_provider: 'NVIDIA',
   api_timeout_seconds: 30,
 
   hunter_api_key: '',
-  tavily_api_key: '',
-  exa_api_key: '',
-  linkup_api_key: '',
-  apify_api_key: '',
 
   serper_enabled: true,
-  firecrawl_enabled: false,
   nvidia_enabled: true,
   groq_enabled: true,
-  gemini_enabled: false,
   hunter_enabled: true,
-  tavily_enabled: false,
-  exa_enabled: false,
-  linkup_enabled: false,
-  apify_enabled: false,
 };
 
 function migrateDeprecatedNvidiaModels(settings: AppSettings): AppSettings {
@@ -144,15 +116,9 @@ export function getAppSettings(): AppSettings {
           ...DEFAULT_SETTINGS,
           ...parsed,
           serper_api_key: parsed.serper_api_key ?? process.env.SERPER_API_KEY ?? '',
-          firecrawl_api_key: parsed.firecrawl_api_key ?? process.env.FIRECRAWL_API_KEY ?? '',
           nvidia_api_key: parsed.nvidia_api_key ?? process.env.NVIDIA_API_KEY ?? '',
           groq_api_key: parsed.groq_api_key ?? process.env.GROQ_API_KEY ?? '',
           hunter_api_key: parsed.hunter_api_key ?? process.env.HUNTER_API_KEY ?? '',
-          tavily_api_key: parsed.tavily_api_key ?? process.env.TAVILY_API_KEY ?? '',
-          exa_api_key: parsed.exa_api_key ?? process.env.EXA_API_KEY ?? '',
-          linkup_api_key: parsed.linkup_api_key ?? process.env.LINKUP_API_KEY ?? '',
-          apify_api_key: parsed.apify_api_key ?? process.env.APIFY_API_KEY ?? '',
-          gemini_api_key: parsed.gemini_api_key ?? process.env.GEMINI_API_KEY ?? '',
         });
       }
     }
@@ -166,15 +132,9 @@ export function getAppSettings(): AppSettings {
   return migrateDeprecatedNvidiaModels({
     ...DEFAULT_SETTINGS,
     serper_api_key: process.env.SERPER_API_KEY || '',
-    firecrawl_api_key: process.env.FIRECRAWL_API_KEY || '',
     nvidia_api_key: process.env.NVIDIA_API_KEY || '',
     groq_api_key: process.env.GROQ_API_KEY || '',
     hunter_api_key: process.env.HUNTER_API_KEY || '',
-    tavily_api_key: process.env.TAVILY_API_KEY || '',
-    exa_api_key: process.env.EXA_API_KEY || '',
-    linkup_api_key: process.env.LINKUP_API_KEY || '',
-    apify_api_key: process.env.APIFY_API_KEY || '',
-    gemini_api_key: process.env.GEMINI_API_KEY || '',
   });
 }
 
@@ -187,15 +147,9 @@ export function getAppSettingsFromPath(filePath: string): AppSettings {
     ...DEFAULT_SETTINGS,
     ...parsed,
     serper_api_key: parsed.serper_api_key ?? process.env.SERPER_API_KEY ?? '',
-    firecrawl_api_key: parsed.firecrawl_api_key ?? process.env.FIRECRAWL_API_KEY ?? '',
     nvidia_api_key: parsed.nvidia_api_key ?? process.env.NVIDIA_API_KEY ?? '',
     groq_api_key: parsed.groq_api_key ?? process.env.GROQ_API_KEY ?? '',
     hunter_api_key: parsed.hunter_api_key ?? process.env.HUNTER_API_KEY ?? '',
-    tavily_api_key: parsed.tavily_api_key ?? process.env.TAVILY_API_KEY ?? '',
-    exa_api_key: parsed.exa_api_key ?? process.env.EXA_API_KEY ?? '',
-    linkup_api_key: parsed.linkup_api_key ?? process.env.LINKUP_API_KEY ?? '',
-    apify_api_key: parsed.apify_api_key ?? process.env.APIFY_API_KEY ?? '',
-    gemini_api_key: parsed.gemini_api_key ?? process.env.GEMINI_API_KEY ?? '',
   });
 }
 
@@ -273,15 +227,9 @@ export function saveAppSettings(settings: Partial<AppSettings>): AppSettings {
     ...current,
     ...settings,
     serper_api_key: updatedKey(settings.serper_api_key, current.serper_api_key),
-    firecrawl_api_key: updatedKey(settings.firecrawl_api_key, current.firecrawl_api_key),
     nvidia_api_key: updatedKey(settings.nvidia_api_key, current.nvidia_api_key),
     groq_api_key: updatedKey(settings.groq_api_key, current.groq_api_key),
     hunter_api_key: updatedKey(settings.hunter_api_key, current.hunter_api_key),
-    tavily_api_key: updatedKey(settings.tavily_api_key, current.tavily_api_key),
-    exa_api_key: updatedKey(settings.exa_api_key, current.exa_api_key),
-    linkup_api_key: updatedKey(settings.linkup_api_key, current.linkup_api_key),
-    apify_api_key: updatedKey(settings.apify_api_key, current.apify_api_key),
-    gemini_api_key: updatedKey(settings.gemini_api_key, current.gemini_api_key),
   });
 
   try {

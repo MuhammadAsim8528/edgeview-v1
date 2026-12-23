@@ -6,7 +6,7 @@
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-23T05:30:20.670Z",
+  "updated_at": "2026-12-23T14:10:00.000Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -164,6 +164,109 @@
     }
   ],
   "tasks": [
+    {
+      "id": "EV-ENRICH-001",
+      "description": "Eliminate duplicate capability definitions, enrichment route duplicate registrations, and circular imports in server.ts, server/routes/enrich.ts, and server/utils/capabilities.ts",
+      "priority": "immediate",
+      "severity": "architecture_correction",
+      "components": [
+        "server.ts",
+        "server/routes/enrich.ts",
+        "server/utils/capabilities.ts"
+      ],
+      "assignee": "Engineering lead",
+      "dependencies": [],
+      "status": "verified",
+      "acceptance_criteria": [
+        "No duplicate capability definitions - V1_PROVIDER_IDS, providerObservationSince, v1ProviderTests, boundedText, buildV1ProviderReport, buildV1Capabilities, unavailableCapabilityResponse exist only in server/utils/capabilities.ts",
+        "No circular imports - verify import graph is acyclic",
+        "Enrichment routes work - /api/enrich/company (via enrichRouter), /api/enrich/batch, /api/enrich/jobs* all functional",
+        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release"
+      ],
+      "criteria_status": {
+        "No duplicate capability definitions - V1_PROVIDER_IDS, providerObservationSince, v1ProviderTests, boundedText, buildV1ProviderReport, buildV1Capabilities, unavailableCapabilityResponse exist only in server/utils/capabilities.ts": "verified",
+        "No circular imports - verify import graph is acyclic": "verified",
+        "Enrichment routes work - /api/enrich/company (via enrichRouter), /api/enrich/batch, /api/enrich/jobs* all functional": "verified",
+        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release": "verified"
+      },
+      "verification_evidence": [
+        "Commit 1288d59f42b6deb19eacf863e2b3eeb90d040988: fix consolidates all capability definitions into server/utils/capabilities.ts as single source",
+        "Independent OpenCode reviewer (thread:delegated-task:command:mcp:df795078-2a41-4d0a-a738-e4aeef16c6ba:delegate-task:6219ab5c-aa82-4aac-8128-b59dae2f094e) verified all acceptance criteria",
+        "Reviewer confirmed: no duplicate definitions, no circular imports, all 8 enrichment routes properly registered, all test gates pass",
+        "npm run typecheck: PASS, npm run lint: PASS, npm run test:v1: PASS (18 suites), npm run build: PASS, npm run test:release: PASS"
+      ],
+      "commits": [
+        "1288d59f42b6deb19eacf863e2b3eeb90d040988"
+      ],
+      "reviewer": "OpenCode independent subagent (nvidia/nvidia/nemotron-3-ultra-550b-a55b)",
+      "reviewed_at": "2026-12-23T13:48:11.081Z",
+      "criterion_evidence": {
+        "No duplicate capability definitions - V1_PROVIDER_IDS, providerObservationSince, v1ProviderTests, boundedText, buildV1ProviderReport, buildV1Capabilities, unavailableCapabilityResponse exist only in server/utils/capabilities.ts": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "1288d59f42b6deb19eacf863e2b3eeb90d040988" },
+        "No circular imports - verify import graph is acyclic": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "1288d59f42b6deb19eacf863e2b3eeb90d040988" },
+        "Enrichment routes work - /api/enrich/company (via enrichRouter), /api/enrich/batch, /api/enrich/jobs* all functional": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "1288d59f42b6deb19eacf863e2b3eeb90d040988" },
+        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "1288d59f42b6deb19eacf863e2b3eeb90d040988" }
+      }
+    },
+    {
+      "id": "EV-ZOMBIE-001",
+      "description": "Zombie code removal - obsolete implementations superseded by V1 product decisions",
+      "priority": "immediate",
+      "severity": "repository_cleanup",
+      "components": [
+        "server/sqlite.ts",
+        "server/settings.ts",
+        "server/v1_engine.ts",
+        "server/credential_store.ts",
+        "server/job_manager.ts",
+        "server/stats_router.ts",
+        "server/dataset_rows.ts"
+      ],
+      "assignee": "Engineering lead",
+      "dependencies": [],
+      "status": "in_progress",
+      "acceptance_criteria": [
+        "Legacy campaign tables removed from sqlite.ts schema (research_campaigns, research_campaign_events, research_campaign_tasks, research_campaign_sources, research_campaign_claims, research_campaign_observations, research_campaign_candidate_facts) - verified no runtime consumers",
+        "Legacy provider fallbacks (firecrawl, tavily, exa, linkup, apify) removed from v1_engine.ts - not in V1_PROVIDER_IDS, disabled by default, no active V1 use",
+        "Legacy provider settings (firecrawl, gemini, tavily, exa, linkup, apify api_key/enabled) removed from settings.ts - only Serper, Hunter, NVIDIA, Groq remain",
+        "Legacy provider constants removed from credential_store.ts CREDENTIAL_FIELDS and job_manager.ts RESEARCH_PROVIDERS",
+        "Duplicate getAllDatasetRows in stats_router.ts consolidated - preserve route-specific fields (date, invoice_no, hs_code, raw_row) in stats_router local extractRowData, use shared dataset_rows for common fields",
+        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release"
+      ],
+      "verification_evidence": [],
+      "commits": [],
+      "candidates": [
+        {
+          "id": "ZOMBIE-001",
+          "item": "Legacy campaign tables in sqlite.ts",
+          "evidence": "Schema definitions only in sqlite.ts lines 286-406; zero runtime references outside sqlite_initialization_safety.test.ts partial-schema test; from retired autonomous-research system",
+          "classification": "proven_removable"
+        },
+        {
+          "id": "ZOMBIE-002",
+          "item": "Legacy provider fallbacks in v1_engine.ts",
+          "evidence": "firecrawl, tavily, exa, linkup, apify used as fallbacks but NOT in V1_PROVIDER_IDS (serper, hunter, nvidia, groq only); all disabled by default in settings; no active V1 use per AGENTS.md",
+          "classification": "proven_removable"
+        },
+        {
+          "id": "ZOMBIE-003",
+          "item": "Legacy provider settings in settings.ts",
+          "evidence": "firecrawl, gemini, tavily, exa, linkup, apify api_key/enabled fields; V1 settings only support Serper, Hunter, NVIDIA, Groq per V1_SETTING_FIELDS",
+          "classification": "proven_removable"
+        },
+        {
+          "id": "ZOMBIE-004",
+          "item": "Legacy provider constants in credential_store.ts and job_manager.ts",
+          "evidence": "CREDENTIAL_FIELDS and RESEARCH_PROVIDERS include legacy providers not in V1_PROVIDER_IDS",
+          "classification": "proven_removable"
+        },
+        {
+          "id": "ZOMBIE-005",
+          "item": "Duplicate getAllDatasetRows in stats_router.ts",
+          "evidence": "stats_router.ts has local getAllDatasetRows (line 83) and extractRowData (line 46) with route-specific fields (date, invoice_no, hs_code, raw_row) that dataset_rows.ts lacks; dataset_rows.ts used by countries.ts and server.ts",
+          "classification": "duplicate_consolidate"
+        }
+      ]
+    },
     {
       "id": "EV-ENV-001",
       "description": "Independently locate and verify the reported existing EdgeView environment, its real Pakistani pharmaceutical dataset and provider configuration without printing/copying secrets.",

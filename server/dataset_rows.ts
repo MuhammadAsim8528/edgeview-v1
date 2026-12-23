@@ -1,5 +1,12 @@
 import { db } from './db';
 
+function getRawDatasetRows(fileId?: string): Record<string, any>[] {
+  if (fileId) {
+    return db.files.get(fileId)?.rows || [];
+  }
+  return Array.from(db.files.values()).flatMap(file => file.rows ?? []);
+}
+
 export function getAllDatasetRows(fileId?: string): Array<{
   country: string;
   importer: string;
@@ -9,13 +16,7 @@ export function getAllDatasetRows(fileId?: string): Array<{
   quantity: number;
   unit: string;
 }> {
-  let rawRows: Record<string, any>[] = [];
-  if (fileId) {
-    rawRows = db.files.get(fileId)?.rows || [];
-  } else {
-    rawRows = Array.from(db.files.values()).flatMap(file => file.rows ?? []);
-  }
-
+  const rawRows = getRawDatasetRows(fileId);
   return rawRows.map((row) => {
     const country = row.Country || row.COUNTRY || row.DESTINATION_COUNTRY || row.cntry || row.ORIGIN || 'Unknown';
     const importer = row.Importer || row.IMPORTER || row.BUYER || row.BUYER_NAME || row.Consignee || 'Unknown Importer';
@@ -45,3 +46,5 @@ export function getAllDatasetRows(fileId?: string): Array<{
     };
   });
 }
+
+export { getRawDatasetRows };

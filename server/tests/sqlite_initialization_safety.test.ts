@@ -40,7 +40,7 @@ try {
   await scenario('empty', null, false);
   await scenario('future', 'PRAGMA user_version=2; CREATE TABLE retained(value TEXT);', false);
   await scenario('snapshot-version', 'PRAGMA user_version=3; CREATE TABLE retained(value TEXT);', false);
-  await scenario('partial-schema-failure', 'CREATE TABLE research_campaigns (id TEXT);', false);
+  await scenario('partial-schema-failure', 'CREATE TABLE research_jobs (id TEXT);', false);
   await scenario('legacy', "CREATE TABLE contact_cache (id INTEGER PRIMARY KEY, company_name TEXT UNIQUE, email TEXT); INSERT INTO contact_cache VALUES (1, 'Synthetic Legacy Company', 'fixture@example.invalid');", true);
   console.log('PASS corrupt/future/failed-schema bytes retained; legacy rows, backup, integrity and idempotent reopen');
 } finally { resetDbInstanceForTests(); fs.rmSync(root, { recursive: true, force: true }); }

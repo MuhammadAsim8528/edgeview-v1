@@ -11,7 +11,7 @@ assert.deepEqual(Object.values(restored.company_states), []);
 assert.deepEqual(restored.company_ids, []);
 assert.equal(restored.total_companies, 1700);
 assert.equal(restored.resource_usage.hunter, 2);
-assert.deepEqual(observedBatchUsage({ serper: 0, hunter: -1, nvidia: NaN, groq: '4', firecrawl: 100 }), { serper: 0, hunter: null, nvidia: null, groq: null });
+assert.deepEqual(observedBatchUsage({ serper: 0, hunter: -1, nvidia: NaN, groq: '4' }), { serper: 0, hunter: null, nvidia: null, groq: null });
 const full = normalizeBatchJobSnapshot({ ...summary, company_states: { first: { name: 'Example', status: 'completed' }, bad: null } })!;
 assert.equal(Object.values(full.company_states).length, 1);
 assert.equal(full.company_states.first.id, 'first');
