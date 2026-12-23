@@ -1047,13 +1047,15 @@
         "152/153 source-hash inputs differed only by CRLF conversion; textual diff empty",
         "Archived package gitCommit null; internal 134-file manifest valid, no publisher signature",
         "226/559 lock entries reported missing complete resolved+integrity metadata",
-        "Current local running build fc080741…05bd6 is a different verified build observation, not a contradiction of audit's clean build"
+        "Current local running build fc080741…05bd6 is a different verified build observation, not a contradiction of audit's clean build",
+        "2026-12-23 CI failure: Docker QA job failed - dist/server.cjs missing during npm run check && npm run build && npm run test:release - test/build ordering and path contract issue, reproduce clean Linux Docker QA if available, do not skip tests or fake outputs"
       ],
       "commits": [
         "f2fa822 contains limitation"
       ],
       "blockers": [
-        "Publisher signing certificate/account authorization"
+        "Publisher signing certificate/account authorization",
+        "Docker QA dist/server.cjs missing - build ordering/path contract issue"
       ]
     },
     {
@@ -1104,7 +1106,8 @@
       ],
       "blockers": [
         "Clean VM infrastructure not yet assigned",
-        "Office visual layout and native installation remain unverified"
+        "Office visual layout and native installation remain unverified",
+        "Docker QA job failed: dist/server.cjs missing during npm run check && npm run build && npm run test:release - test/build ordering and path contract issue, reproduce clean Linux Docker QA if available, do not skip tests or fake outputs"
       ]
     },
     {
