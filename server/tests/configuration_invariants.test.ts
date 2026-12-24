@@ -37,11 +37,17 @@ for (const prohibited of ['**/.env*', '**/config.json', '**/config.prev.json', '
 }
 
 const dockerfile = readText('Dockerfile');
+assert.match(dockerfile, /^FROM node:24-bookworm-slim@sha256:[0-9a-f]{64} AS qa$/m, 'Docker QA must use the digest-pinned Node 24 base');
 for (const file of ['Dockerfile', '.dockerignore', '.gitignore', '.env.example', 'metadata.json', 'AGENTS.md', 'README.md', 'EDGEVIEW_ARCHITECTURE.md', 'EDGEVIEW_OPERATIONS.md']) {
   assert.match(dockerfile, new RegExp(`COPY[^\\n]*${file.replace(/[.]/g, '\\.')}`), `Dockerfile must copy test input: ${file}`);
 }
-assert.match(dockerfile, /^COPY --chown=node:node docs \.\/docs$/m, 'Dockerfile must copy documentation inputs used by regression tests');
+assert.match(dockerfile, /^COPY --chown=node:node package\.json package-lock\.json \.\/$/m, 'Dockerfile must copy the locked package manifests');
+assert.match(dockerfile, /^RUN npm ci --ignore-scripts --no-audit --no-fund$/m, 'Docker QA must install deterministically without lifecycle scripts');
 assert.match(dockerfile, /^COPY --chown=node:node \.github\/workflows \.\/\.github\/workflows$/m, 'Dockerfile must copy CI workflow inputs used by script regression tests');
+for (const directory of ['docs', 'server', 'shared', 'src', 'public', 'assets', 'scripts']) {
+  assert.match(dockerfile, new RegExp(`^COPY --chown=node:node ${directory} \\.\\/${directory}$`, 'm'), `Dockerfile must copy QA input directory: ${directory}`);
+}
+assert.match(dockerfile, /^USER node$/m, 'Docker QA must run as the non-root node user');
 assert.match(dockerfile, /^RUN npm run check && npm run build && npm run test:release:runtime$/m, 'Docker QA must retain full check/build/runtime gates');
 
 const envExample = readText('.env.example');
