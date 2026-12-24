@@ -1187,7 +1187,7 @@
       "blockers": [
         "Hunter remains optional; confirm only its effective enabled state before any call",
         "Provider account quotas/cost limits require dashboard or provider-authorized evidence; local counters are not balances",
-        "DEC-004 conditional USD 5 total ceiling. Verify pricing, quotas and enforceable spend/request caps before any live diagnostic. Authentication unverified. Broader live work requires separate approval."
+        "DEC-008 conditional USD 5 total ceiling. Verify pricing, quotas and enforceable spend/request caps before any live diagnostic. Authentication unverified. Broader live work requires separate approval."
       ]
     },
     {
@@ -1410,7 +1410,7 @@
         "e6e89ff9034c05555098a14e282ff0b6abcd1f99 fix: require retained evidence for promoted contact claims"
       ],
       "blockers": [
-        "Live accuracy truthsets require secure QA provider access and authoritative independent validation. Work beyond DEC-004 requires separate budget approval.",
+        "Live accuracy truthsets require secure QA provider access and authoritative independent validation. Work beyond DEC-008 requires separate budget approval.",
         "Evidence UI exposes accepted retained quotes; rejected/unknown claims remain inspectable in the run workspace, not every rejected claim in the contact modal"
       ]
     },
@@ -2024,7 +2024,7 @@
         "Three idle health observations at 2026-12-20T09:15:48-59Z: PID stable, RSS 105.0→105.8 MB, CPU 0–0.95% of one core, disk 20.7GB free, system RAM 3.5→3.2GB free",
         "This is not a load/leak/capacity test",
         "Historical 100-request 39ms p95 is limited to health/companies/runtime on empty isolated server",
-        "DEC-004 permits local protected-copy testing only. No owner dataset used in synthetic acceptance.",
+        "DEC-008 permits local protected-copy testing only. No owner dataset used in synthetic acceptance.",
         "2026-12-20 Protected offline run 19.209 s including Python reference, parse 2619 ms, group 446 ms, both CSV projections 1773 ms, sampled Node RSS 371 MiB (not peak or combined). DBF and grouping fixtures passed 1.790/0.187 s.",
         "2026-12-20 Synthetic 3921 load smoke 100 requests concurrency 12, 0 failures, p50 17 ms p95/max 40 ms, RSS 124 to 126.4 MiB. No production scale inference.",
         "2026-12-20 /root/data_qa static review of timing boundaries (commands in EV-REAL-001). Lead protected-copy rerun 20.206s wall clock. Single-stage samples exclude source read/hash and Python validation, Node RSS is neither combined nor peak. No scale claim."
@@ -2073,7 +2073,7 @@
       ],
       "commits": [],
       "blockers": [
-        "DEC-004 conditional USD 5 total ceiling. Verify pricing, quotas and enforceable spend/request caps before any live diagnostic. Authentication unverified. Broader live work requires separate approval.",
+        "DEC-008 conditional USD 5 total ceiling. Verify pricing, quotas and enforceable spend/request caps before any live diagnostic. Authentication unverified. Broader live work requires separate approval.",
         "Evidence/identity remediation"
       ]
     },

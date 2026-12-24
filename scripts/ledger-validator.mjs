@@ -122,9 +122,15 @@ for (const change of [
   { commits: [...sample.commits, ...sample.commits] }, { commits: ['f2fa822'] },
   { commits: [...sample.commits, 'bad-ref'] }, { blockers: ['unresolved'] },
   { criterion_evidence: { ...sample.criterion_evidence, extra: sample.criterion_evidence.one } },
+  { criterion_evidence: { ...sample.criterion_evidence, one: { ...sample.criterion_evidence.one, result: 'unknown' } } },
 ]) assert.throws(() => validate([{ ...sample, ...change }]));
+assert.throws(() => validate([{ id: sample.id, status: 'pending', acceptance_criteria: ['one'], criteria_status: { unrelated: 'verified' } }]), /unknown criteria_status key/);
 assert.throws(() => validate([sample, sample]), /Duplicate/);
 assert.throws(() => validateUniqueIds([{ id: 'DEC-001' }, { id: 'DEC-001' }], 'decision', /^DEC-\d{3}$/), /Duplicate/);
 assert.throws(() => validateUniqueIds([{ id: 'EV-AMB-001' }, { id: 'EV-AMB-001' }], 'ambiguity', /^EV-AMB-\d{3}$/), /Duplicate/);
+assert.throws(() => validateTopLevel({ ...ledger, status_vocabulary: [...ledger.status_vocabulary, ledger.status_vocabulary[0]] }), /Duplicate status vocabulary/);
+assert.throws(() => validateTopLevel({ ...ledger, decisions: [...ledger.decisions, { ...ledger.decisions[0] }] }), /Duplicate decision/);
+assert.throws(() => validateTopLevel({ ...ledger, ambiguities: [...ledger.ambiguities, { ...ledger.ambiguities[0] }] }), /Duplicate ambiguity/);
+assert.throws(() => validateTopLevel({ ...ledger, agent_roster: [...ledger.agent_roster, { ...ledger.agent_roster[0] }] }), /Duplicate agent role/);
 assert.throws(() => validateTopLevel({ ...ledger, tasks: [...ledger.tasks, { id: 'EV-DUP-STATUS-001', status: 'unknown' }] }), /outside vocabulary/);
 console.log('PASS ledger revision', ledger.revision, ledger.tasks.length, 'tasks and shared validation fixtures');
