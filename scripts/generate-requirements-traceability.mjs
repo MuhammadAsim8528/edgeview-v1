@@ -3,22 +3,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = process.cwd();
-const directLedgerTasks = {
-  'EV-R001': ['EV-ZOMBIE-001'],
-  'EV-R002': ['EV-DEAD-001'],
-  'EV-R003': ['EV-DUP-001'],
-  'EV-R004': ['EV-STALE-001'],
-  'EV-R005': ['EV-DEPENDENCY-001'],
-  'EV-R006': ['EV-ASSET-001'],
-  'EV-R007': ['EV-MARKDOWN-001'],
-  'EV-R008': ['EV-CONFIG-001'],
-  'EV-R009': ['EV-SCRIPT-001'],
-  'EV-R010': ['EV-LEDGER-001'],
-  'EV-R011': ['EV-ENTRY-001'],
-  'EV-R012': ['EV-DELETE-001'],
-  'EV-R013': ['EV-REPO-001'],
-  'EV-R014': ['EV-REQ-001'],
-};
 
 export function deriveRequirementStatus(tasks) {
   if (tasks.length === 0) return 'open';
@@ -31,6 +15,15 @@ export function buildTraceability(workspace = root) {
   const markdown = fs.readFileSync(path.join(workspace, 'docs/MASTER_REQUIREMENTS.md'), 'utf8');
   const ledger = JSON.parse(fs.readFileSync(path.join(workspace, 'docs/ENGINEERING_LEDGER.json'), 'utf8'));
   const ledgerById = new Map(ledger.tasks.map(task => [task.id, task]));
+  const ledgerTasksByRequirement = new Map();
+  for (const task of ledger.tasks) {
+    const requirementIds = task.requirement_ids ?? [];
+    if (!Array.isArray(requirementIds)) throw new Error(`Task ${task.id} requirement_ids must be an array`);
+    for (const requirementId of requirementIds) {
+      if (ledgerTasksByRequirement.has(requirementId)) throw new Error(`Requirement ${requirementId} maps to more than one ledger task`);
+      ledgerTasksByRequirement.set(requirementId, [task.id]);
+    }
+  }
   const requirements = [];
   let phase = 0;
   let phaseTitle = '';
@@ -44,7 +37,7 @@ export function buildTraceability(workspace = root) {
     const itemMatch = line.match(/^- \[([ x])\] (EV-R\d{3}) — (.+)$/);
     if (!itemMatch) continue;
     const [, checked, id, title] = itemMatch;
-    const taskIds = directLedgerTasks[id] ?? [];
+    const taskIds = ledgerTasksByRequirement.get(id) ?? [];
     const tasks = taskIds.map(taskId => {
       const task = ledgerById.get(taskId);
       if (!task) throw new Error(`Requirement ${id} maps to missing ledger task ${taskId}`);
@@ -55,6 +48,12 @@ export function buildTraceability(workspace = root) {
     if (status === 'verified' && !isChecked) throw new Error(`Verified requirement ${id} must be checked in docs/MASTER_REQUIREMENTS.md`);
     if (status !== 'verified' && isChecked) throw new Error(`Unverified requirement ${id} must remain unchecked in docs/MASTER_REQUIREMENTS.md`);
     requirements.push({ id, phase, phase_title: phaseTitle, title: title.trim(), ledger_tasks: taskIds, status });
+  }
+  const linked = new Map(requirements.map(item => [item.id, item]));
+  for (const [requirementId, taskIds] of ledgerTasksByRequirement) {
+    const requirement = linked.get(requirementId);
+    if (!requirement) throw new Error(`Ledger maps unknown requirement ${requirementId}`);
+    if (taskIds.some(taskId => !ledgerById.has(taskId))) throw new Error(`Ledger requirement mapping references missing task for ${requirementId}`);
   }
   const expectedIds = Array.from({ length: 397 }, (_, index) => `EV-R${String(index + 1).padStart(3, '0')}`);
   if (requirements.length !== 397 || requirements.some((item, index) => item.id !== expectedIds[index])) {

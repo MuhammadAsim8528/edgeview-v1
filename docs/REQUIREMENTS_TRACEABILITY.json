@@ -3,14 +3,14 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 37,
+  "ledger_revision": 38,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {
     "total": 397,
     "verified": 14,
-    "verification_pending": 0,
-    "open": 383,
+    "verification_pending": 1,
+    "open": 382,
     "blocked": 0
   },
   "requirements": [
@@ -159,8 +159,10 @@
       "phase": 2,
       "phase_title": "Engineering foundation",
       "title": "Canonical ledger",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-CANON-001"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R016",

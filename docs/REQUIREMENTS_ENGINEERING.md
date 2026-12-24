@@ -8,8 +8,7 @@ task scope, acceptance criteria, status and verification evidence.
 `npm run requirements:trace`:
 
 - IDs must be contiguous EV-R001..EV-R397 with unique phase/title entries.
-- A direct ledger-task mapping exists only where a task explicitly implements
-  that numbered requirement; unmapped requirements remain `open`.
+- A direct ledger mapping is declared by a task's `requirement_ids` array; the generator does not keep a separate mapping table; unmapped requirements remain `open`.
 - A requirement is `verified` only when every mapped ledger task is `verified`;
   pending mapped work is `verification_pending`, and blocked mapped work is
   `blocked`.

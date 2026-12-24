@@ -29,11 +29,21 @@ function validateUniqueIds(items, label, pattern) {
 function validate(tasks) {
   assert.ok(Array.isArray(tasks) && tasks.length);
   const ids = new Set();
+  const requirementOwners = new Map();
   for (const task of tasks) {
     const { id, status, acceptance_criteria: criteria, criteria_status: states = {} } = task;
     assert.match(id, /^EV-[A-Z0-9]+-\d+$/);
     assert.ok(!ids.has(id), 'Duplicate task ' + id);
     ids.add(id);
+    assert.ok(Array.isArray(task.requirement_ids), id + ' requirement_ids must be an array');
+    assert.equal(new Set(task.requirement_ids).size, task.requirement_ids.length, id + ' duplicate requirement id');
+    for (const requirementId of task.requirement_ids) {
+      assert.match(requirementId, /^EV-R\d{3}$/, id + ' invalid requirement id');
+      const number = Number(requirementId.slice(4));
+      assert.ok(number >= 1 && number <= 397, id + ' requirement id out of range');
+      assert.ok(!requirementOwners.has(requirementId), 'Duplicate requirement mapping ' + requirementId);
+      requirementOwners.set(requirementId, id);
+    }
     assert.ok(VALID_STATUSES.has(status), id);
     assert.ok(Array.isArray(criteria) && criteria.length && criteria.every(c => typeof c === 'string' && c.trim()), id);
     assert.equal(new Set(criteria).size, criteria.length, id);
@@ -99,20 +109,22 @@ function validateTopLevel(ledger) {
 }
 
 const ledger = JSON.parse(readFileSync('docs/ENGINEERING_LEDGER.json', 'utf8'));
-assert.equal(ledger.schema_version, 1);
+assert.equal(ledger.schema_version, 2);
 assert.ok(Number.isInteger(ledger.revision) && ledger.revision > 0);
 validateTopLevel(ledger);
 validate(ledger.tasks);
 const sample = {
   id: 'EV-FIXTURE-001', status: 'verified', acceptance_criteria: ['one', 'two'],
   criteria_status: { one: 'verified', two: 'verified' }, commits: [ledger.baseline_commit],
+  requirement_ids: ['EV-R001'],
   verification_evidence: ['Fixture only'],
   criterion_evidence: Object.fromEntries(['one', 'two'].map(key => [key,
     { result: 'passed', test: 'scripts/release-smoke.mjs', commit: ledger.baseline_commit }])),
 };
 validate([sample]);
-validate([{ id: sample.id, status: 'pending', acceptance_criteria: ['one'], criteria_status: { one: 'not_run' } }]);
+validate([{ id: sample.id, status: 'pending', acceptance_criteria: ['one'], criteria_status: { one: 'not_run' }, requirement_ids: ['EV-R002'] }]);
 for (const change of [
+  { requirement_ids: undefined }, { requirement_ids: ['bad'] }, { requirement_ids: ['EV-R999'] }, { requirement_ids: ['EV-R001', 'EV-R001'] },
   { criteria_status: undefined }, { criteria_status: { one: 'verified' } },
   { criteria_status: { one: 'verified', unrelated: 'verified' } },
   ...['implemented', 'not_run', 'blocked', 'failed'].map(two => ({ criteria_status: { one: 'verified', two } })),
@@ -124,8 +136,9 @@ for (const change of [
   { criterion_evidence: { ...sample.criterion_evidence, extra: sample.criterion_evidence.one } },
   { criterion_evidence: { ...sample.criterion_evidence, one: { ...sample.criterion_evidence.one, result: 'unknown' } } },
 ]) assert.throws(() => validate([{ ...sample, ...change }]));
-assert.throws(() => validate([{ id: sample.id, status: 'pending', acceptance_criteria: ['one'], criteria_status: { unrelated: 'verified' } }]), /unknown criteria_status key/);
+assert.throws(() => validate([{ id: sample.id, status: 'pending', acceptance_criteria: ['one'], criteria_status: { unrelated: 'verified' }, requirement_ids: [] }]), /unknown criteria_status key/);
 assert.throws(() => validate([sample, sample]), /Duplicate/);
+assert.throws(() => validate([sample, { ...sample, id: 'EV-FIXTURE-002' }]), /Duplicate requirement mapping/);
 assert.throws(() => validateUniqueIds([{ id: 'DEC-001' }, { id: 'DEC-001' }], 'decision', /^DEC-\d{3}$/), /Duplicate/);
 assert.throws(() => validateUniqueIds([{ id: 'EV-AMB-001' }, { id: 'EV-AMB-001' }], 'ambiguity', /^EV-AMB-\d{3}$/), /Duplicate/);
 assert.throws(() => validateTopLevel({ ...ledger, status_vocabulary: [...ledger.status_vocabulary, ledger.status_vocabulary[0]] }), /Duplicate status vocabulary/);

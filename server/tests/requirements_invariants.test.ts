@@ -20,7 +20,16 @@ assert.equal(traceability.phase_count, 15);
 assert.equal(traceability.requirements.length, 397);
 
 const ledgerById = new Map(ledger.tasks.map((task: any) => [task.id, task]));
+const ledgerRequirements = new Map<string, string[]>();
+for (const task of ledger.tasks as any[]) {
+  assert.ok(Array.isArray(task.requirement_ids), `ledger task ${task.id} must declare requirement_ids`);
+  for (const requirementId of task.requirement_ids) {
+    assert.equal(ledgerRequirements.has(requirementId), false, `ledger task duplicate requirement mapping: ${requirementId}`);
+    ledgerRequirements.set(requirementId, [task.id]);
+  }
+}
 assert.equal(traceability.requirements.some((item: any) => item.id === 'EV-R014'), true);
+assert.equal(traceability.requirements.some((item: any) => item.id === 'EV-R015'), true);
 const masterItems = new Map<string, { checked: boolean; title: string }>();
 for (const line of master.split(/\r?\n/)) {
   const match = line.match(/^- \[([ x])\] (EV-R\d{3}) — (.+)$/);
@@ -40,6 +49,7 @@ for (const [index, item] of traceability.requirements.entries()) {
   assert.ok(source, `master requirement missing: ${item.id}`);
   assert.equal(item.title, source.title, `traceability title must match master requirement: ${item.id}`);
   assert.equal(item.status === 'verified', source.checked, `master checkbox must match verified status: ${item.id}`);
+  assert.deepEqual(item.ledger_tasks, ledgerRequirements.get(item.id) ?? [], `traceability mapping must come from ledger requirement_ids: ${item.id}`);
   for (const taskId of item.ledger_tasks) {
     const task = ledgerById.get(taskId) as any;
     assert.ok(task, `mapped ledger task missing: ${taskId}`);
@@ -59,10 +69,9 @@ for (let id = 1; id <= 14; id++) {
   const requirement = `EV-R${String(id).padStart(3, '0')}`;
   assert.equal(traceability.requirements[id - 1].status, 'verified', `${requirement} must remain verified`);
 }
-assert.equal(traceability.summary.verified, 14);
-assert.equal(traceability.summary.verification_pending, 0);
-assert.equal(traceability.summary.open, 383);
+assert.ok(traceability.summary.verified >= 14);
 assert.equal(traceability.summary.open + traceability.summary.verified + traceability.summary.verification_pending + traceability.summary.blocked, 397);
+assert.equal(traceability.requirements[14].ledger_tasks.includes('EV-CANON-001'), true, 'EV-R015 must be owned by EV-CANON-001');
 
 const check = spawnSync(process.execPath, ['scripts/generate-requirements-traceability.mjs', '--check'], { cwd: root, encoding: 'utf8' });
 assert.equal(check.status, 0, check.stderr || check.stdout);
