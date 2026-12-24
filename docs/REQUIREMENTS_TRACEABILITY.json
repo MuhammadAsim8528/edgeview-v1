@@ -3,13 +3,13 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 39,
+  "ledger_revision": 40,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {
     "total": 397,
-    "verified": 15,
-    "verification_pending": 1,
+    "verified": 16,
+    "verification_pending": 0,
     "open": 381,
     "blocked": 0
   },
@@ -172,7 +172,7 @@
       "ledger_tasks": [
         "EV-HIST-001"
       ],
-      "status": "verification_pending"
+      "status": "verified"
     },
     {
       "id": "EV-R017",

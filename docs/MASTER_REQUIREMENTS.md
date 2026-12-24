@@ -26,7 +26,7 @@ Execution: Reconcile history and ledger; reproduce clean builds and dependency a
 
 - [x] EV-R014 — Requirements engineering
 - [x] EV-R015 — Canonical ledger
-- [ ] EV-R016 — Historical context recovery
+- [x] EV-R016 — Historical context recovery
 - [ ] EV-R017 — Dependency security
 - [ ] EV-R018 — Dependency compatibility
 - [ ] EV-R019 — Docker reliability
