@@ -3,13 +3,13 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 41,
+  "ledger_revision": 42,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {
     "total": 397,
-    "verified": 16,
-    "verification_pending": 1,
+    "verified": 17,
+    "verification_pending": 0,
     "open": 380,
     "blocked": 0
   },
@@ -182,7 +182,7 @@
       "ledger_tasks": [
         "EV-DEPSEC-001"
       ],
-      "status": "verification_pending"
+      "status": "verified"
     },
     {
       "id": "EV-R018",

@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 41,
+  "revision": 42,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T16:28:36.127Z",
+  "updated_at": "2026-12-24T16:54:01.023Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -2838,7 +2838,7 @@
       "dependencies": [
         "EV-REQ-001"
       ],
-      "status": "verification_pending",
+      "status": "verified",
       "requirement_ids": [
         "EV-R017"
       ],
@@ -2849,19 +2849,46 @@
         "Relevant local gates and fresh independent audit pass on the exact candidate."
       ],
       "criteria_status": {
-        "package-lock.json records a registry tarball URL and sha512 integrity hash for every non-root package entry without changing locked versions or dependency ranges, and a registered offline invariant enforces lock integrity and CI audit/SBOM gates.": "implemented",
-        "Dependency security documentation records full and production audit results separately, the current UUID/ExcelJS advisory severity and reachability triage, the retained high-severity gate, and explicit non-patch/residual-risk wording without unsafe downgrade or unreviewed override.": "implemented",
-        "Production SBOM and OSS license inventory are refreshed to current results, with missing license metadata, installed license-file evidence and MPL-2.0/other flagged licenses documented without claiming legal clearance.": "implemented",
-        "Relevant local gates and fresh independent audit pass on the exact candidate.": "not_run"
+        "package-lock.json records a registry tarball URL and sha512 integrity hash for every non-root package entry without changing locked versions or dependency ranges, and a registered offline invariant enforces lock integrity and CI audit/SBOM gates.": "verified",
+        "Dependency security documentation records full and production audit results separately, the current UUID/ExcelJS advisory severity and reachability triage, the retained high-severity gate, and explicit non-patch/residual-risk wording without unsafe downgrade or unreviewed override.": "verified",
+        "Production SBOM and OSS license inventory are refreshed to current results, with missing license metadata, installed license-file evidence and MPL-2.0/other flagged licenses documented without claiming legal clearance.": "verified",
+        "Relevant local gates and fresh independent audit pass on the exact candidate.": "verified"
       },
       "verification_evidence": [
         "Pre-review implementation: package-lock.json backfilled registry tarball and sha512 integrity metadata for 180 of 512 missing non-root entries using exact already-locked versions with only 360 added property lines and no version/range changes; docs/DEPENDENCY_SECURITY.md and docs/OSS_INVENTORY.md record the 2026-12-24 full/production audit triage and 322-component SBOM/license inventory; docs/OUTSTANDING_WORK.md dependency row updated; registered offline dependency_security_invariants.test.ts validates lock metadata, CI gates, advisory triage and current SBOM inventory.",
-        "Candidate pending independent audit: no final acceptance is claimed in this pending state."
+        "Candidate pending independent audit: no final acceptance is claimed in this pending state.",
+        "Candidate commit 49f2f9adfcaaa7099ec8ab5e14c84f848c47dafa added docs/DEPENDENCY_SECURITY.md, refreshed docs/OSS_INVENTORY.md and docs/OUTSTANDING_WORK.md, backfilled 180 missing package-lock.json resolved/integrity records (360 added lines only, no locked version/range/override changes), added and registered server/tests/dependency_security_invariants.test.ts, and recorded EV-DEPSEC-001 mapped to EV-R017.",
+        "Local validation on 49f2f9adfcaaa7099ec8ab5e14c84f848c47dafa: node --import tsx server/tests/dependency_security_invariants.test.ts PASS; npm run requirements:trace --check PASS; node --import tsx server/tests/requirements_invariants.test.ts PASS; node scripts/ledger-validator.mjs PASS revision 41 52 tasks; npm run typecheck PASS; npm run lint PASS; npm run test:v1 PASS including all 32 registered suites; npm run build PASS; npm run test:release PASS; npm run package:windows PASS; npm run verify:package PASS (163 files); git diff --check clean. Audit on same candidate: npm audit --omit=dev --audit-level=high exited 0 while reporting two moderate findings; npm audit --json exited 1 with two moderate and zero high/critical/low/info findings; node scripts/generate-sbom.mjs produced 322 production components.",
+        "Owner directed GitHub Copilot for independent auditing. Fresh Copilot CLI read-only audit of exact candidate 49f2f9adfcaaa7099ec8ab5e14c84f848c47dafa over range bc3516d9634ffd6618b229a2e87849e9f0e03caf: after an initial permission-blocked attempt, permitted read-only re-audit returned PASS WITH FINDING(S) with no security vulnerability or code/documentation/scope defect; it verified 512 non-root lock entries with 360 added resolved/integrity properties and no version/range/change, invariant registration, CI gates, advisory triage, license inventory/SBOM counts, pending ledger/checkbox/traceability state, unrelated owner edit excluded, and independently ran git diff --check, dependency invariant, ledger validator, traceability --check --self-test, requirements invariant, full npm audit (exit 1: 2 moderate, 0 high/critical/low/info), production audit (exit 0), and offline npm sbom (exit 0, 322 components). Its sole low finding was that full test:v1/secret scan had not yet been run by the reviewer.",
+        "Final fresh Copilot CLI read-only re-audit of the same exact candidate 49f2f9adfcaaa7099ec8ab5e14c84f848c47dafa confirmed HEAD and returned PASS WITH FINDINGS with no candidate defect or scope issue; it independently ran npm run test:v1 (exit 0, including PASS dependency security invariants) and node scripts/audit-git-secrets.mjs (exit 0: 699 commits and 836 historical paths scanned, no prohibited paths or credential-pattern matches), rechecked the lockfile diff, invariant test, CI gates, documentation, SBOM/license inventory, advisory reachability evidence, pending ledger state and untouched owner edit. Remaining limitation: the moderate uuid@8.3.2 advisory through ExcelJS 4.4.0 remains unpatched and documented, and the final audit did not rerun npm audit itself although the earlier same-candidate Copilot audit did; hosted CI and push remained pending."
       ],
-      "commits": [],
+      "commits": [
+        "49f2f9adfcaaa7099ec8ab5e14c84f848c47dafa"
+      ],
       "blockers": [],
-      "criterion_evidence": {},
-      "updated_at": "2026-12-24T16:28:36.129Z"
+      "criterion_evidence": {
+        "package-lock.json records a registry tarball URL and sha512 integrity hash for every non-root package entry without changing locked versions or dependency ranges, and a registered offline invariant enforces lock integrity and CI audit/SBOM gates.": {
+          "result": "passed",
+          "test": "server/tests/dependency_security_invariants.test.ts",
+          "commit": "49f2f9adfcaaa7099ec8ab5e14c84f848c47dafa"
+        },
+        "Dependency security documentation records full and production audit results separately, the current UUID/ExcelJS advisory severity and reachability triage, the retained high-severity gate, and explicit non-patch/residual-risk wording without unsafe downgrade or unreviewed override.": {
+          "result": "passed",
+          "test": "server/tests/dependency_security_invariants.test.ts",
+          "commit": "49f2f9adfcaaa7099ec8ab5e14c84f848c47dafa"
+        },
+        "Production SBOM and OSS license inventory are refreshed to current results, with missing license metadata, installed license-file evidence and MPL-2.0/other flagged licenses documented without claiming legal clearance.": {
+          "result": "passed",
+          "test": "server/tests/dependency_security_invariants.test.ts",
+          "commit": "49f2f9adfcaaa7099ec8ab5e14c84f848c47dafa"
+        },
+        "Relevant local gates and fresh independent audit pass on the exact candidate.": {
+          "result": "passed",
+          "test": "server/tests/dependency_security_invariants.test.ts",
+          "commit": "49f2f9adfcaaa7099ec8ab5e14c84f848c47dafa"
+        }
+      },
+      "updated_at": "2026-12-24T16:54:01.022Z"
     }
   ],
   "ambiguities": [
