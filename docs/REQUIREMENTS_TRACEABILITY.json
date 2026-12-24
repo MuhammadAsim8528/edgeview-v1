@@ -1,0 +1,3222 @@
+{
+  "schema_version": 1,
+  "source": "docs/MASTER_REQUIREMENTS.md",
+  "authority": "docs/ENGINEERING_LEDGER.json",
+  "generator": "scripts/generate-requirements-traceability.mjs",
+  "ledger_revision": 37,
+  "requirement_count": 397,
+  "phase_count": 15,
+  "summary": {
+    "total": 397,
+    "verified": 13,
+    "verification_pending": 1,
+    "open": 383,
+    "blocked": 0
+  },
+  "requirements": [
+    {
+      "id": "EV-R001",
+      "phase": 1,
+      "phase_title": "Repository cleanup",
+      "title": "Zombie code removal",
+      "ledger_tasks": [
+        "EV-ZOMBIE-001"
+      ],
+      "status": "verified"
+    },
+    {
+      "id": "EV-R002",
+      "phase": 1,
+      "phase_title": "Repository cleanup",
+      "title": "Dead code removal",
+      "ledger_tasks": [
+        "EV-DEAD-001"
+      ],
+      "status": "verified"
+    },
+    {
+      "id": "EV-R003",
+      "phase": 1,
+      "phase_title": "Repository cleanup",
+      "title": "Duplicate code",
+      "ledger_tasks": [
+        "EV-DUP-001"
+      ],
+      "status": "verified"
+    },
+    {
+      "id": "EV-R004",
+      "phase": 1,
+      "phase_title": "Repository cleanup",
+      "title": "Stale references",
+      "ledger_tasks": [
+        "EV-STALE-001"
+      ],
+      "status": "verified"
+    },
+    {
+      "id": "EV-R005",
+      "phase": 1,
+      "phase_title": "Repository cleanup",
+      "title": "Dependency cleanup",
+      "ledger_tasks": [
+        "EV-DEPENDENCY-001"
+      ],
+      "status": "verified"
+    },
+    {
+      "id": "EV-R006",
+      "phase": 1,
+      "phase_title": "Repository cleanup",
+      "title": "Asset cleanup",
+      "ledger_tasks": [
+        "EV-ASSET-001"
+      ],
+      "status": "verified"
+    },
+    {
+      "id": "EV-R007",
+      "phase": 1,
+      "phase_title": "Repository cleanup",
+      "title": "Markdown cleanup",
+      "ledger_tasks": [
+        "EV-MARKDOWN-001"
+      ],
+      "status": "verified"
+    },
+    {
+      "id": "EV-R008",
+      "phase": 1,
+      "phase_title": "Repository cleanup",
+      "title": "Configuration cleanup",
+      "ledger_tasks": [
+        "EV-CONFIG-001"
+      ],
+      "status": "verified"
+    },
+    {
+      "id": "EV-R009",
+      "phase": 1,
+      "phase_title": "Repository cleanup",
+      "title": "Script cleanup",
+      "ledger_tasks": [
+        "EV-SCRIPT-001"
+      ],
+      "status": "verified"
+    },
+    {
+      "id": "EV-R010",
+      "phase": 1,
+      "phase_title": "Repository cleanup",
+      "title": "Ledger cleanup",
+      "ledger_tasks": [
+        "EV-LEDGER-001"
+      ],
+      "status": "verified"
+    },
+    {
+      "id": "EV-R011",
+      "phase": 1,
+      "phase_title": "Repository cleanup",
+      "title": "Entry-point analysis",
+      "ledger_tasks": [
+        "EV-ENTRY-001"
+      ],
+      "status": "verified"
+    },
+    {
+      "id": "EV-R012",
+      "phase": 1,
+      "phase_title": "Repository cleanup",
+      "title": "Safe deletion",
+      "ledger_tasks": [
+        "EV-DELETE-001"
+      ],
+      "status": "verified"
+    },
+    {
+      "id": "EV-R013",
+      "phase": 1,
+      "phase_title": "Repository cleanup",
+      "title": "Repository organization",
+      "ledger_tasks": [
+        "EV-REPO-001"
+      ],
+      "status": "verified"
+    },
+    {
+      "id": "EV-R014",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Requirements engineering",
+      "ledger_tasks": [
+        "EV-REQ-001"
+      ],
+      "status": "verification_pending"
+    },
+    {
+      "id": "EV-R015",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Canonical ledger",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R016",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Historical context recovery",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R017",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Dependency security",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R018",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Dependency compatibility",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R019",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Docker reliability",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R020",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "CI pipeline",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R021",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Backend modularization",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R022",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Frontend modularization",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R023",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "API contracts",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R024",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Open-source reuse",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R025",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Library benchmarking",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R026",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "QA environment",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R027",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Development isolation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R028",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Git governance",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R029",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Recovery checkpoints",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R030",
+      "phase": 2,
+      "phase_title": "Engineering foundation",
+      "title": "Architecture stability",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R031",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "NVL support",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R032",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "DBF support",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R033",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "CSV support",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R034",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Excel support",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R035",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "DOCX support",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R036",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Format detection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R037",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Encoding detection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R038",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Header detection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R039",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Row detection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R040",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Field recognition",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R041",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Mapping suggestions",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R042",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Mapping confidence",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R043",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Manual mapping",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R044",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Import preview",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R045",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Row selection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R046",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Column selection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R047",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Column display names",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R048",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Raw data view",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R049",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Table view",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R050",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Record view",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R051",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Mapping persistence",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R052",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Adaptive dataset support",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R053",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Unsupported capabilities",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R054",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Feature request pathway",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R055",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Import validation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R056",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Import failure recovery",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R057",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Import provenance",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R058",
+      "phase": 3,
+      "phase_title": "Intelligent data import",
+      "title": "Source preservation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R059",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Data normalization",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R060",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Company normalization",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R061",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Alias resolution",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R062",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Country normalization",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R063",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Country-aware identity",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R064",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Evidence-aware identity",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R065",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Ambiguous identities",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R066",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Stable record IDs",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R067",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Duplicate detection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R068",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Shipment grouping",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R069",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Shipment exceptions",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R070",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Invoice reference handling",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R071",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Product aggregation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R072",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Inferred grouping labels",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R073",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Repeated financial totals",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R074",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Quantity calculations",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R075",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Currency recognition",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R076",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Currency conversion",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R077",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Exchange-rate freshness",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R078",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Unknown financial values",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R079",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Financial precision",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R080",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Dataset reconciliation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R081",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Country analytics",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R082",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Company analytics",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R083",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Product analytics",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R084",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Shipment analytics",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R085",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Cross-view consistency",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R086",
+      "phase": 4,
+      "phase_title": "Data accuracy and trade intelligence",
+      "title": "Provenance labels",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R087",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Existing UI preservation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R088",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Dashboard",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R089",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Dataset navigation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R090",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Country navigation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R091",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Company navigation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R092",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Shipment navigation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R093",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Global search",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R094",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Country-aware search",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R095",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Company search",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R096",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Product search",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R097",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Date filtering",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R098",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Financial filtering",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R099",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Combined filters",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R100",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Sorting",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R101",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Pagination",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R102",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Result counts",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R103",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Record selection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R104",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Bulk actions",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R105",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Loading states",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R106",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Empty states",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R107",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Error states",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R108",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Cancellation controls",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R109",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Retry controls",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R110",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Responsive layout",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R111",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Accessibility",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R112",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Frontend/backend synchronization",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R113",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Local-first operation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R114",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "No sign-in",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R115",
+      "phase": 5,
+      "phase_title": "Search and UI",
+      "title": "Optional demo mode",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R116",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Company intelligence engine",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R117",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Importer intelligence",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R118",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Exporter intelligence",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R119",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Country-isolated research",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R120",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Headquarters distinction",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R121",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "AI query generation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R122",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Adaptive research",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R123",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Serper integration",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R124",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Hunter integration",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R125",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "NVIDIA NIM integration",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R126",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Groq integration",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R127",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Provider switching",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R128",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Provider configuration",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R129",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Provider health",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R130",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Provider fallback",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R131",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Official website discovery",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R132",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Website validation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R133",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Email discovery",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R134",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Email validation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R135",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Telephone discovery",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R136",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Telephone normalization",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R137",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Address discovery",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R138",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Address verification",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R139",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Leadership discovery",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R140",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Social profile discovery",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R141",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Contact completeness",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R142",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Source attribution",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R143",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Raw provider capture",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R144",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Query transparency",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R145",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Research result transparency",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R146",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Research timeline",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R147",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Evidence admission",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R148",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Evidence deduplication",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R149",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Canonical company profiles",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R150",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Conflicting evidence",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R151",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Missing information",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R152",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Research confidence",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R153",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Research caching",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R154",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Research refresh",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R155",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Research persistence",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R156",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Resumable research",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R157",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Research cancellation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R158",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Research retries",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R159",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Provider error capture",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R160",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Existing evidence protection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R161",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Bulk company research",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R162",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Research progress",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R163",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Research history",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R164",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Provider benchmarking",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R165",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Independent company truthset",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R166",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Actual application validation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R167",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Guarded AI execution",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R168",
+      "phase": 6,
+      "phase_title": "Company intelligence",
+      "title": "Developer escalation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R169",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "CSV export",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R170",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Excel export",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R171",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "PDF export",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R172",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "DOCX export",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R173",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Bulk export",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R174",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Country-specific export",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R175",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Company-specific export",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R176",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Shipment-specific export",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R177",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Full dataset export",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R178",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Filtered export",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R179",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Search-based export",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R180",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Custom columns",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R181",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Country grouping",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R182",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Country alphabetical sorting",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R183",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Company alphabetical sorting",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R184",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Contact directories",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R185",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Trade reports",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R186",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Evidence-backed reports",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R187",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Export consistency",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R188",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "PDF pagination",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R189",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "DOCX formatting",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R190",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Export validation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R191",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Export cancellation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R192",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Export resource limits",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R193",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Export failure handling",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R194",
+      "phase": 7,
+      "phase_title": "Export and reporting",
+      "title": "Separate export workflows",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R195",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Record-based invoices",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R196",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Shipment-based invoices",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R197",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Standalone invoice builder",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R198",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Invoice preview",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R199",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Editable line items",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R200",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Seller information",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R201",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Buyer information",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R202",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Invoice numbering",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R203",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Invoice dates",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R204",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Quantity fields",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R205",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Unit prices",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R206",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Currency selection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R207",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Tax configuration",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R208",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Discount configuration",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R209",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Additional charges",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R210",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Invoice totals",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R211",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Financial validation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R212",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Draft labeling",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R213",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Invoice PDF output",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R214",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Invoice DOCX output",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R215",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Print support",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R216",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Invoice provenance",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R217",
+      "phase": 8,
+      "phase_title": "Invoice generation",
+      "title": "Duplicate invoice protection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R218",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Runtime Resources panel",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R219",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "CPU monitoring",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R220",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Memory monitoring",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R221",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Disk monitoring",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R222",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Network monitoring",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R223",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Real-time updates",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R224",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Polling optimization",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R225",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Provider activity",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R226",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Job monitoring",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R227",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Local history tab",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R228",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Application settings",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R229",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Diagnostics center",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R230",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Diagnostic bundles",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R231",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Error categorization",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R232",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Error logging",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R233",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Sentry integration",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R234",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "PostHog integration",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R235",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Release-aware diagnostics",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R236",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Developer support",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R237",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Telemetry controls",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R238",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Resource-aware execution",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R239",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Network failure handling",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R240",
+      "phase": 9,
+      "phase_title": "Runtime resources and diagnostics",
+      "title": "Runtime recovery",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R241",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Local database",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R242",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Immutable raw evidence",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R243",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Canonical data storage",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R244",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Transaction safety",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R245",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Schema versioning",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R246",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Safe migrations",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R247",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Unsupported schema handling",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R248",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Monthly dataset overlap",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R249",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Dataset versioning",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R250",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Schema drift detection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R251",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Reversible deduplication",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R252",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Deletion propagation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R253",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Backup generation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R254",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Backup credential exclusion",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R255",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Backup restoration",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R256",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Crash recovery",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R257",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Data rollback",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R258",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Storage isolation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R259",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Data integrity checks",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R260",
+      "phase": 10,
+      "phase_title": "Storage and recovery",
+      "title": "Persistence verification",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R261",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Credential protection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R262",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Credential redaction",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R263",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Credential rotation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R264",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Local server protection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R265",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Content Security Policy",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R266",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Input validation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R267",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Malformed upload rejection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R268",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "File-size limits",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R269",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Parser safety",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R270",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "SSRF protection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R271",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Redirect validation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R272",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "DNS and network safety",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R273",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Prompt injection protection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R274",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Semantic firewall",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R275",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "API rate limiting",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R276",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Job concurrency limits",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R277",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Provider budget enforcement",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R278",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Confidential data protection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R279",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Diagnostic privacy",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R280",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Dependency auditing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R281",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Secret scanning",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R282",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Secure error responses",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R283",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Fail-closed behavior",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R284",
+      "phase": 11,
+      "phase_title": "Security and privacy",
+      "title": "Security regression testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R285",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Large dataset support",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R286",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Memory efficiency",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R287",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "CPU efficiency",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R288",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Database optimization",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R289",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Search performance",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R290",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Import performance",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R291",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Export performance",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R292",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "UI responsiveness",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R293",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Background job management",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R294",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Request timeouts",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R295",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Bounded retries",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R296",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Circuit breakers",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R297",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Cancellation propagation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R298",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Late-result protection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R299",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Concurrent operation safety",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R300",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Temporary file cleanup",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R301",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Resource exhaustion handling",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R302",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Performance benchmarks",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R303",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Dataset capacity limits",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R304",
+      "phase": 12,
+      "phase_title": "Performance and reliability",
+      "title": "Long-running stability",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R305",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Primary developer",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R306",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Engineering oversight",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R307",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Context onboarding",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R308",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Teach-back",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R309",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Context correction",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R310",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Single writer",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R311",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Independent reviewers",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R312",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Reviewer specialization",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R313",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Reviewer evidence",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R314",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Fresh review sessions",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R315",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Quota-aware orchestration",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R316",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Bounded reviewer concurrency",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R317",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Agent recovery",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R318",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Agent budget protection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R319",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "No unnecessary permissions",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R320",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Destructive-operation gates",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R321",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Major architecture gates",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R322",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Continuous implementation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R323",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Blocker isolation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R324",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Truthful progress reporting",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R325",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Commit attribution",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R326",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Root-cause analysis",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R327",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Requirements discovery",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R328",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "No unnecessary frameworks",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R329",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "No endless refinement",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R330",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Evidence-based model selection",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R331",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Continuous QA availability",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R332",
+      "phase": 13,
+      "phase_title": "AI engineering governance",
+      "title": "Periodic engineering audits",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R333",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Unit testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R334",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Integration testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R335",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "API contract testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R336",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Browser E2E testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R337",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Visual QA",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R338",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Accessibility testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R339",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Regression testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R340",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Original dataset reconciliation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R341",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Shipment grouping testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R342",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Financial accuracy testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R343",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Company identity testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R344",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Contact accuracy testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R345",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Provider routing testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R346",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Provider failure testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R347",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Export round-trip testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R348",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Invoice testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R349",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Import edge-case testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R350",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Persistence testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R351",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Backup recovery testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R352",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Cancellation testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R353",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Network interruption testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R354",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Adversarial testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R355",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Privacy testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R356",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Performance testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R357",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Clean environment testing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R358",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Nontechnical user acceptance",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R359",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Independent audit",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R360",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Defect remediation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R361",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Exact-commit acceptance",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R362",
+      "phase": 14,
+      "phase_title": "Independent acceptance",
+      "title": "Release gate enforcement",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R363",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Final repository audit",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R364",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Updated README",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R365",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Installation documentation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R366",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "User documentation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R367",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Developer documentation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R368",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Architecture documentation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R369",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "API documentation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R370",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Configuration documentation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R371",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Troubleshooting documentation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R372",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Licensing review",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R373",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Deployment configuration",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R374",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Docker distribution",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R375",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Windows installer",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R376",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Windows launcher",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R377",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "First-launch experience",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R378",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Windows compatibility",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R379",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Linux compatibility",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R380",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Web compatibility",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R381",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Website preparation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R382",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Domain configuration",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R383",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Version management",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R384",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Changelog",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R385",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Release checksums",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R386",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Software bill of materials",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R387",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Code signing",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R388",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Release channels",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R389",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Update mechanism",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R390",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Update health checks",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R391",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Update rollback",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R392",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Release evidence",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R393",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "GitHub release preparation",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R394",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Final owner acceptance",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R395",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Production deployment",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R396",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Post-release monitoring",
+      "ledger_tasks": [],
+      "status": "open"
+    },
+    {
+      "id": "EV-R397",
+      "phase": 15,
+      "phase_title": "Final repository and deployment",
+      "title": "Maintenance workflow",
+      "ledger_tasks": [],
+      "status": "open"
+    }
+  ]
+}

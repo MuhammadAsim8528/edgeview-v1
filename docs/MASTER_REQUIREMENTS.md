@@ -6,19 +6,19 @@
 
 Execution: Inventory references including dynamic loading, packaging and tests; prove redundancy before removal; small reversible changes and regression tests.
 
-- [ ] EV-R001 — Zombie code removal
-- [ ] EV-R002 — Dead code removal
-- [ ] EV-R003 — Duplicate code
-- [ ] EV-R004 — Stale references
-- [ ] EV-R005 — Dependency cleanup
-- [ ] EV-R006 — Asset cleanup
-- [ ] EV-R007 — Markdown cleanup
-- [ ] EV-R008 — Configuration cleanup
-- [ ] EV-R009 — Script cleanup
-- [ ] EV-R010 — Ledger cleanup
-- [ ] EV-R011 — Entry-point analysis
-- [ ] EV-R012 — Safe deletion
-- [ ] EV-R013 — Repository organization
+- [x] EV-R001 — Zombie code removal
+- [x] EV-R002 — Dead code removal
+- [x] EV-R003 — Duplicate code
+- [x] EV-R004 — Stale references
+- [x] EV-R005 — Dependency cleanup
+- [x] EV-R006 — Asset cleanup
+- [x] EV-R007 — Markdown cleanup
+- [x] EV-R008 — Configuration cleanup
+- [x] EV-R009 — Script cleanup
+- [x] EV-R010 — Ledger cleanup
+- [x] EV-R011 — Entry-point analysis
+- [x] EV-R012 — Safe deletion
+- [x] EV-R013 — Repository organization
 
 ## Phase 2: Engineering foundation
 
