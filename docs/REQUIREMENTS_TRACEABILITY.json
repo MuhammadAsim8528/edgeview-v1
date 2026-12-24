@@ -3,14 +3,14 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 42,
+  "ledger_revision": 43,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {
     "total": 397,
     "verified": 17,
-    "verification_pending": 0,
-    "open": 380,
+    "verification_pending": 1,
+    "open": 379,
     "blocked": 0
   },
   "requirements": [
@@ -189,8 +189,10 @@
       "phase": 2,
       "phase_title": "Engineering foundation",
       "title": "Dependency compatibility",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-COMPAT-001"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R019",

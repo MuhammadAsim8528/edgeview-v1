@@ -85,7 +85,7 @@ Close the older EdgeView launcher/server and start the desktop shortcut once. Do
 
 The launcher checks the running server's installation path. It reuses a healthy server only when that path matches its own folder; another EdgeView installation produces a clear conflict message and exit code 2.
 
-The Windows ZIP requires Node.js and npm. First launch installs dependencies if missing and therefore requires Internet access. It is not a standalone executable. Source changes are rebuilt on the next launch when no instance is already running; an existing running production instance must be stopped and relaunched to apply changes.
+The Windows ZIP requires Node.js 22.13 or newer and npm. The launcher rejects older Node.js versions before installing dependencies, then installs dependencies if missing and therefore requires Internet access. It is not a standalone executable. Source changes are rebuilt on the next launch when no instance is already running; an existing running production instance must be stopped and relaunched to apply changes.
 
 ## Backup and restore
 

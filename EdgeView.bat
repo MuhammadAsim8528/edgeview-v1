@@ -11,6 +11,8 @@ if not errorlevel 1 (
   start "" "http://127.0.0.1:3901"
   exit /b 0
 )
+node scripts\check-node-version.mjs
+if errorlevel 1 goto :error
 node scripts\ensure-dependencies.mjs
 if errorlevel 1 goto :error
 node scripts\build-if-needed.mjs

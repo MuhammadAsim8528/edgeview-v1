@@ -15,7 +15,7 @@ Bulk enrichment is resumable. Importers, exporters, all companies, or a manual s
 
 ## Windows launch
 
-Requirements: Windows and Node.js 20 or newer.
+Requirements: Windows and Node.js 22.13 or newer (verified on Node.js 24). The launcher rejects older Node.js versions before installing dependencies.
 
 1. Extract the package to a writable folder.
 2. Double-click `EdgeView.bat`.
