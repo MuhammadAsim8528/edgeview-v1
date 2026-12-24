@@ -25,6 +25,8 @@
 !scripts/
 !scripts/**
 !Dockerfile
+!.dockerignore
+!.gitignore
 **/*.log
 **/*.db
 **/*.tmp

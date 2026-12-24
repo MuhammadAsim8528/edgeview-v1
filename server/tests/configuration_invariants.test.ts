@@ -8,6 +8,7 @@ const lines = (file: string) => readText(file).split(/\r?\n/);
 
 const dockerIgnore = lines('.dockerignore');
 for (const required of [
+  '!Dockerfile', '!.dockerignore', '!.gitignore',
   '!package.json', '!package-lock.json', '!metadata.json', '!README.md', '!EDGEVIEW_ARCHITECTURE.md',
   '!tsconfig.json', '!vite.config.ts', '!eslint.config.js', '!index.html', '!server.ts', '!EdgeView.bat',
   '!docs/', '!docs/**', '!server/', '!shared/', '!src/', '!public/', '!assets/', '!scripts/',
@@ -23,8 +24,8 @@ for (const prohibited of ['**/.env*', '**/config.json', '**/config.prev.json', '
 }
 
 const dockerfile = readText('Dockerfile');
-for (const file of ['.env.example', 'metadata.json', 'README.md', 'EDGEVIEW_ARCHITECTURE.md']) {
-  assert.match(dockerfile, new RegExp(`COPY[^\\n]*${file.replace('.', '\\.')}`), `Dockerfile must copy test input: ${file}`);
+for (const file of ['Dockerfile', '.dockerignore', '.gitignore', '.env.example', 'metadata.json', 'README.md', 'EDGEVIEW_ARCHITECTURE.md']) {
+  assert.match(dockerfile, new RegExp(`COPY[^\\n]*${file.replace(/[.]/g, '\\.')}`), `Dockerfile must copy test input: ${file}`);
 }
 assert.match(dockerfile, /^COPY --chown=node:node docs \.\/docs$/m, 'Dockerfile must copy documentation inputs used by regression tests');
 assert.match(dockerfile, /^RUN npm run check && npm run build && npm run test:release:runtime$/m, 'Docker QA must retain full check/build/runtime gates');
