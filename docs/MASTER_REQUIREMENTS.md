@@ -24,7 +24,7 @@ Execution: Inventory references including dynamic loading, packaging and tests; 
 
 Execution: Reconcile history and ledger; reproduce clean builds and dependency audit; isolate QA; extract modules with contract tests; benchmark OSS before adoption.
 
-- [ ] EV-R014 — Requirements engineering
+- [x] EV-R014 — Requirements engineering
 - [ ] EV-R015 — Canonical ledger
 - [ ] EV-R016 — Historical context recovery
 - [ ] EV-R017 — Dependency security

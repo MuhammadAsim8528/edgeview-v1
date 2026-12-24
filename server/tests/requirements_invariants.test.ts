@@ -55,13 +55,13 @@ for (const [index, item] of traceability.requirements.entries()) {
   }
 }
 
-for (let id = 1; id <= 13; id++) {
+for (let id = 1; id <= 14; id++) {
   const requirement = `EV-R${String(id).padStart(3, '0')}`;
   assert.equal(traceability.requirements[id - 1].status, 'verified', `${requirement} must remain verified`);
 }
-assert.equal(traceability.requirements[13].status, 'verification_pending', 'EV-R014 candidate must remain verification_pending before final ledger evidence');
-assert.equal(traceability.summary.verified, 13);
-assert.equal(traceability.summary.verification_pending, 1);
+assert.equal(traceability.summary.verified, 14);
+assert.equal(traceability.summary.verification_pending, 0);
+assert.equal(traceability.summary.open, 383);
 assert.equal(traceability.summary.open + traceability.summary.verified + traceability.summary.verification_pending + traceability.summary.blocked, 397);
 
 const check = spawnSync(process.execPath, ['scripts/generate-requirements-traceability.mjs', '--check'], { cwd: root, encoding: 'utf8' });

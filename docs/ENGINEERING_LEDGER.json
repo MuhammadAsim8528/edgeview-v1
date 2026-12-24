@@ -6,7 +6,7 @@
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T11:25:05.986Z",
+  "updated_at": "2026-12-24T15:13:14.233Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -1159,7 +1159,7 @@
       "dependencies": [
         "EV-REPO-001"
       ],
-      "status": "verification_pending",
+      "status": "verified",
       "acceptance_criteria": [
         "The numbered requirement inventory is a single 397-item contiguous EV-R001..EV-R397 source with unique phases/titles, and the master guide no longer duplicates the inventory.",
         "A derived traceability report maps only explicit ledger tasks, marks a requirement verified only when all mapped tasks are verified, keeps unmapped requirements open, forbids duplicate task mapping, and stays synchronized with master requirement checkboxes.",
@@ -1167,18 +1167,47 @@
         "Relevant local gates and fresh independent audit pass on the exact candidate."
       ],
       "criteria_status": {
-        "The numbered requirement inventory is a single 397-item contiguous EV-R001..EV-R397 source with unique phases/titles, and the master guide no longer duplicates the inventory.": "not_run",
-        "A derived traceability report maps only explicit ledger tasks, marks a requirement verified only when all mapped tasks are verified, keeps unmapped requirements open, forbids duplicate task mapping, and stays synchronized with master requirement checkboxes.": "not_run",
-        "A deterministic generator/check command and registered invariant test enforce inventory completeness, traceability schema, R001-R013 verified mappings, R014 pending state, stale-report detection and documentation of the authority model.": "not_run",
-        "Relevant local gates and fresh independent audit pass on the exact candidate.": "not_run"
+        "The numbered requirement inventory is a single 397-item contiguous EV-R001..EV-R397 source with unique phases/titles, and the master guide no longer duplicates the inventory.": "verified",
+        "A derived traceability report maps only explicit ledger tasks, marks a requirement verified only when all mapped tasks are verified, keeps unmapped requirements open, forbids duplicate task mapping, and stays synchronized with master requirement checkboxes.": "verified",
+        "A deterministic generator/check command and registered invariant test enforce inventory completeness, traceability schema, R001-R013 verified mappings, R014 pending state, stale-report detection and documentation of the authority model.": "verified",
+        "Relevant local gates and fresh independent audit pass on the exact candidate.": "verified"
       },
       "verification_evidence": [
         "Pre-review implementation: docs/MASTER_REQUIREMENTS.md now checks EV-R001..EV-R013 matching ledger acceptance; docs/ENGINEERING_MASTER_GUIDE.md duplicate inventory replaced by a pointer to the single inventory and ledger authority; new docs/REQUIREMENTS_ENGINEERING.md defines mapping/status rules; generator script builds deterministic docs/REQUIREMENTS_TRACEABILITY.json; invariant test registered in test:v1.",
-        "Candidate pending independent audit: no local validation or final acceptance is claimed in this pending state."
+        "Candidate pending independent audit: no local validation or final acceptance is claimed in this pending state.",
+        "Candidate commit 7533d2c6a58e9d512cd4a3c58f570cfaac282c4d established the single 397-item inventory checks, removed the duplicate inventory section from docs/ENGINEERING_MASTER_GUIDE.md, added docs/REQUIREMENTS_ENGINEERING.md, generated docs/REQUIREMENTS_TRACEABILITY.json via scripts/generate-requirements-traceability.mjs, registered requirements:trace and requirements_invariants.test.ts, and mapped EV-R001..EV-R014 explicitly while leaving 383 requirements open.",
+        "Fix commit 2d3a7a4f39916299a3f1a9382dd9910318da6f31 corrected status derivation so pending/investigating/confirmed/in_progress/verification_pending tasks map to verification_pending, all-blocked maps to blocked, and added isolated --self-test fixtures for every status derivation case.",
+        "Local validation after 2d3a7a4f39916299a3f1a9382dd9910318da6f31: node scripts/generate-requirements-traceability.mjs --check PASS; node scripts/generate-requirements-traceability.mjs --self-test PASS; node --import tsx server/tests/requirements_invariants.test.ts PASS; npm run typecheck PASS; npm run lint PASS; node scripts/ledger-validator.mjs PASS revision 37 49 tasks; npm run test:release PASS; git diff --check clean. Full test:v1 passed on the initial candidate and after final traceability regeneration.",
+        "Owner directed GitHub Copilot for independent auditing. Fresh Copilot CLI read-only re-audit of complete range 4649debab1c082901791645c5b20c219dd57d32a..2d3a7a4f39916299a3f1a9382dd9910318da6f31 returned PASS with no findings: confirmed contiguous 397-item inventory, no guide duplicate, R001-R013 verified/checked unique mappings, R014 pending mapped EV-REQ-001, 383 open, status fix/self-test, substantive registered invariants, current report and docs match authority model, no runtime/unrelated changes. Copilot ran generator --check, --self-test, requirements invariants test, ledger validator and git diff --check (all PASS); it did not run broader suites, which implementer ran as listed above."
       ],
-      "commits": [],
+      "commits": [
+        "7533d2c6a58e9d512cd4a3c58f570cfaac282c4d",
+        "2d3a7a4f39916299a3f1a9382dd9910318da6f31"
+      ],
       "blockers": [],
-      "criterion_evidence": {}
+      "criterion_evidence": {
+        "The numbered requirement inventory is a single 397-item contiguous EV-R001..EV-R397 source with unique phases/titles, and the master guide no longer duplicates the inventory.": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "2d3a7a4f39916299a3f1a9382dd9910318da6f31"
+        },
+        "A derived traceability report maps only explicit ledger tasks, marks a requirement verified only when all mapped tasks are verified, keeps unmapped requirements open, forbids duplicate task mapping, and stays synchronized with master requirement checkboxes.": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "2d3a7a4f39916299a3f1a9382dd9910318da6f31"
+        },
+        "A deterministic generator/check command and registered invariant test enforce inventory completeness, traceability schema, R001-R013 verified mappings, R014 pending state, stale-report detection and documentation of the authority model.": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "2d3a7a4f39916299a3f1a9382dd9910318da6f31"
+        },
+        "Relevant local gates and fresh independent audit pass on the exact candidate.": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "2d3a7a4f39916299a3f1a9382dd9910318da6f31"
+        }
+      },
+      "updated_at": "2026-12-24T15:13:14.232Z"
     },
     {
       "id": "EV-ENV-001",
