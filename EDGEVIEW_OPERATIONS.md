@@ -122,6 +122,31 @@ only from readable runs. It refuses apply mode while the backend lock exists.
 If interrupted, inspect the planned manifest mappings and source/destination
 files before recovery. Never delete quarantine material as part of routine cleanup.
 
+### Safe deletion
+
+Deleting an uploaded dataset through `DELETE /api/files/:id` is a bounded state
+change, not a filesystem purge:
+
+- An unknown ID returns 404 before any mutation; the route accepts only a stored
+  dataset ID and cannot delete an arbitrary path.
+- The primary JSON record is removed with `deleteFileFromHistory` first. A write
+  or malformed-persistence failure aborts before in-memory state changes, and a
+  malformed existing store keeps its original bytes unchanged.
+- Derived `history_data` rows are removed only after the primary deletion and
+  explicitly flushed. If that cleanup fails, the route returns 207 partial while
+  the primary deletion remains durable and honest.
+- In-memory `db.files` and contacts follow the durable primary store; orphaned
+  contacts are pruned while companies still sourced by another file survive.
+- Immutable source/evidence under `data/v1-runs/` and protected quarantine
+  material are not removed by dataset deletion; retain them through the separate
+  backup/evidence maintenance process described above.
+
+Repository file cleanup is separate from dataset deletion: inventory references
+across package scripts, CI, docs, source, tests and dynamic loading first, prove
+redundancy, preserve intentional archives/history, and use small reviewed commits.
+Never delete protected runtime data, credentials or quarantine material as part
+of repository cleanup.
+
 ### Protected dataset reconciliation
 
 For an offline raw-source parity check, keep the original dataset in a protected

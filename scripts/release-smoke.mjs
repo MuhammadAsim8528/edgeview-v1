@@ -332,11 +332,20 @@ try {
     assert.equal(response.status, 400, 'invalid export or stale selection must not produce a wider download');
   }
 
+  const missingDeleteResponse = await fetch(`${base}/api/files/missing-synthetic-file`, { method: 'DELETE' });
+  assert.equal(missingDeleteResponse.status, 404, 'deleting an unknown file id must be a no-op');
   const deleteResponse = await fetch(`${base}/api/files/${encodeURIComponent(uploadedId)}`, { method: 'DELETE' });
   const deleteBody = await deleteResponse.json();
   assert.ok([200, 207].includes(deleteResponse.status), JSON.stringify(deleteBody));
   assert.equal(deleteBody.success, true);
   assert.equal(deleteBody.persisted, true, 'release delete must confirm the primary durable record was removed');
+  const remainingShipmentId = shipmentBody.data?.id || shipmentBody.id;
+  const filesAfterDelete = await jsonGet('/api/files');
+  assert.ok(!filesAfterDelete.some(file => file.id === uploadedId), 'deleted file must disappear from the active file list');
+  assert.ok(filesAfterDelete.some(file => file.id === remainingShipmentId), 'deletion must not remove unrelated files');
+  const persistedAfterDelete = JSON.parse(fs.readFileSync(path.join(testRoot, 'persistence.json'), 'utf8'));
+  assert.ok(!persistedAfterDelete.some(file => file.id === uploadedId), 'deleted file must not remain in durable persistence');
+  assert.ok(persistedAfterDelete.some(file => file.id === remainingShipmentId), 'durable deletion must preserve unrelated records');
 
   const legacyProvider = await fetch(`${base}/api/settings/test`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ service: 'firecrawl' }),
