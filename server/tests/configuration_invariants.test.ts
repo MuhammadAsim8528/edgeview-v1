@@ -8,6 +8,17 @@ const lines = (file: string) => readText(file).split(/\r?\n/);
 
 const dockerIgnore = lines('.dockerignore');
 assert.equal(dockerIgnore[0], '**', '.dockerignore must start from a closed allowlist');
+assert.deepEqual(
+  dockerIgnore.filter(line => line.startsWith('!')),
+  [
+    '!package.json', '!package-lock.json', '!metadata.json', '!AGENTS.md', '!README.md', '!EDGEVIEW_ARCHITECTURE.md', '!EDGEVIEW_OPERATIONS.md',
+    '!tsconfig.json', '!vite.config.ts', '!eslint.config.js', '!index.html', '!server.ts', '!EdgeView.bat',
+    '!.github/', '!.github/workflows/', '!.github/workflows/**',
+    '!docs/', '!docs/**', '!server/', '!server/**', '!shared/', '!shared/**', '!src/', '!src/**', '!public/', '!public/**', '!assets/', '!assets/**', '!scripts/', '!scripts/**',
+    '!Dockerfile', '!.dockerignore', '!.gitignore', '!.env.example',
+  ],
+  '.dockerignore may only re-include the approved QA build inputs',
+);
 for (const required of [
   '!Dockerfile', '!.dockerignore', '!.gitignore',
   '!package.json', '!package-lock.json', '!metadata.json', '!AGENTS.md', '!README.md', '!EDGEVIEW_ARCHITECTURE.md', '!EDGEVIEW_OPERATIONS.md',
