@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 54,
+  "revision": 56,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T19:12:59.496Z",
+  "updated_at": "2026-12-24T19:24:40.579Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -2385,7 +2385,8 @@
         "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
         "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added with repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
         "- uuid <11.1.1, Severity: MODERATE, GHSA-w5hq-g745-h8pq - FALSE POSITIVE for our use case. Vulnerability affects uuid v3/v5/v6 when custom buffer provided. exceljs 4.4.0 uses uuidv4() (v4) which uses crypto.getRandomValues() and does NOT use vulnerable v3/v5/v6 code paths with custom buffers. No upgrade to uuid@11.1.1+ required; exceljs@4.4.0 (uuid ^8.3.0) is NOT affected. No breaking ExcelJS upgrade needed.",
-        "- exceljs 4.4.0 uses uuidv4() (v4) via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers. Verified by source inspection: exceljs uses uuidv4() via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers."
+        "- exceljs 4.4.0 uses uuidv4() (v4) via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers. Verified by source inspection: exceljs uses uuidv4() via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers.",
+        "2026-12-24 CI reconciliation: hosted run 51650960057 passed npm audit --omit=dev --audit-level=high within Windows verify on 6096683, plus full Windows and Docker QA. This does not remove the documented moderate UUID/ExcelJS findings or default-branch Dependabot warnings."
       ],
       "commits": [
         "eae157158c564bb2af7fe47073eed26757fa1b8c",
@@ -2393,10 +2394,11 @@
         "26279fd86729b70b708dfe381c96b623d2ff62d3"
       ],
       "blockers": [
-        "Clean Windows reproduction failed before build on missing dist/server.cjs. 327e75a moved route tests after build. Docker Desktop Linux engine pipe unavailable. Linux QA and remote CI rerun pending.",
+        "Historical clean Windows/Docker reproduction failures were subsequently resolved: hosted run 51650960057 passed Windows verify and Docker QA on 6096683. Dependency advisory remediation remains separately blocked as recorded below.",
         "ExcelJS 4.4.0 pins uuid ^8.3.0. Two moderate findings remain. No forced downgrade or major override."
       ],
-      "requirement_ids": []
+      "requirement_ids": [],
+      "updated_at": "2026-12-24T19:22:21.426Z"
     },
     {
       "id": "EV-CLN-001",
@@ -2500,7 +2502,7 @@
       ],
       "status": "blocked",
       "acceptance_criteria": [
-        "Actual remote branches/CI run evidence reconciled with local f2fa822",
+        "Actual remote branches and hosted CI run evidence reconciled with the current integration HEAD and recorded without claiming collaborator/branch-protection review",
         "Collaborators and obsolete permissions reviewed in authenticated console",
         "No branch deletion/access revocation/merge without explicit approval",
         "PR created only when requested and linked to thread"
@@ -2508,7 +2510,8 @@
       "verification_evidence": [
         "Local origin configured; integration/v1-release has no upstream and was not advertised during read-only check",
         "Audit found only older merged license PR and no current CI run",
-        "gh/az/aws CLIs not installed; no permission claim or network workaround"
+        "gh/az/aws CLIs not installed; no permission claim or network workaround",
+        "2026-12-24 reconciliation: local integration/v1-release tracks origin/integration/v1-release; code candidate 6096683eb6f7d979637364746103ce35529f2902 was pushed fast-forward and hosted run 51650960057 succeeded for verify and docker-qa with publish skipped. Earlier no-upstream/no-current-run notes are historical initial-audit observations, not current state. Collaborator, branch-protection and obsolete-access review remains owner-authorized and unresolved."
       ],
       "commits": [
         "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28 local only"
@@ -2516,7 +2519,8 @@
       "blockers": [
         "Owner GitHub authorization/review and explicit PR/branch instructions"
       ],
-      "requirement_ids": []
+      "requirement_ids": [],
+      "updated_at": "2026-12-24T19:22:21.426Z"
     },
     {
       "id": "EV-INF-001",
@@ -3834,7 +3838,7 @@
         "EV-COMPAT-001",
         "EV-DOCKER-001"
       ],
-      "status": "in_progress",
+      "status": "verified",
       "requirement_ids": [
         "EV-R020"
       ],
@@ -3845,10 +3849,10 @@
         "The exact accepted candidate has hosted CI evidence that Windows verify and Docker QA succeed, publish remains skipped for a non-tag push, and no failed gate is disabled or masked."
       ],
       "criteria_status": {
-        "The GitHub Actions workflow runs on push, pull request and manual dispatch with read-only default permissions, full-history checkout, Node 24, deterministic locked installation, secret scanning and no provider credentials or failure-bypass flags.": "implemented",
-        "Windows verification retains static, security, focused regression, full V1, build, release, package, cold-launch and artifact checks; isolated Docker QA runs offline; the 14-day Windows artifact and tag-only publish job depend on successful required jobs.": "implemented",
-        "The requirements traceability freshness check accepts semantically identical LF/CRLF Git checkouts but rejects generated-content drift, with a regression that reproduces the hosted Windows checkout failure before the fix.": "implemented",
-        "The exact accepted candidate has hosted CI evidence that Windows verify and Docker QA succeed, publish remains skipped for a non-tag push, and no failed gate is disabled or masked.": "not_run"
+        "The GitHub Actions workflow runs on push, pull request and manual dispatch with read-only default permissions, full-history checkout, Node 24, deterministic locked installation, secret scanning and no provider credentials or failure-bypass flags.": "verified",
+        "Windows verification retains static, security, focused regression, full V1, build, release, package, cold-launch and artifact checks; isolated Docker QA runs offline; the 14-day Windows artifact and tag-only publish job depend on successful required jobs.": "verified",
+        "The requirements traceability freshness check accepts semantically identical LF/CRLF Git checkouts but rejects generated-content drift, with a regression that reproduces the hosted Windows checkout failure before the fix.": "verified",
+        "The exact accepted candidate has hosted CI evidence that Windows verify and Docker QA succeed, publish remains skipped for a non-tag push, and no failed gate is disabled or masked.": "verified"
       },
       "verification_evidence": [
         "Hosted investigation 2026-12-24: runs 51641797987 (f127f74) and 51644865144 (12fc213) had docker-qa success but Windows verify failure at step 57 npm run test:v1; publish was skipped. Public API exposes run/job status, but log downloads returned 403 Must have admin rights to Repository, so no log contents or credentials were accessed.",
@@ -3856,13 +3860,38 @@
         "Root cause reproduced locally without changing production data: docs/REQUIREMENTS_TRACEABILITY.json is Git index LF and Git-for-Windows checkouts use CRLF. buildTraceability rendered LF matched the generated LF file, but exact comparison against a CRLF checkout returned false; normalizing CRLF restored equality.",
         "A temporary-workspace regression was added to server/tests/requirements_invariants.test.ts. Before the generator fix it failed at the CRLF check with REQUIREMENTS_TRACEABILITY.json is stale; after normalizing only CRLF to LF it passed the CRLF case and still rejected an altered summary count.",
         "Local candidate validation 2026-12-24: typecheck, lint, full test:v1, production build, test:release, requirements and entrypoint invariants, ledger validator, traceability --check and git diff --check passed on the uncommitted implementation candidate. Expected persistence-failure fixtures logged deliberate errors and passed.",
-        "Independent Copilot read-only review cycle: initial PASS identified job-global assertions; second review FAILED because a named-next-job boundary could include an inserted sibling; final PASS after jobSection was bounded by any sibling job header and a sentinel regression was added. Reviewer independently passed requirements/entrypoint invariants, ledger validation and git diff --check. Hosted CI remains pending and no verified requirement status is claimed."
+        "Independent Copilot read-only review cycle: initial PASS identified job-global assertions; second review FAILED because a named-next-job boundary could include an inserted sibling; final PASS after jobSection was bounded by any sibling job header and a sentinel regression was added. Reviewer independently passed requirements/entrypoint invariants, ledger validation and git diff --check. Hosted CI remains pending and no verified requirement status is claimed.",
+        "Hosted acceptance on exact code candidate 6096683eb6f7d979637364746103ce35529f2902: GitHub Actions run 51650960057 (https://github.com/MuhammadAsim8528/edgeview-v1/actions/runs/51650960057) completed with conclusion success on 2026-12-24T19:19:57Z. Windows verify job 159656590410 succeeded, including npm run test:v1 at step 57, build, isolated provider/build/telemetry/history/release checks, test:release, package:windows, verify:package, backup runtime, package launch/cold runtime, SBOM, hash and artifact upload. docker-qa job 159656590955 succeeded. publish was skipped because this was a non-tag push. Public API run/job status was used; no admin-only logs or credentials were accessed.",
+        "Hosted confirmation resolves the prior checkout-specific failure: step 57 changed from failure on runs 51641797987/51644865144 to success on run 51650960057 after CRLF-only normalization. No test, audit or package gate was disabled, continued on error or masked.",
+        "Final independent Copilot read-only acceptance review returned PASS for EV-R020 verified evidence: it independently confirmed run 51650960057 and both required job outcomes through the public API, full criterion_evidence/commit mapping, only the EV-R020 checkbox change, stale-blocker reconciliation, ledger validator, requirements/entrypoint invariants, full test:v1, traceability --check and git diff --check. Residual limitations: no tag publication was tested; hosted evidence covers code commit 6096683, not subsequent documentation-only evidence edits."
       ],
-      "commits": [],
-      "blockers": [
-        "Hosted Windows verify must be rerun on the exact candidate after the checkout line-ending fix; detailed logs require owner-authorized GitHub access if another failure occurs."
+      "commits": [
+        "6096683eb6f7d979637364746103ce35529f2902"
       ],
-      "updated_at": "2026-12-24T19:12:59.492Z"
+      "blockers": [],
+      "updated_at": "2026-12-24T19:24:40.578Z",
+      "criterion_evidence": {
+        "The GitHub Actions workflow runs on push, pull request and manual dispatch with read-only default permissions, full-history checkout, Node 24, deterministic locked installation, secret scanning and no provider credentials or failure-bypass flags.": {
+          "result": "passed",
+          "test": "server/tests/entrypoint_invariants.test.ts",
+          "commit": "6096683eb6f7d979637364746103ce35529f2902"
+        },
+        "Windows verification retains static, security, focused regression, full V1, build, release, package, cold-launch and artifact checks; isolated Docker QA runs offline; the 14-day Windows artifact and tag-only publish job depend on successful required jobs.": {
+          "result": "passed",
+          "test": "server/tests/entrypoint_invariants.test.ts",
+          "commit": "6096683eb6f7d979637364746103ce35529f2902"
+        },
+        "The requirements traceability freshness check accepts semantically identical LF/CRLF Git checkouts but rejects generated-content drift, with a regression that reproduces the hosted Windows checkout failure before the fix.": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "6096683eb6f7d979637364746103ce35529f2902"
+        },
+        "The exact accepted candidate has hosted CI evidence that Windows verify and Docker QA succeed, publish remains skipped for a non-tag push, and no failed gate is disabled or masked.": {
+          "result": "passed",
+          "test": "server/tests/entrypoint_invariants.test.ts",
+          "commit": "6096683eb6f7d979637364746103ce35529f2902"
+        }
+      }
     }
   ],
   "ambiguities": [

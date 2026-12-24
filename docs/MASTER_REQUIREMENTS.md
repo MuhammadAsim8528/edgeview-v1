@@ -32,7 +32,7 @@ Execution: Reconcile history and ledger; reproduce clean builds and dependency a
 - [x] EV-R017 — Dependency security
 - [x] EV-R018 — Dependency compatibility
 - [x] EV-R019 — Docker reliability
-- [ ] EV-R020 — CI pipeline
+- [x] EV-R020 — CI pipeline
 - [ ] EV-R021 — Backend modularization
 - [ ] EV-R022 — Frontend modularization
 - [ ] EV-R023 — API contracts

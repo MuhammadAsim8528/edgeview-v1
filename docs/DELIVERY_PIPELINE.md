@@ -49,3 +49,7 @@ tenant isolation and public HTTPS deployment require a separate approved design.
 Workflow definitions are not evidence of a successful GitHub run. Inspect the
 commit's Actions results before shipping. Local Docker and Windows results should
 be recorded separately from hosted CI results and actual browser-visible QA.
+Hosted run `51650960057` verified commit
+`6096683eb6f7d979637364746103ce35529f2902` on 2026-12-24: Windows `verify`
+and `docker-qa` succeeded, while `publish` was correctly skipped for a non-tag
+push. This evidence does not prove later commits or an actual tag publication.
