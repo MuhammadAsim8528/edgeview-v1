@@ -81,7 +81,7 @@ export function extractRowData(row: Record<string, any>) {
   };
 }
 
-function getAllDatasetRows(fileId?: string) {
+function getStatsDatasetRows(fileId?: string) {
   const rawRows = getRawDatasetRows(fileId);
   return rawRows.map(extractRowData);
 }
@@ -99,7 +99,7 @@ function filterByDate(rows: ReturnType<typeof extractRowData>[], start?: string,
 // 1. GET /api/stats/summary -> Global top level stats
 statsRouter.get('/summary', (req: Request, res: Response) => {
   const fileId = req.query.file_id as string;
-  const rows = getAllDatasetRows(fileId);
+  const rows = getStatsDatasetRows(fileId);
 
   const countries = new Set<string>();
   const companies = new Set<string>();
@@ -122,7 +122,7 @@ statsRouter.get('/summary', (req: Request, res: Response) => {
 // 2. GET /api/stats/countries -> List of countries with importer counts
 statsRouter.get('/countries', (req: Request, res: Response) => {
   const fileId = req.query.file_id as string;
-  const rows = getAllDatasetRows(fileId);
+  const rows = getStatsDatasetRows(fileId);
 
   const cMap = new Map<string, { importers: Set<string>; total_value: number; records: number }>();
 
@@ -158,7 +158,7 @@ statsRouter.get('/countries/:country/importers', (req: Request, res: Response) =
   const rawCountry = safeDecode(req.params.country);
   const countryParam = rawCountry.toLowerCase();
   const fileId = req.query.file_id as string;
-  const rows = getAllDatasetRows(fileId);
+  const rows = getStatsDatasetRows(fileId);
 
   const isAll = !rawCountry || countryParam === 'all' || countryParam === 'all countries' || countryParam === '*';
   const matched = isAll
@@ -200,7 +200,7 @@ statsRouter.get('/importers/:importer/summary', (req: Request, res: Response) =>
   const endDate = req.query.end as string;
   const fileId = req.query.file_id as string;
 
-  let rows = getAllDatasetRows(fileId);
+  let rows = getStatsDatasetRows(fileId);
 
   if (countryParam && countryParam !== 'all') {
     rows = rows.filter((r) => r.country.toLowerCase() === countryParam);
@@ -237,7 +237,7 @@ statsRouter.get('/importers/:importer/products', (req: Request, res: Response) =
   const endDate = req.query.end as string;
   const fileId = req.query.file_id as string;
 
-  let rows = getAllDatasetRows(fileId);
+  let rows = getStatsDatasetRows(fileId);
 
   if (countryParam && countryParam !== 'all') {
     rows = rows.filter((r) => r.country.toLowerCase() === countryParam);
@@ -289,7 +289,7 @@ statsRouter.get('/importers/:importer/exporters', (req: Request, res: Response) 
     const endDate = parseQueryString(req.query.end);
     const fileId = parseQueryString(req.query.file_id);
 
-    let rows = getAllDatasetRows(fileId);
+    let rows = getStatsDatasetRows(fileId);
 
     if (countryParam && countryParam !== 'all') {
       rows = rows.filter((r) => r.country.toLowerCase() === countryParam);
@@ -344,7 +344,7 @@ statsRouter.get('/importers/:importer/shipments', (req: Request, res: Response) 
     const endDate = parseQueryString(req.query.end);
     const fileId = parseQueryString(req.query.file_id);
 
-    let rows = getAllDatasetRows(fileId);
+    let rows = getStatsDatasetRows(fileId);
 
     if (countryParam && countryParam !== 'all') {
       rows = rows.filter((r) => r.country.toLowerCase() === countryParam);
@@ -382,7 +382,7 @@ statsRouter.get('/importers/:importer/export', (req: Request, res: Response) => 
     const endDate = parseQueryString(req.query.end);
     const fileId = parseQueryString(req.query.file_id);
 
-    let rows = getAllDatasetRows(fileId);
+    let rows = getStatsDatasetRows(fileId);
 
     if (countryParam && countryParam !== 'all') {
       rows = rows.filter((r) => r.country.toLowerCase() === countryParam);

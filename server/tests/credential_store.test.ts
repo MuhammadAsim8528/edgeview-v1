@@ -40,6 +40,7 @@ if (process.platform === 'win32') {
   assert.equal(JSON.stringify(migratedEnvelope).includes(removedFixture.gemini_api_key), false);
   assert.deepEqual(decodeCredentials(migratedEnvelope), legacy, 'old envelope migrates forward to current credential fields');
   assert.throws(() => decodeCredentials({ _edgeview_credentials: { ...oldEnvelope, ciphertext: protectPayload({ ...fixture, ...removedFixture, unknown_api_key: 'bad' }) } }), CredentialStorageError);
+  assert.throws(() => decodeCredentials({ _edgeview_credentials: { ...oldEnvelope, ciphertext: protectPayload({ ...fixture, gemini_api_key: 'partial-legacy-envelope' }) } }), CredentialStorageError);
   assert.throws(() => decodeCredentials({ _edgeview_credentials: { ...oldEnvelope, ciphertext: protectPayload({ serper_api_key: 'missing-active-fields' }) } }), CredentialStorageError);
 }
 for (const envelope of [null, {}, { version: 2 }, { version: 1, kind: 'plaintext', ciphertext: 'AAAA' }]) {

@@ -53,6 +53,7 @@ export function decodeCredentials(value: Record<string, unknown>): Record<string
       const parsed = JSON.parse(Buffer.from(crypt(ciphertext, 'Unprotect'), 'base64').toString('utf8'));
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new CredentialStorageError();
       const keys = Object.keys(parsed);
+      if (keys.length !== CREDENTIAL_FIELDS.length && keys.length !== ALL_CREDENTIAL_FIELDS.length) throw new CredentialStorageError();
       if (!keys.every(key => ALL_CREDENTIAL_FIELDS.includes(key)) || !keys.every(key => typeof parsed[key] === 'string')) throw new CredentialStorageError();
       if (!CREDENTIAL_FIELDS.every(key => typeof parsed[key] === 'string')) throw new CredentialStorageError();
       secrets = Object.fromEntries(CREDENTIAL_FIELDS.map(key => [key, parsed[key] as string]));
