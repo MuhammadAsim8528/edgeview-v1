@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 43,
+  "revision": 44,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T17:07:14.812Z",
+  "updated_at": "2026-12-24T17:21:16.995Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -2915,7 +2915,7 @@
       "dependencies": [
         "EV-DEPSEC-001"
       ],
-      "status": "verification_pending",
+      "status": "verified",
       "requirement_ids": [
         "EV-R018"
       ],
@@ -2926,19 +2926,49 @@
         "Targeted and full relevant local gates and fresh independent audit pass on the exact candidate."
       ],
       "criteria_status": {
-        "Application declares one explicit Node.js runtime baseline in package.json and the lockfile root, with README, operations guidance, launcher, doctor, CI and Docker configuration aligned and the stale Node.js 20 claim removed.": "implemented",
-        "Windows launcher rejects unsupported Node versions before dependency installation or build using the shared runtime helper, and doctor reports the same minimum with boundary regression coverage.": "implemented",
-        "An offline compatibility invariant registered in test:v1 verifies every locked dependency engines.node declaration accepts both the minimum and tested runtime and fails on drift; verification scope honestly distinguishes static Node 22.13 dependency compatibility from executed Node 24 runtime tests without adding a production dependency.": "implemented",
-        "Targeted and full relevant local gates and fresh independent audit pass on the exact candidate.": "implemented"
+        "Application declares one explicit Node.js runtime baseline in package.json and the lockfile root, with README, operations guidance, launcher, doctor, CI and Docker configuration aligned and the stale Node.js 20 claim removed.": "verified",
+        "Windows launcher rejects unsupported Node versions before dependency installation or build using the shared runtime helper, and doctor reports the same minimum with boundary regression coverage.": "verified",
+        "An offline compatibility invariant registered in test:v1 verifies every locked dependency engines.node declaration accepts both the minimum and tested runtime and fails on drift; verification scope honestly distinguishes static Node 22.13 dependency compatibility from executed Node 24 runtime tests without adding a production dependency.": "verified",
+        "Targeted and full relevant local gates and fresh independent audit pass on the exact candidate.": "verified"
       },
       "verification_evidence": [
         "Pre-review implementation pending independent audit: package.json and package-lock root declare engines.node >=22.13.0; README and EDGEVIEW_OPERATIONS replace the retired Node 20 requirement; EdgeView.bat runs scripts/check-node-version.mjs before ensure-dependencies; doctor uses the shared node-version helper; docs/DEPENDENCY_COMPATIBILITY.md records the rationale, verification boundary and limitation; scripts/doctor.test.mjs and registered server/tests/dependency_compatibility_invariants.test.ts cover runtime boundaries, all 302 locked dependency engine declarations at 22.13.0 and 24.19.0, CI/Docker alignment and documentation drift.",
         "No new production dependency was added. The compatibility matrix resolves the already-locked production transitive semver@6.3.2 through @vitejs/plugin-react and @babel/core; Node 22.13.0 is dependency-declaration verified, not executed as a second runtime.",
-        "Candidate pending validation and independent audit; no final acceptance is claimed in this pending state."
+        "Candidate pending validation and independent audit; no final acceptance is claimed in this pending state.",
+        "Candidate commit 689f7744f38cdff05fefa8452a557f0474f8f43f established the Node.js baseline: package.json and package-lock root engines declare >=22.13.0; README and EDGEVIEW_OPERATIONS replace the retired Node 20 requirement; EdgeView.bat runs the compatibility preflight before ensure-dependencies; doctor uses scripts/node-version.mjs; package-windows ships both runtime helpers; docs/DEPENDENCY_COMPATIBILITY.md records the rationale, verification boundary and limits; scripts/doctor.test.mjs and server/tests/dependency_compatibility_invariants.test.ts add boundary, lockfile matrix, packaging, CI/Docker and documentation invariants, with the compatibility suite registered in test:v1.",
+        "Fix commit 78d47cedef7796d105cb13066f1149beafdcb620 addressed the independent audit finding: version parsing now requires a release version triple, so prerelease 22.13.0-rc.1 is rejected by both the launcher helper and doctor; doctor.test.mjs and the compatibility invariant assert the prerelease boundary and the documentation records it.",
+        "Local validation on exact candidate 78d47cedef7796d105cb13066f1149beafdcb620: npm run typecheck PASS; npm run lint PASS; npm run test:v1 PASS including all 33 registered suites and the Node compatibility invariant; node scripts/doctor.test.mjs PASS; npm run build PASS; npm run test:release PASS; npm run package:windows PASS; npm run verify:package PASS (166 files); node scripts/package-launch-check.test.mjs PASS for staged and ZIP-extracted packages; npm ci --dry-run --ignore-scripts --no-audit --no-fund --offline exited 0; node scripts/check-node-version.mjs PASS; git diff --check clean. Production dependency audit remained unchanged from the EV-R017 baseline: exit 0 at high threshold with two moderate UUID/ExcelJS findings and zero high/critical findings; no dependency version or direct semver devDependency was added.",
+        "Fresh independent Copilot read-only audit of 689f7744f38cdff05fefa8452a557f0474f8f43f returned PASS WITH FINDING for one prerelease parsing defect and no other defect. After commit 78d47cedef7796d105cb13066f1149beafdcb620, a fresh Copilot read-only audit of exact HEAD 78d47cedef7796d105cb13066f1149beafdcb620 against dbcfffb returned PASS WITH FINDINGS with no candidate code, documentation, claim or scope defect; it independently ran npm run test:v1, node scripts/doctor.test.mjs and the compatibility invariant, confirmed all 302 locked dependency engine declarations at 22.13.0 and 24.19.0, the strict prerelease rejection, no direct semver addition, the launcher/doctor/package/CI/Docker/docs alignment, and the static-only Node 22.13 verification boundary. The only audit observation was that the ledger was still pending, which this evidence commit reconciles; the reviewer did not itself run package/release gates, which passed locally above.",
+        "Residual limitation: Node 22.13.0 was verified against dependency engine declarations and static policy, not executed as a second runtime; local execution and CI/Docker remain Node 24.x. The moderate uuid@8.3.2 advisory through ExcelJS 4.4.0 remains documented and unpatched under EV-DEP-001."
       ],
-      "commits": [],
+      "commits": [
+        "689f7744f38cdff05fefa8452a557f0474f8f43f",
+        "78d47cedef7796d105cb13066f1149beafdcb620"
+      ],
       "blockers": [],
-      "updated_at": "2026-12-24T17:11:06.755Z"
+      "updated_at": "2026-12-24T17:21:16.995Z",
+      "criterion_evidence": {
+        "Application declares one explicit Node.js runtime baseline in package.json and the lockfile root, with README, operations guidance, launcher, doctor, CI and Docker configuration aligned and the stale Node.js 20 claim removed.": {
+          "result": "passed",
+          "test": "server/tests/dependency_compatibility_invariants.test.ts",
+          "commit": "78d47cedef7796d105cb13066f1149beafdcb620"
+        },
+        "Windows launcher rejects unsupported Node versions before dependency installation or build using the shared runtime helper, and doctor reports the same minimum with boundary regression coverage.": {
+          "result": "passed",
+          "test": "server/tests/dependency_compatibility_invariants.test.ts",
+          "commit": "78d47cedef7796d105cb13066f1149beafdcb620"
+        },
+        "An offline compatibility invariant registered in test:v1 verifies every locked dependency engines.node declaration accepts both the minimum and tested runtime and fails on drift; verification scope honestly distinguishes static Node 22.13 dependency compatibility from executed Node 24 runtime tests without adding a production dependency.": {
+          "result": "passed",
+          "test": "server/tests/dependency_compatibility_invariants.test.ts",
+          "commit": "78d47cedef7796d105cb13066f1149beafdcb620"
+        },
+        "Targeted and full relevant local gates and fresh independent audit pass on the exact candidate.": {
+          "result": "passed",
+          "test": "server/tests/dependency_compatibility_invariants.test.ts",
+          "commit": "78d47cedef7796d105cb13066f1149beafdcb620"
+        }
+      }
     }
   ],
   "ambiguities": [
