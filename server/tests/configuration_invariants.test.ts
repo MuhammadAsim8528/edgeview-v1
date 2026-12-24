@@ -20,7 +20,7 @@ const envIgnore = dockerIgnore.indexOf('**/.env*');
 const envExampleInclude = dockerIgnore.indexOf('!.env.example');
 assert.ok(envIgnore >= 0 && envExampleInclude > envIgnore, '.env.example must be re-included after secret env exclusion');
 assert.deepEqual(dockerIgnore.filter(line => line.startsWith('!.env')), ['!.env.example'], 'only the blank example env file may bypass secret env exclusion');
-for (const prohibited of ['**/.env*', '**/config.json', '**/config.prev.json', '**/*.db', '**/.test-cache/**', '**/node_modules/**']) {
+for (const prohibited of ['**/.env*', '**/config.json', '**/config.prev.json', '**/*.db', '**/*.log', '**/*.tmp', '**/.test-cache/**', '**/node_modules/**']) {
   assert.equal(dockerIgnore.includes(prohibited), true, `.dockerignore must retain exclusion: ${prohibited}`);
 }
 
