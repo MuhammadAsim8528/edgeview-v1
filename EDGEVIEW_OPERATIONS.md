@@ -129,8 +129,9 @@ scratch copy outside the checkout, place only the reviewed source file there as
 `input.nvl`, and set `EDGEVIEW_PROTECTED_SCRATCH` to that absolute directory.
 From the checkout, run `node --import tsx scripts/protected-reconciliation.mjs`.
 The helper blocks network connections, works in a fresh temporary subdirectory,
-keeps source bytes intact and prints aggregate counts, hashes and timings through
-the private pipe to `scripts/protected_reference.py`; it never prints raw field
+sends parsed rows and exports over a private stdin pipe to
+`scripts/protected_reference.py`, and verifies source bytes remain intact. It
+prints only aggregate counts, hashes, timings and RSS; it never prints raw field
 values. Do not run it against the production database, configuration, credentials
 or customer working directories. Normal CI runs only the synthetic header oracle
 in `protected_reference.py --test-headers`.

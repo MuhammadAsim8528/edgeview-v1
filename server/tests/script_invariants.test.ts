@@ -41,6 +41,7 @@ const activeDocs = [
   'docs/STORAGE_FOUNDATION.md',
 ];
 for (const file of activeDocs) assert.equal(exists(file), true, `active reference source must exist: ${file}`);
+const invariantTest = 'server/tests/script_invariants.test.ts';
 const externalFiles = [
   ...activeDocs,
   'server.ts',
@@ -48,7 +49,7 @@ const externalFiles = [
   ...walk('server'),
   ...walk('shared'),
   ...walk('src'),
-];
+].filter(file => file !== invariantTest);
 const scriptFiles = walk('scripts').filter(file => !file.endsWith('/test-fixtures') && /\.[cm]?[jt]s$|\.py$/i.test(file));
 assert.ok(scriptFiles.length > 0, 'scripts directory must contain active scripts');
 const contents = new Map([...externalFiles, ...scriptFiles].map(file => [file, read(file)]));
