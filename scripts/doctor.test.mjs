@@ -19,6 +19,9 @@ try {
   assert.equal(oldNode.exitCode, 1);
   assert.equal(oldNode.checks.find(check => check.id === 'runtime').status, 'FAIL');
   assert.match(oldNode.checks.find(check => check.id === 'runtime').message, /requires 22\.13\.0 or newer/);
+  const prereleaseNode = await runDoctor({ root, request, nodeVersion: '22.13.0-rc.1' });
+  assert.equal(prereleaseNode.exitCode, 1);
+  assert.equal(prereleaseNode.checks.find(check => check.id === 'runtime').status, 'FAIL');
   assert.ok(!JSON.stringify(healthy).includes('must-not-leak'));
   assert.equal(healthy.checks.find(check => check.id === 'provider_serper').status, 'WARN');
   assert.equal(healthy.checks.find(check => check.id === 'resources').status, 'WARN', 'old runtime cannot fabricate resource measurements');

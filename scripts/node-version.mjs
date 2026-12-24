@@ -3,7 +3,7 @@ export const NODE_VERSION_REQUIREMENT = `>=${MINIMUM_NODE_VERSION}`;
 
 export function isSupportedNodeVersion(version = process.versions.node, minimum = MINIMUM_NODE_VERSION) {
   const parse = value => {
-    const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(String(value).trim());
+    const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(value).trim());
     return match ? match.slice(1).map(Number) : null;
   };
   const actual = parse(version);

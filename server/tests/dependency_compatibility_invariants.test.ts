@@ -37,9 +37,10 @@ for (const version of [MINIMUM_NODE_VERSION, testedNodeVersion, '99.0.0']) {
   assert.equal(isSupportedNodeVersion(version), true, `supported Node version rejected: ${version}`);
   assert.equal(semver.satisfies(version, manifest.engines.node), true, `${version} must satisfy package engines`);
 }
-for (const version of ['22.12.99', '20.19.0', '18.20.0', 'invalid']) {
+for (const version of ['22.12.99', '22.13.0-rc.1', '20.19.0', '18.20.0', 'invalid']) {
   assert.equal(isSupportedNodeVersion(version), false, `unsupported Node version accepted: ${version}`);
 }
+assert.equal(semver.satisfies('22.13.0-rc.1', manifest.engines.node), false, 'semver baseline must exclude prereleases');
 assert.equal(isSupportedNodeVersion('22.12.99', MINIMUM_NODE_VERSION), false);
 assert.match(unsupportedNodeMessage('20.19.0'), /EDGEVIEW_UNSUPPORTED_NODE: Node\.js 22\.13\.0 or newer is required; found 20\.19\.0\./);
 

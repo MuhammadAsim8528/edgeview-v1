@@ -51,4 +51,6 @@ runtime; do not describe it as runtime-tested until that run exists.
 - The Docker image is a Linux QA environment, not the Windows desktop runtime or
   a clean-machine installer.
 - Unsupported Node versions fail early with `EDGEVIEW_UNSUPPORTED_NODE`; the
-  launcher does not attempt an unsupported dependency install or build.
+  launcher does not attempt an unsupported dependency install or build. Version
+  checks require a release version triple, so a prerelease such as
+  `22.13.0-rc.1` is rejected even when its numeric components meet the minimum.
