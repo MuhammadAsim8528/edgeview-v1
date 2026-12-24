@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import express from 'express';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-safe-deletion-'));
 const mainPersistence = path.join(root, 'persistence.json');
@@ -27,6 +28,8 @@ try {
   const persistence = await import('../sqlite_persistence');
   const { db } = await import('../db');
   const { canonicalEntityIdentityKey } = await import('../company_identity');
+  const { getDb, resetDbInstanceForTests } = await import('../sqlite');
+  const { hasSiblingFileWithName, purgeHistoryRowsForFile, clearPartialUploadHistory } = await import('../history_cleanup');
   const recordA = makeRecord('safe-delete-a', 'safe-delete-a.csv', 'Kenya', 'Safe Delete Shared');
   const recordB = makeRecord('safe-delete-b', 'safe-delete-b.csv', 'Thailand', 'Safe Delete Shared');
   await persistence.saveFileToDb(recordA as any, 'safe-delete-hash-a', 'real');
@@ -83,6 +86,59 @@ try {
     db.rebuildIndexes();
   }
 
+  const sqlDb = await getDb();
+  await sqlDb.run('DELETE FROM history_data');
+  const insertHistory = async (fileName: string, fileId: string | null, item: string) => {
+    await sqlDb.run('INSERT INTO history_data (file_name, file_id, item) VALUES (?, ?, ?)', [fileName, fileId, item]);
+  };
+  await insertHistory('duplicate.csv', 'same-a', 'A');
+  await insertHistory('duplicate.csv', 'same-b', 'B');
+  await insertHistory('duplicate.csv', null, 'legacy');
+  await insertHistory('other.csv', 'other-id', 'O');
+  await sqlDb.flush();
+  assert.equal(hasSiblingFileWithName([{ id: 'same-a', name: 'duplicate.csv' }, { id: 'same-b', name: 'duplicate.csv' }], 'same-a', 'duplicate.csv'), true);
+  assert.equal(hasSiblingFileWithName([{ id: 'same-a', name: 'duplicate.csv' }], 'same-a', 'duplicate.csv'), false);
+  await purgeHistoryRowsForFile(sqlDb, 'same-a', 'duplicate.csv', true);
+  let rows = await sqlDb.all('SELECT item FROM history_data ORDER BY id');
+  assert.deepEqual(rows.map(row => row.item), ['B', 'legacy', 'O'], 'same-name sibling deletion must remove only the target file_id rows');
+  await purgeHistoryRowsForFile(sqlDb, 'same-b', 'duplicate.csv', false);
+  rows = await sqlDb.all('SELECT item FROM history_data ORDER BY id');
+  assert.deepEqual(rows.map(row => row.item), ['O'], 'legacy filename fallback removes legacy rows only when no sibling remains and keeps unrelated names');
+  await insertHistory('partial.csv', 'partial-d', 'D');
+  await insertHistory('partial.csv', 'partial-e', 'E');
+  await clearPartialUploadHistory(sqlDb, 'partial-d');
+  rows = await sqlDb.all('SELECT item FROM history_data ORDER BY id');
+  assert.deepEqual(rows.map(row => row.item), ['O', 'E'], 'failed-upload cleanup must remove only rows for the failed file id');
+  await sqlDb.flush();
+
+  const originalSqlitePath = process.env.EDGEVIEW_SQLITE_DB!;
+  const blockedSqliteParent = path.join(root, 'blocked-sqlite');
+  fs.writeFileSync(blockedSqliteParent, 'blocks sqlite directory creation', 'utf8');
+  process.env.EDGEVIEW_SQLITE_DB = path.join(blockedSqliteParent, 'operational.db');
+  resetDbInstanceForTests();
+  const baselineIds = (await persistence.loadAllFilesFromDb()).map(file => file.id).sort();
+  const { uploadRouter } = await import('../routes/upload');
+  const app = express();
+  app.use('/api/files', uploadRouter);
+  const httpServer = await new Promise<any>(resolve => {
+    const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  try {
+    const address = httpServer.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    const form = new FormData();
+    form.append('file', new Blob(['Date,Importer,Exporter,Country,Item,TOT_FC\n2026-01-01,Rollback,Rollback Exporter,Kenya,Product,10\n']), 'rollback-safe-delete.csv');
+    const failedUpload = await fetch(`http://127.0.0.1:${port}/api/files/upload`, { method: 'POST', body: form });
+    assert.equal(failedUpload.status, 507, 'unwritable operational DB must fail the upload');
+    const afterRollback = (await persistence.loadAllFilesFromDb()).map(file => file.id).sort();
+    assert.deepEqual(afterRollback, baselineIds, 'failed upload must roll back its durably written JSON record');
+    assert.equal(Array.from(db.files.values()).some(file => file.name === 'rollback-safe-delete.csv'), false, 'failed upload must not publish memory state');
+  } finally {
+    await new Promise(resolve => httpServer.close(resolve));
+    process.env.EDGEVIEW_SQLITE_DB = originalSqlitePath;
+    resetDbInstanceForTests();
+  }
+
   const serverSource = fs.readFileSync('server.ts', 'utf8');
   const routeStart = serverSource.indexOf("app.delete('/api/files/:id'");
   const routeEnd = serverSource.indexOf("app.post('/api/sample-data/seed'", routeStart);
@@ -90,22 +146,32 @@ try {
   const route = serverSource.slice(routeStart, routeEnd);
   assert.match(route, /if \(!db\.files\.has\(id\)\)[\s\S]*status\(404\)/, 'unknown id must return 404 before mutation');
   const primaryDelete = route.indexOf('await deleteFileFromHistory(id)');
-  const derivedDelete = route.indexOf('DELETE FROM history_data');
+  const derivedDelete = route.indexOf('purgeHistoryRowsForFile(');
   const memoryDelete = route.indexOf('db.files.delete(id)');
   assert.ok(primaryDelete >= 0 && derivedDelete > primaryDelete && memoryDelete > derivedDelete, 'delete order must be primary persistence, derived history flush, then memory');
+  assert.ok(route.includes('hasSiblingFileWithName(db.files.values(), id, file.name)'), 'delete route must scope derived cleanup when same-name siblings exist');
   assert.ok(route.includes('await sqliteDb.flush()'), 'derived history deletion must cross a durability barrier');
   assert.ok(route.includes('partial: true') && route.includes('status(207)'), 'derived cleanup failure must report partial rather than full cleanup');
   assert.ok(route.includes('db.syncCompaniesFromFiles()') && route.includes('db.pruneOrphanedContacts()'), 'successful deletion must resync and prune contacts');
 
+  const statsSource = fs.readFileSync('server/stats_router.ts', 'utf8');
+  const statsStart = statsSource.indexOf("statsRouter.delete('/history-files/:id'");
+  assert.ok(statsStart >= 0, 'history-file delete route must remain explicit');
+  const statsRoute = statsSource.slice(statsStart);
+  assert.ok(statsRoute.includes('if (!deletedFromDisk && !fileInMem)') && statsRoute.includes('status(404)'), 'history delete must reject unknown ids');
+  assert.ok(statsRoute.includes('hasSiblingFileWithName(db.files.values(), fileId, fileName)') && statsRoute.includes('purgeHistoryRowsForFile('), 'history delete must use file-id-scoped cleanup');
+
   const uploadSource = fs.readFileSync('server/routes/upload.ts', 'utf8');
   assert.match(uploadSource, /if \(jsonPersisted\)[\s\S]*deleteFileFromHistory\(fileRecord\.id\)/, 'failed upload rollback must remove only the failed primary record');
+  assert.ok(uploadSource.includes('clearPartialUploadHistory(sqlDb, fileRecord.id)'), 'failed upload rollback must remove only its derived rows');
+  assert.equal(uploadSource.includes('DELETE FROM history_data WHERE file_name'), false, 'upload must not clear derived rows by filename');
 
   const operations = fs.readFileSync('EDGEVIEW_OPERATIONS.md', 'utf8');
-  for (const required of ['## Safe deletion', '`DELETE /api/files/:id`', '`deleteFileFromHistory`', '`history_data`', '207', '`data/v1-runs/`', 'Immutable source/evidence', 'quarantine', 'Repository file cleanup']) {
+  for (const required of ['## Safe deletion', '`DELETE /api/files/:id`', '`deleteFileFromHistory`', '`history_data`', '`file_id`', 'same-named files', '207', '`data/v1-runs/`', 'Immutable source/evidence', 'quarantine', 'Repository file cleanup']) {
     assert.ok(operations.includes(required), `safe deletion documentation must cover: ${required}`);
   }
 
-  console.log('PASS safe deletion: target-scoped durable deletion, idempotency, fail-closed unknown persistence, contact pruning and route ordering are verified');
+  console.log('PASS safe deletion: target-scoped durable deletion, file-id history scoping, failed-upload rollback, idempotency, fail-closed unknown persistence, contact pruning and route ordering are verified');
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }

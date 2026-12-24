@@ -8,6 +8,7 @@ import JSZip from 'jszip';
 import { createServer as createViteServer } from 'vite';
 import { db } from './server/db';
 import { normalizeRow, groupShipmentRows, matchesTradeFilter } from './shared/grouping';
+import { hasSiblingFileWithName, purgeHistoryRowsForFile } from './server/history_cleanup';
 import { countriesRouter } from './server/routes/countries';
 import { statsRouter } from './server/stats_router';
 import { uploadRouter } from './server/routes/upload';
@@ -500,7 +501,7 @@ app.delete('/api/files/:id', async (req, res) => {
     try {
       const { getDb } = await import('./server/sqlite');
       const sqliteDb = await getDb();
-      await sqliteDb.run('DELETE FROM history_data WHERE file_name = ?', [file.name]);
+      await purgeHistoryRowsForFile(sqliteDb, id, file.name, hasSiblingFileWithName(db.files.values(), id, file.name));
       await sqliteDb.flush();
     } catch (sqlErr: any) {
       historyCleanupError = String(sqlErr?.message || sqlErr);

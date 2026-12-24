@@ -133,8 +133,11 @@ change, not a filesystem purge:
   or malformed-persistence failure aborts before in-memory state changes, and a
   malformed existing store keeps its original bytes unchanged.
 - Derived `history_data` rows are removed only after the primary deletion and
-  explicitly flushed. If that cleanup fails, the route returns 207 partial while
-  the primary deletion remains durable and honest.
+  explicitly flushed. Cleanup is scoped by the stored `file_id`; legacy rows
+  without `file_id` fall back to filename matching only when no sibling active
+  file shares that name, so same-named files cannot delete each other's rows.
+  If that cleanup fails, the route returns 207 partial while the primary
+  deletion remains durable and honest.
 - In-memory `db.files` and contacts follow the durable primary store; orphaned
   contacts are pruned while companies still sourced by another file survive.
 - Immutable source/evidence under `data/v1-runs/` and protected quarantine

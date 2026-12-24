@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { db } from './db';
 import { getRawDatasetRows } from './dataset_rows';
 import { getHistoryFilesFromDb, deleteFileFromHistory } from './sqlite_persistence';
+import { hasSiblingFileWithName, purgeHistoryRowsForFile } from './history_cleanup';
 import { getSafeContentDisposition } from './utils/header_encoder';
 
 export const statsRouter = Router();
@@ -504,10 +505,14 @@ statsRouter.delete('/history-files/:id', async (req: Request, res: Response) => 
     }
 
     // Delete from SQLite disk storage
-    const deletedFromDisk = await deleteFileFromHistory(fileId);
-
     const fileInMem = db.files.get(fileId);
+    const deletedFromDisk = await deleteFileFromHistory(fileId);
+    if (!deletedFromDisk && !fileInMem) {
+      return res.status(404).json({ success: false, error: 'File not found', code: 'FILE_NOT_FOUND' });
+    }
+
     const fileName = fileInMem ? fileInMem.name : 'Uploaded file';
+    const hasSiblingSameName = fileInMem ? hasSiblingFileWithName(db.files.values(), fileId, fileName) : false;
     let historyCleanupError: string | null = null;
 
     // Purge the file's shipment rows and flush the derived index before making
@@ -516,7 +521,7 @@ statsRouter.delete('/history-files/:id', async (req: Request, res: Response) => 
       const { getDb } = await import('./sqlite');
       const sqliteDb = await getDb();
       if (fileName && fileName !== 'Uploaded file') {
-        await sqliteDb.run('DELETE FROM history_data WHERE file_name = ?', [fileName]);
+        await purgeHistoryRowsForFile(sqliteDb, fileId, fileName, hasSiblingSameName);
         await sqliteDb.flush();
       }
     } catch (sqlErr: any) {

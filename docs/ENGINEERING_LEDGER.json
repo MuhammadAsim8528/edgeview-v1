@@ -6,7 +6,7 @@
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T10:29:31.447Z",
+  "updated_at": "2026-12-24T10:51:51.067Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -1027,24 +1027,26 @@
       ],
       "status": "verification_pending",
       "acceptance_criteria": [
-        "Safe deletion behavior is explicitly documented for both runtime dataset deletion and repository cleanup, including target-scoped ordering, fail-closed persistence handling, partial-cleanup truth, immutable evidence/quarantine retention and no arbitrary path deletion.",
-        "A registered safe-deletion regression test verifies target-only durable removal, unknown-id no-op, idempotency, malformed-persistence preservation, contact pruning with shared-company survival, route ordering/404/207/flush contracts and failed-upload rollback.",
+        "Safe deletion behavior is explicitly documented for both runtime dataset deletion and repository cleanup, including target-scoped ordering, file-id-scoped derived history cleanup with safe legacy fallback, fail-closed persistence handling, partial-cleanup truth, immutable evidence/quarantine retention and no arbitrary path deletion.",
+        "A registered safe-deletion regression test verifies target-only durable removal, unknown-id no-op, idempotency, malformed-persistence preservation, same-name sibling history isolation, legacy fallback, contact pruning with shared-company survival, route ordering/404/207/flush contracts and behavioral failed-upload rollback.",
         "Release smoke verifies unknown file DELETE returns 404, successful DELETE reports durable persistence, deleted file disappears from active and durable state, and unrelated files remain intact.",
         "Relevant local gates and fresh independent audit pass on the exact candidate, or any justified runtime defect is fixed and reverified before the requirement is marked verified."
       ],
       "criteria_status": {
-        "Safe deletion behavior is explicitly documented for both runtime dataset deletion and repository cleanup, including target-scoped ordering, fail-closed persistence handling, partial-cleanup truth, immutable evidence/quarantine retention and no arbitrary path deletion.": "not_run",
-        "A registered safe-deletion regression test verifies target-only durable removal, unknown-id no-op, idempotency, malformed-persistence preservation, contact pruning with shared-company survival, route ordering/404/207/flush contracts and failed-upload rollback.": "not_run",
+        "Safe deletion behavior is explicitly documented for both runtime dataset deletion and repository cleanup, including target-scoped ordering, file-id-scoped derived history cleanup with safe legacy fallback, fail-closed persistence handling, partial-cleanup truth, immutable evidence/quarantine retention and no arbitrary path deletion.": "not_run",
+        "A registered safe-deletion regression test verifies target-only durable removal, unknown-id no-op, idempotency, malformed-persistence preservation, same-name sibling history isolation, legacy fallback, contact pruning with shared-company survival, route ordering/404/207/flush contracts and behavioral failed-upload rollback.": "not_run",
         "Release smoke verifies unknown file DELETE returns 404, successful DELETE reports durable persistence, deleted file disappears from active and durable state, and unrelated files remain intact.": "not_run",
         "Relevant local gates and fresh independent audit pass on the exact candidate, or any justified runtime defect is fixed and reverified before the requirement is marked verified.": "not_run"
       },
       "verification_evidence": [
-        "Inspection confirmed DELETE /api/files/:id already rejects unknown ids with 404, durably deletes the primary JSON record through deleteFileFromHistory before in-memory state changes, removes derived history_data with an explicit flush, returns 207 partial on derived cleanup failure, and resyncs/prunes contacts. deleteFileFromHistory is target-scoped, idempotent for missing ids and fails closed on malformed persistence without writing. No runtime source fix was required for this candidate.",
-        "Candidate pending independent audit: added server/tests/safe_deletion.test.ts and registered it in test:v1; strengthened release-smoke DELETE assertions for 404, active/durable removal and unrelated-file preservation; documented runtime safe deletion and repository cleanup boundaries in EDGEVIEW_OPERATIONS.md."
+        "Inspection confirmed DELETE /api/files/:id rejects unknown ids with 404, durably deletes the primary JSON record through deleteFileFromHistory before in-memory state changes, removes derived history rows with an explicit flush, returns 207 partial on derived cleanup failure, and resyncs/prunes contacts. deleteFileFromHistory is target-scoped, idempotent for missing ids and fails closed on malformed persistence without writing.",
+        "Initial independent Copilot audit found two defects: derived history deletion matched file_name and could remove rows for another file_id sharing the same name; failed-upload rollback was only source-grepped, not behavior-tested. Follow-up fixes add history_data.file_id schema plus idempotent migration, scoped upload inserts/rollback by file id, shared purgeHistoryRowsForFile/hasSiblingFileWithName helpers used by both delete routes, 404 for unknown history-file delete ids, and behavioral tests for same-name sibling isolation, legacy null-file_id fallback, partial-upload cleanup and an actual 507 upload rollback.",
+        "Follow-up test/docs updates: safe_deletion.test.ts now exercises SQLite history scoping and real failed-upload rollback through the upload router; EDGEVIEW_OPERATIONS.md documents file-id scoping and safe legacy filename fallback. Candidate pending final independent re-audit."
       ],
       "commits": [],
       "blockers": [],
-      "criterion_evidence": {}
+      "criterion_evidence": {},
+      "updated_at": "2026-12-24T10:51:51.066Z"
     },
     {
       "id": "EV-ENV-001",

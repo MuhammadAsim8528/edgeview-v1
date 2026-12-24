@@ -223,6 +223,7 @@ export async function getDb(): Promise<DatabaseWrapper> {
           unit TEXT,
           agent_name TEXT,
           file_name TEXT,
+          file_id TEXT,
           source TEXT DEFAULT 'real',
           uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
@@ -295,6 +296,10 @@ export async function getDb(): Promise<DatabaseWrapper> {
 
     if (!hasColumn('research_jobs', 'pilot_authorized')) {
       await wrapper.exec(`ALTER TABLE research_jobs ADD COLUMN pilot_authorized INTEGER DEFAULT 0;`);
+    }
+
+    if (!hasColumn('history_data', 'file_id')) {
+      await wrapper.exec(`ALTER TABLE history_data ADD COLUMN file_id TEXT;`);
     }
 
     if (existingSchemaVersion < CURRENT_SCHEMA_VERSION) {

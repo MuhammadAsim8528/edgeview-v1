@@ -3,6 +3,7 @@ import multer from 'multer';
 import { db } from '../db';
 import { parseFile, ParsedResult } from '../parsers';
 import { computeSummary } from '../summary';
+import { clearPartialUploadHistory } from '../history_cleanup';
 import {
   saveFileToDb,
   computeFileHash,
@@ -170,17 +171,16 @@ async function handleUpload(req: express.Request, res: express.Response) {
       await saveFileToDb(fileRecord, fileHash, 'real');
       jsonPersisted = true;
 
-      // Insert rows into history_data table. Clear the same filename first so a
-      // retry after an interrupted/failed upload is idempotent rather than
-      // duplicating trade rows.
+      // Insert rows scoped to this persisted file id. Clear only this id so a
+      // same-named file or interrupted retry cannot delete another file's rows.
       const { getDb } = await import('../sqlite');
       sqlDb = await getDb();
-      await sqlDb.run('DELETE FROM history_data WHERE file_name = ?', [originalName]);
+      await clearPartialUploadHistory(sqlDb, fileRecord.id);
       if (parsed.rows && parsed.rows.length > 0) {
         const stmt = await sqlDb.prepare(`
           INSERT INTO history_data (
-            be_link, be_date, hs_code, item, importer, exporter, country, tot_fc, qty, unit, agent_name, file_name
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            be_link, be_date, hs_code, item, importer, exporter, country, tot_fc, qty, unit, agent_name, file_name, file_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const r of parsed.rows) {
           await stmt.run(
@@ -195,7 +195,8 @@ async function handleUpload(req: express.Request, res: express.Response) {
             typeof r.Qty === 'number' ? r.Qty : (typeof r.QTY === 'number' ? r.QTY : 0),
             r.unit || r.UNT || r.Unit || r.UNIT || '',
             r.agent_name || r.AGENT_NAME || r['Agent Name'] || '',
-            originalName
+            originalName,
+            fileRecord.id
           );
         }
         await stmt.finalize();
@@ -211,7 +212,7 @@ async function handleUpload(req: express.Request, res: express.Response) {
       }
       if (sqlDb) {
         try {
-          await sqlDb.run('DELETE FROM history_data WHERE file_name = ?', [originalName]);
+          await clearPartialUploadHistory(sqlDb, fileRecord.id);
           await sqlDb.flush();
         } catch (cleanupErr) {
           console.error('Failed to clean partial history_data upload state:', cleanupErr);
