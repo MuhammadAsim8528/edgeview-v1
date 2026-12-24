@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 31,
+  "revision": 32,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T06:11:39.447Z",
+  "updated_at": "2026-12-24T06:36:14.531Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -791,6 +791,79 @@
         }
       },
       "updated_at": "2026-12-24T06:11:39.446Z"
+    },
+    {
+      "id": "EV-SCRIPT-001",
+      "description": "Script cleanup - remove obsolete one-off scripts, preserve and document intentional manual utilities, and add script wiring/orphan regression coverage",
+      "priority": "high",
+      "severity": "repository_cleanup",
+      "components": [
+        "assess_standalone.mjs",
+        "scripts/",
+        "EDGEVIEW_OPERATIONS.md",
+        "server/tests/script_invariants.test.ts",
+        "test:v1"
+      ],
+      "assignee": "Engineering lead",
+      "dependencies": [],
+      "status": "verified",
+      "acceptance_criteria": [
+        "An inventory across package scripts, CI, docs, source and tests proves six obsolete one-off scripts are unreferenced before removal while active and documented manual utilities are preserved",
+        "The retired standalone and one-off audit/archive/redaction/live scripts are deleted without removing active scripts, V1 source, retained archive metadata or documented utility entry points",
+        "Retained manual utilities are reachable and documented accurately, including the protected dataset reconciliation helper, private Python oracle pipe, offline guards and aggregate-only output contract",
+        "A script invariant regression test checks removed-script absence, reachability of every retained script from active sources, package/CI target existence, documented manual utilities and retired markers, and is registered in test:v1",
+        "Targeted script invariants, typecheck, lint, full test:v1, build and release runtime smoke pass on the final candidate; the real protected-dataset helper execution is honestly recorded as not run"
+      ],
+      "criteria_status": {
+        "An inventory across package scripts, CI, docs, source and tests proves six obsolete one-off scripts are unreferenced before removal while active and documented manual utilities are preserved": "verified",
+        "The retired standalone and one-off audit/archive/redaction/live scripts are deleted without removing active scripts, V1 source, retained archive metadata or documented utility entry points": "verified",
+        "Retained manual utilities are reachable and documented accurately, including the protected dataset reconciliation helper, private Python oracle pipe, offline guards and aggregate-only output contract": "verified",
+        "A script invariant regression test checks removed-script absence, reachability of every retained script from active sources, package/CI target existence, documented manual utilities and retired markers, and is registered in test:v1": "verified",
+        "Targeted script invariants, typecheck, lint, full test:v1, build and release runtime smoke pass on the final candidate; the real protected-dataset helper execution is honestly recorded as not run": "verified"
+      },
+      "verification_evidence": [
+        "Implementation commit 3806d09edd74d2539c3bbfbf330a242f70fda987 removed six unreferenced one-off scripts: root assess_standalone.mjs and scripts/archive-retired-provider-source.mjs, scripts/audit-v1-coverage.mjs, scripts/audit-v1-runs.ts, scripts/live-v1-regression.ts and scripts/redact-audit-report.mjs. Follow-up 00001706e25360b3df89b1b785dc79399d09f28d only clarified EDGEVIEW_OPERATIONS.md wording and excluded the invariant test itself from the reachability scan.",
+        "Pre-removal inventory covered package scripts, .github CI, active operations/architecture/storage docs, server/shared/src and script cross-references. assess_standalone queried retired research_ledger_runs/research_ledger_actions/scraped_url_cache tables; archive-retired was a completed one-off creator with missing retired source; audit coverage/runs were ad hoc unreferenced audits; live-v1-regression performed unguarded live enrichment for hardcoded companies; redact-audit-report targeted nonexistent EDGEVIEW_SECURITY_AUDIT_FULL.md. No active package, CI, source or test caller existed. Retained docs/RETIRED_PROVIDER_SOURCE.json and scripts/protected_reference.py/dbf_source_oracle.py were not deleted.",
+        "Retained benchmark-trade-warehouse.ts remains documented in docs/STORAGE_FOUNDATION.md; maintain-v1-evidence.ts remains documented in EDGEVIEW_OPERATIONS.md. Protected reconciliation and its Python oracle are documented in EDGEVIEW_OPERATIONS.md as protected scratch-copy offline QA using a private stdin pipe and aggregate-only stdout, while CI runs only protected_reference.py --test-headers.",
+        "New server/tests/script_invariants.test.ts is registered at the end of test:v1. It asserts removed files absent, builds reachability from active package/CI/docs/server/shared/src references into scripts and iteratively across script references (excluding the invariant test itself), requires documented manual utilities, verifies retired markers absent, and validates every package-script and CI-referenced script path exists.",
+        "Implementer validation on final 00001706e25360b3df89b1b785dc79399d09f28d: targeted script_invariants PASS; npm run typecheck exit 0; npm run lint exit 0; npm run test:v1 PASS including all 27 registered suites; npm run build PASS with 1709 Vite modules, esbuild bundle and build metadata; npm run test:release PASS with ledger revision 31, route contracts, production release smoke and loopback fail-closed test.",
+        "Fresh independent read-only review of implementation candidate 3806d09 by OpenCode model opencode/deepseek-v4.1-flash-free (subagent task ses_d59405f2ffe9TgeFQURGuMmkX): PASS with no blocking findings. Reviewer confirmed removed scripts unreferenced, scope clean, invariant mutations failed as expected in a temporary copy, protected reconciliation controls correct, and ran targeted test, typecheck, lint, full test:v1 and synthetic protected_reference header checks.",
+        "That review noted non-blocking documentation wording imprecision and test self-inclusion in reachability. Commit 0000170 fixed both.",
+        "Final fresh independent read-only review of full final range 8d4da67775138cc82b885a2fb4f53f73dccb951c..00001706e25360b3df89b1b785dc79399d09f28d by OpenCode model opencode/deepseek-v4.1-flash-free (subagent task ses_d5940967bffejp6mMb87Saseka): PASS with no blocking findings. Reviewer independently ran targeted script_invariants, typecheck and lint (all PASS), verified required scripts have external references after test self-exclusion, reviewed protected reconciliation code and docs against implementation, and confirmed follow-up touched only docs/test. Reviewer did not rerun full builds/release/package checks or execute protected reconciliation on a real confidential dataset.",
+        "Verification limitation: protected-reconciliation.mjs was inspected and its CI header-oracle companion was executed, but it was not run against a real protected dataset because no authorized protected scratch copy was provided and production/customer data must not be used. No Windows package rebuild was required for this script-only cleanup; existing package gates remain later release work."
+      ],
+      "commits": [
+        "3806d09edd74d2539c3bbfbf330a242f70fda987",
+        "00001706e25360b3df89b1b785dc79399d09f28d"
+      ],
+      "criterion_evidence": {
+        "An inventory across package scripts, CI, docs, source and tests proves six obsolete one-off scripts are unreferenced before removal while active and documented manual utilities are preserved": {
+          "result": "passed",
+          "test": "server/tests/script_invariants.test.ts",
+          "commit": "00001706e25360b3df89b1b785dc79399d09f28d"
+        },
+        "The retired standalone and one-off audit/archive/redaction/live scripts are deleted without removing active scripts, V1 source, retained archive metadata or documented utility entry points": {
+          "result": "passed",
+          "test": "server/tests/script_invariants.test.ts",
+          "commit": "00001706e25360b3df89b1b785dc79399d09f28d"
+        },
+        "Retained manual utilities are reachable and documented accurately, including the protected dataset reconciliation helper, private Python oracle pipe, offline guards and aggregate-only output contract": {
+          "result": "passed",
+          "test": "server/tests/script_invariants.test.ts",
+          "commit": "00001706e25360b3df89b1b785dc79399d09f28d"
+        },
+        "A script invariant regression test checks removed-script absence, reachability of every retained script from active sources, package/CI target existence, documented manual utilities and retired markers, and is registered in test:v1": {
+          "result": "passed",
+          "test": "server/tests/script_invariants.test.ts",
+          "commit": "00001706e25360b3df89b1b785dc79399d09f28d"
+        },
+        "Targeted script invariants, typecheck, lint, full test:v1, build and release runtime smoke pass on the final candidate; the real protected-dataset helper execution is honestly recorded as not run": {
+          "result": "passed",
+          "test": "scripts/release-smoke.mjs",
+          "commit": "00001706e25360b3df89b1b785dc79399d09f28d"
+        }
+      },
+      "updated_at": "2026-12-24T06:36:14.529Z"
     },
     {
       "id": "EV-ENV-001",
