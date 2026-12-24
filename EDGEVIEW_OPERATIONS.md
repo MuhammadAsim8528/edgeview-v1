@@ -122,6 +122,19 @@ only from readable runs. It refuses apply mode while the backend lock exists.
 If interrupted, inspect the planned manifest mappings and source/destination
 files before recovery. Never delete quarantine material as part of routine cleanup.
 
+### Protected dataset reconciliation
+
+For an offline raw-source parity check, keep the original dataset in a protected
+scratch copy outside the checkout, place only the reviewed source file there as
+`input.nvl`, and set `EDGEVIEW_PROTECTED_SCRATCH` to that absolute directory.
+From the checkout, run `node --import tsx scripts/protected-reconciliation.mjs`.
+The helper blocks network connections, works in a fresh temporary subdirectory,
+keeps source bytes intact and prints aggregate counts, hashes and timings through
+the private pipe to `scripts/protected_reference.py`; it never prints raw field
+values. Do not run it against the production database, configuration, credentials
+or customer working directories. Normal CI runs only the synthetic header oracle
+in `protected_reference.py --test-headers`.
+
 ## Diagnostics and logs
 
 The Settings diagnostics panel is intentionally passive until the user selects the provider test action. Merely opening Settings does not spend search credits. `UNKNOWN` means a provider is configured but has not been verified in this process; it is not an error and is not reported as healthy. `RATE_LIMITED` is distinct from `AUTH_FAILED`.
