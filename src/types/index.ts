@@ -208,21 +208,6 @@ export interface ActivityLogEntry {
   type: 'info' | 'success' | 'warn' | 'error';
 }
 
-export interface SystemProviderHealth {
-  configured: boolean;
-  reachable: boolean;
-  status: 'healthy' | 'not_configured' | 'auth_failed' | 'rate_limited' | 'unreachable' | 'error';
-  message?: string;
-}
-
-export interface SystemHealthResponse {
-  nvidia_nim: SystemProviderHealth;
-  groq: SystemProviderHealth;
-  search: SystemProviderHealth;
-  firecrawl: SystemProviderHealth;
-  last_tested?: string;
-}
-
 export interface UsageStats {
   search_requests: number;
   scraper_requests: number;

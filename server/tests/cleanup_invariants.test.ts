@@ -29,6 +29,8 @@ for (const provider of ['firecrawl', 'gemini', 'tavily', 'exa', 'linkup', 'apify
 }
 assert.equal(read('server/job_manager.ts').includes("const RESEARCH_PROVIDERS = ['serper', 'nvidia', 'groq', 'hunter'] as const;"), true);
 assert.equal(read('server/sqlite.ts').includes('CREATE TABLE IF NOT EXISTS research_campaign'), false);
+const frontendTypes = read('src/types/index.ts');
+for (const deadType of ['SystemProviderHealth', 'SystemHealthResponse']) assert.equal(frontendTypes.includes(`interface ${deadType}`), false, `${deadType} must remain removed`);
 
 const statsSource = read('server/stats_router.ts');
 assert.equal(statsSource.includes('function getAllDatasetRows('), false, 'stats_router must not duplicate the canonical getAllDatasetRows name');
