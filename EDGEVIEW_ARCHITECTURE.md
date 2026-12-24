@@ -17,7 +17,7 @@ EdgeView turns an exact company name and country from an uploaded trade dataset 
 1. `server.ts` receives a single-company or persistent-job request.
 2. `server/job_manager.ts` owns resumable batch state, five bounded workers, checkpoints, provider counters, stop/resume behavior, and failure isolation.
 3. `server/v1_engine.ts` runs the V1 pipeline:
-   - Groq generates a compact identity-anchored query set; NVIDIA NIM is the fallback.
+   - configured AI providers generate a compact identity-anchored query set with the saved primary provider first (NVIDIA NIM by default; Groq configurable) and the other configured provider as fallback.
    - Serper performs every web-search request.
    - deterministic code preserves each provider response or a structured failure record.
    - official candidate sites are fetched directly with bounded timeouts and internal-page discovery.
@@ -32,7 +32,7 @@ EdgeView turns an exact company name and country from an uploaded trade dataset 
 
 | Capability | Primary | Fallback | V1 status |
 |---|---|---|---|
-| Query generation / evidence extraction | Groq | NVIDIA NIM | Enabled |
+| Query generation / evidence extraction | Configurable: NVIDIA NIM (default) or Groq | The other configured AI provider | Enabled |
 | Web search | Serper | None | Enabled |
 | Domain email enrichment | Hunter | None | Enabled when an official domain exists |
 | Official website pages | Direct bounded HTTP capture | Structured failure | Enabled |
@@ -57,9 +57,9 @@ Provider response fields are not silently discarded. The normalized schema refer
 - `scripts/build-if-needed.mjs` provides the fast incremental launch check.
 - The desktop shortcut points to the real installation, so future source changes flow into the launched app automatically.
 
-## Deliberately dormant code
+## Retired code boundary
 
-The repository still contains older experimental campaign, orchestration, provider, and research modules. They are retained for reference and possible future migration, but the routes above do not call them in the V1 enrichment critical path. Removal should happen only after a separate dependency and data-migration review.
+Pre-V1 campaign, orchestration, retired-provider, and research modules were removed from active source on 2026-10-19. They are not dormant V1 subsystems and must not be restored into active paths. Historical recovery material and its manifest are described in `docs/LEGACY_ARCHIVE_MANIFEST.md`; new work stays within the bounded V1 path above.
 
 ## Runtime truth surfaces
 
@@ -77,7 +77,7 @@ The repository still contains older experimental campaign, orchestration, provid
 | V1 retrieval/capture/normalization | `server/v1_engine.ts` |
 | Persistent jobs and worker pool | `server/job_manager.ts` |
 | Identity and profile projection | `server/v1_identity.ts`, `server/company_identity.ts`, `server/contact_projection.ts` |
-| Dataset provenance | `server/dataset_provenance.ts`, `server/data_provenance.ts` |
+| Dataset provenance | `server/dataset_provenance.ts` |
 | Storage | `server/db.ts`, `server/sqlite.ts`, `server/sqlite_persistence.ts` |
 | Provider configuration | `server/settings.ts`, `config.json` |
 | App state/navigation | `src/store/appStore.ts`, `src/App.tsx` |

@@ -29,9 +29,11 @@ To stop EdgeView, close the launcher window or press `Ctrl+C` in it.
 
 ```powershell
 npm ci
+npm run typecheck
 npm run lint
 npm run test:v1
 npm run build
+npm run test:release
 ```
 
 The packaged build is not claimed to work offline: provider enrichment requires working API credentials, provider quota, and network access.
