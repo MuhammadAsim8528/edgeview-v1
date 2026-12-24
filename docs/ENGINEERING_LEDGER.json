@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 52,
+  "revision": 54,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T18:30:32.617Z",
+  "updated_at": "2026-12-24T19:12:59.496Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -3816,6 +3816,53 @@
       "commits": [],
       "blockers": [],
       "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-CI-001",
+      "description": "CI pipeline - prove hosted Windows and Docker release gates on the exact candidate, repair checkout-specific traceability drift detection without bypassing failed tests, and preserve least-privilege artifact/publication boundaries.",
+      "priority": "high",
+      "severity": "release_pipeline",
+      "components": [
+        ".github/workflows/ci.yml",
+        "scripts/generate-requirements-traceability.mjs",
+        "server/tests/requirements_invariants.test.ts",
+        "server/tests/entrypoint_invariants.test.ts",
+        "docs/DELIVERY_PIPELINE.md"
+      ],
+      "assignee": "Build/release engineer; independent read-only reviewer",
+      "dependencies": [
+        "EV-COMPAT-001",
+        "EV-DOCKER-001"
+      ],
+      "status": "in_progress",
+      "requirement_ids": [
+        "EV-R020"
+      ],
+      "acceptance_criteria": [
+        "The GitHub Actions workflow runs on push, pull request and manual dispatch with read-only default permissions, full-history checkout, Node 24, deterministic locked installation, secret scanning and no provider credentials or failure-bypass flags.",
+        "Windows verification retains static, security, focused regression, full V1, build, release, package, cold-launch and artifact checks; isolated Docker QA runs offline; the 14-day Windows artifact and tag-only publish job depend on successful required jobs.",
+        "The requirements traceability freshness check accepts semantically identical LF/CRLF Git checkouts but rejects generated-content drift, with a regression that reproduces the hosted Windows checkout failure before the fix.",
+        "The exact accepted candidate has hosted CI evidence that Windows verify and Docker QA succeed, publish remains skipped for a non-tag push, and no failed gate is disabled or masked."
+      ],
+      "criteria_status": {
+        "The GitHub Actions workflow runs on push, pull request and manual dispatch with read-only default permissions, full-history checkout, Node 24, deterministic locked installation, secret scanning and no provider credentials or failure-bypass flags.": "implemented",
+        "Windows verification retains static, security, focused regression, full V1, build, release, package, cold-launch and artifact checks; isolated Docker QA runs offline; the 14-day Windows artifact and tag-only publish job depend on successful required jobs.": "implemented",
+        "The requirements traceability freshness check accepts semantically identical LF/CRLF Git checkouts but rejects generated-content drift, with a regression that reproduces the hosted Windows checkout failure before the fix.": "implemented",
+        "The exact accepted candidate has hosted CI evidence that Windows verify and Docker QA succeed, publish remains skipped for a non-tag push, and no failed gate is disabled or masked.": "not_run"
+      },
+      "verification_evidence": [
+        "Hosted investigation 2026-12-24: runs 51641797987 (f127f74) and 51644865144 (12fc213) had docker-qa success but Windows verify failure at step 57 npm run test:v1; publish was skipped. Public API exposes run/job status, but log downloads returned 403 Must have admin rights to Repository, so no log contents or credentials were accessed.",
+        "Failure bisect: the Windows test:v1 failure began at hosted run 51613156878 for 354c6ae, the first run containing requirements traceability freshness checks; earlier 8d4da67 and b56badb Windows verify runs passed.",
+        "Root cause reproduced locally without changing production data: docs/REQUIREMENTS_TRACEABILITY.json is Git index LF and Git-for-Windows checkouts use CRLF. buildTraceability rendered LF matched the generated LF file, but exact comparison against a CRLF checkout returned false; normalizing CRLF restored equality.",
+        "A temporary-workspace regression was added to server/tests/requirements_invariants.test.ts. Before the generator fix it failed at the CRLF check with REQUIREMENTS_TRACEABILITY.json is stale; after normalizing only CRLF to LF it passed the CRLF case and still rejected an altered summary count.",
+        "Local candidate validation 2026-12-24: typecheck, lint, full test:v1, production build, test:release, requirements and entrypoint invariants, ledger validator, traceability --check and git diff --check passed on the uncommitted implementation candidate. Expected persistence-failure fixtures logged deliberate errors and passed.",
+        "Independent Copilot read-only review cycle: initial PASS identified job-global assertions; second review FAILED because a named-next-job boundary could include an inserted sibling; final PASS after jobSection was bounded by any sibling job header and a sentinel regression was added. Reviewer independently passed requirements/entrypoint invariants, ledger validation and git diff --check. Hosted CI remains pending and no verified requirement status is claimed."
+      ],
+      "commits": [],
+      "blockers": [
+        "Hosted Windows verify must be rerun on the exact candidate after the checkout line-ending fix; detailed logs require owner-authorized GitHub access if another failure occurs."
+      ],
+      "updated_at": "2026-12-24T19:12:59.492Z"
     }
   ],
   "ambiguities": [

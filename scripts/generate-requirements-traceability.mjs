@@ -109,7 +109,7 @@ if (isCli) {
   const outputPath = path.join(root, 'docs/REQUIREMENTS_TRACEABILITY.json');
   const rendered = `${JSON.stringify(buildTraceability(root), null, 2)}\n`;
   if (process.argv.includes('--check')) {
-    const current = fs.readFileSync(outputPath, 'utf8');
+    const current = fs.readFileSync(outputPath, 'utf8').replace(/\r\n/g, '\n');
     if (current !== rendered) throw new Error('REQUIREMENTS_TRACEABILITY.json is stale; run npm run requirements:trace');
     console.log('PASS requirements traceability is current');
   } else if (!process.argv.includes('--self-test')) {

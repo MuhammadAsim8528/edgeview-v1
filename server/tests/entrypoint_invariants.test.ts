@@ -65,6 +65,49 @@ const dockerfile = readText('Dockerfile');
 assert.match(dockerfile, /^# Reproducible QA environment, NOT the Windows desktop runtime\./m);
 assert.match(dockerfile, /^CMD \["npm", "run", "test:release:runtime"\]$/m, 'Docker QA entry command must be explicit');
 
+const workflow = readText('.github/workflows/ci.yml');
+const jobSection = (source: string, name: string) => {
+  const match = new RegExp(`^  ${name}:\\r?\\n[\\s\\S]*?(?=^  [A-Za-z0-9_-]+:|(?![\\s\\S]))`, 'm').exec(source);
+  assert.ok(match, `CI workflow must define job: ${name}`);
+  return match[0];
+};
+const verifyJob = jobSection(workflow, 'verify');
+const dockerQaJob = jobSection(workflow, 'docker-qa');
+const publishJob = jobSection(workflow, 'publish');
+const siblingWorkflow = workflow.replace(/^  docker-qa:/m, '  sentinel-job:\n    runs-on: ubuntu-latest\n  docker-qa:');
+assert.equal(jobSection(siblingWorkflow, 'verify').includes('sentinel-job'), false, 'CI job extraction must stop at any sibling job');
+for (const required of ['push:', 'pull_request:', 'workflow_dispatch:']) {
+  assert.ok(workflow.includes(required), `CI workflow must retain trigger: ${required}`);
+}
+assert.match(workflow, /^permissions:\r?\n  contents: read$/m, 'CI default permissions must be read-only');
+for (const [job, required] of [
+  [verifyJob, [
+    'runs-on: windows-latest', 'uses: actions/checkout@v4', 'fetch-depth: 0',
+    'uses: actions/setup-node@v4', 'node-version: 24', 'npm ci --ignore-scripts',
+    'node scripts/audit-git-secrets.mjs', 'npm audit --omit=dev --audit-level=high',
+    'npm run typecheck', 'npm run lint', 'npm run test:v1', 'npm run build',
+    'npm run test:release', 'npm run package:windows', 'npm run verify:package',
+    'uses: actions/upload-artifact@v4', 'retention-days: 14',
+  ]],
+  [dockerQaJob, [
+    'runs-on: ubuntu-latest', 'uses: actions/checkout@v4', 'fetch-depth: 0',
+    'uses: actions/setup-node@v4', 'node-version: 24', 'node scripts/ledger-validator.mjs',
+    'docker build --target qa --tag edgeview-qa .',
+    'docker run --rm --network none --memory 2g --cpus 2 edgeview-qa',
+  ]],
+  [publishJob, [
+    "if: startsWith(github.ref, 'refs/tags/v')", 'needs: [verify, docker-qa]',
+    'contents: write', 'uses: actions/download-artifact@v4', 'gh release create', '--verify-tag',
+  ]],
+] as Array<[string, string[]]>) {
+  for (const text of required) assert.ok(job.includes(text), `CI job must retain scoped gate: ${text}`);
+}
+assert.equal(workflow.includes('continue-on-error: true'), false, 'CI must not bypass failed gates');
+assert.equal(/\|\|\s*true/.test(workflow), false, 'CI must not mask command failures');
+for (const credential of ['NVIDIA_API_KEY', 'GROQ_API_KEY', 'SERPER_API_KEY', 'HUNTER_API_KEY']) {
+  assert.equal(workflow.includes(credential), false, `CI must not receive provider credential: ${credential}`);
+}
+
 const packageWindows = readText('scripts/package-windows.mjs');
 for (const required of ["'dist'", "'server.ts'", "'EdgeView.bat'", 'verifyPackage']) {
   assert.ok(packageWindows.includes(required), `Windows package entry must include: ${required}`);

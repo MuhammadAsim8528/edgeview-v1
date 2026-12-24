@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -79,6 +80,30 @@ assert.match(check.stdout, /PASS requirements traceability is current/);
 const selfTest = spawnSync(process.execPath, ['scripts/generate-requirements-traceability.mjs', '--self-test'], { cwd: root, encoding: 'utf8' });
 assert.equal(selfTest.status, 0, selfTest.stderr || selfTest.stdout);
 assert.match(selfTest.stdout, /PASS requirements status derivation fixtures/);
+
+const eolWorkspace = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-traceability-eol-'));
+try {
+  fs.mkdirSync(path.join(eolWorkspace, 'docs'));
+  for (const file of ['MASTER_REQUIREMENTS.md', 'ENGINEERING_LEDGER.json']) {
+    fs.copyFileSync(path.join(root, 'docs', file), path.join(eolWorkspace, 'docs', file));
+  }
+  const traceabilityFile = 'REQUIREMENTS_TRACEABILITY.json';
+  const crlf = readText(`docs/${traceabilityFile}`).replace(/\r?\n/g, '\r\n');
+  const outputPath = path.join(eolWorkspace, 'docs', traceabilityFile);
+  fs.writeFileSync(outputPath, crlf);
+  const generator = path.join(root, 'scripts/generate-requirements-traceability.mjs');
+  const crlfCheck = spawnSync(process.execPath, [generator, '--check'], { cwd: eolWorkspace, encoding: 'utf8' });
+  assert.equal(crlfCheck.status, 0, crlfCheck.stderr || crlfCheck.stdout);
+
+  const drifted = JSON.parse(crlf);
+  drifted.summary.verified += 1;
+  fs.writeFileSync(outputPath, `${JSON.stringify(drifted, null, 2)}\r\n`.replace(/\r?\n/g, '\r\n'));
+  const driftCheck = spawnSync(process.execPath, [generator, '--check'], { cwd: eolWorkspace, encoding: 'utf8' });
+  assert.notEqual(driftCheck.status, 0, 'content drift must still fail after normalizing checkout line endings');
+  assert.match(driftCheck.stderr, /REQUIREMENTS_TRACEABILITY\.json is stale/);
+} finally {
+  fs.rmSync(eolWorkspace, { recursive: true, force: true });
+}
 
 const engineering = readText('docs/REQUIREMENTS_ENGINEERING.md');
 for (const required of ['EV-R001', 'EV-R397', 'docs/ENGINEERING_LEDGER.json', 'npm run requirements:trace', 'unmapped requirements remain `open`']) {

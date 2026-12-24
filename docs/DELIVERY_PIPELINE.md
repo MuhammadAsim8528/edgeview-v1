@@ -16,6 +16,8 @@ A separate Linux Docker job runs the portable build/test contract. Successful
 Windows runs retain a downloadable ZIP for 14 days. A version tag beginning `v`
 publishes that ZIP as a GitHub release only after both jobs succeed. Pull requests
 have read-only repository permissions and receive no provider credentials.
+Generated traceability freshness checks treat LF and Git-for-Windows CRLF
+checkouts as equivalent, while still rejecting any generated-content drift.
 
 Publishing a release is delivery, not permission to silently overwrite laptop
 data or interrupt active enrichment. Download/extract a verified package separately,
