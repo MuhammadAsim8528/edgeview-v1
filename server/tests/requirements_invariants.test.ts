@@ -67,6 +67,9 @@ assert.equal(traceability.summary.open + traceability.summary.verified + traceab
 const check = spawnSync(process.execPath, ['scripts/generate-requirements-traceability.mjs', '--check'], { cwd: root, encoding: 'utf8' });
 assert.equal(check.status, 0, check.stderr || check.stdout);
 assert.match(check.stdout, /PASS requirements traceability is current/);
+const selfTest = spawnSync(process.execPath, ['scripts/generate-requirements-traceability.mjs', '--self-test'], { cwd: root, encoding: 'utf8' });
+assert.equal(selfTest.status, 0, selfTest.stderr || selfTest.stdout);
+assert.match(selfTest.stdout, /PASS requirements status derivation fixtures/);
 
 const engineering = readText('docs/REQUIREMENTS_ENGINEERING.md');
 for (const required of ['EV-R001', 'EV-R397', 'docs/ENGINEERING_LEDGER.json', 'npm run requirements:trace', 'unmapped requirements remain `open`']) {

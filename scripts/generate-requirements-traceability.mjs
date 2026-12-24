@@ -20,6 +20,13 @@ const directLedgerTasks = {
   'EV-R014': ['EV-REQ-001'],
 };
 
+export function deriveRequirementStatus(tasks) {
+  if (tasks.length === 0) return 'open';
+  if (tasks.every(task => task.status === 'verified')) return 'verified';
+  if (tasks.some(task => ['pending', 'investigating', 'confirmed', 'in_progress', 'verification_pending'].includes(task.status))) return 'verification_pending';
+  return 'blocked';
+}
+
 export function buildTraceability(workspace = root) {
   const markdown = fs.readFileSync(path.join(workspace, 'docs/MASTER_REQUIREMENTS.md'), 'utf8');
   const ledger = JSON.parse(fs.readFileSync(path.join(workspace, 'docs/ENGINEERING_LEDGER.json'), 'utf8'));
@@ -43,13 +50,7 @@ export function buildTraceability(workspace = root) {
       if (!task) throw new Error(`Requirement ${id} maps to missing ledger task ${taskId}`);
       return task;
     });
-    const status = tasks.length === 0
-      ? 'open'
-      : tasks.every(task => task.status === 'verified')
-        ? 'verified'
-        : tasks.some(task => ['verification_pending', 'in_progress'].includes(task.status))
-          ? 'verification_pending'
-          : 'blocked';
+    const status = deriveRequirementStatus(tasks);
     const isChecked = checked === 'x';
     if (status === 'verified' && !isChecked) throw new Error(`Verified requirement ${id} must be checked in docs/MASTER_REQUIREMENTS.md`);
     if (status !== 'verified' && isChecked) throw new Error(`Unverified requirement ${id} must remain unchecked in docs/MASTER_REQUIREMENTS.md`);
@@ -88,13 +89,31 @@ export function buildTraceability(workspace = root) {
 
 const isCli = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isCli) {
+  if (process.argv.includes('--self-test')) {
+    const cases = [
+      [[], 'open'],
+      [[{ status: 'verified' }], 'verified'],
+      [[{ status: 'pending' }], 'verification_pending'],
+      [[{ status: 'investigating' }], 'verification_pending'],
+      [[{ status: 'confirmed' }], 'verification_pending'],
+      [[{ status: 'in_progress' }], 'verification_pending'],
+      [[{ status: 'verification_pending' }], 'verification_pending'],
+      [[{ status: 'blocked' }], 'blocked'],
+      [[{ status: 'blocked' }, { status: 'verified' }], 'blocked'],
+    ];
+    for (const [tasks, expected] of cases) {
+      const actual = deriveRequirementStatus(tasks);
+      if (actual !== expected) throw new Error(`Status derivation failed: expected ${expected}, got ${actual}`);
+    }
+    console.log('PASS requirements status derivation fixtures');
+  }
   const outputPath = path.join(root, 'docs/REQUIREMENTS_TRACEABILITY.json');
   const rendered = `${JSON.stringify(buildTraceability(root), null, 2)}\n`;
   if (process.argv.includes('--check')) {
     const current = fs.readFileSync(outputPath, 'utf8');
     if (current !== rendered) throw new Error('REQUIREMENTS_TRACEABILITY.json is stale; run npm run requirements:trace');
     console.log('PASS requirements traceability is current');
-  } else {
+  } else if (!process.argv.includes('--self-test')) {
     fs.writeFileSync(outputPath, rendered);
     console.log('Wrote docs/REQUIREMENTS_TRACEABILITY.json');
   }
