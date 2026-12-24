@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 35,
+  "revision": 36,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T10:54:34.738Z",
+  "updated_at": "2026-12-24T11:03:09.568Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -1075,6 +1075,44 @@
         }
       },
       "updated_at": "2026-12-24T10:54:34.736Z"
+    },
+    {
+      "id": "EV-REPO-001",
+      "description": "Repository organization - separate durable orientation docs from historical audit snapshots, document the layout and authority boundaries, and update packaging/references with regression coverage",
+      "priority": "high",
+      "severity": "repository_organization",
+      "components": [
+        "docs/REPOSITORY_LAYOUT.md",
+        "docs/audits/",
+        "docs/OUTSTANDING_WORK.md",
+        "scripts/package-windows.mjs",
+        "server/tests/repository_organization.test.ts",
+        "package.json"
+      ],
+      "assignee": "Engineering lead",
+      "dependencies": [
+        "EV-DELETE-001"
+      ],
+      "status": "verification_pending",
+      "acceptance_criteria": [
+        "Repository layout documentation clearly separates backend/frontend/shared source, scripts, current docs, historical audit snapshots, durable root docs and generated/excluded paths, and states the authoritative ledger and non-authoritative tracker roles.",
+        "Point-in-time audit and verification snapshots are archived under docs/audits with a README explaining they are historical context, durable root documentation stays at root, and active documentation references use the new paths.",
+        "Windows packaging retains the docs tree and runtime entry files without stale root audit paths, and a registered repository-organization invariant test enforces archive locations, authority note, layout coverage, updated references and packaging paths.",
+        "Relevant local gates and fresh independent audit pass on the exact candidate."
+      ],
+      "criteria_status": {
+        "Repository layout documentation clearly separates backend/frontend/shared source, scripts, current docs, historical audit snapshots, durable root docs and generated/excluded paths, and states the authoritative ledger and non-authoritative tracker roles.": "not_run",
+        "Point-in-time audit and verification snapshots are archived under docs/audits with a README explaining they are historical context, durable root documentation stays at root, and active documentation references use the new paths.": "not_run",
+        "Windows packaging retains the docs tree and runtime entry files without stale root audit paths, and a registered repository-organization invariant test enforces archive locations, authority note, layout coverage, updated references and packaging paths.": "not_run",
+        "Relevant local gates and fresh independent audit pass on the exact candidate.": "not_run"
+      },
+      "verification_evidence": [
+        "Pre-review organization: six historical EDGEVIEW_* audit/verification snapshots cluttered repository root; docs/REPOSITORY_LAYOUT.md now documents top-level ownership, authority hierarchy, generated/excluded paths and packaging rules; snapshots moved via git mv into docs/audits with a historical-only README; active references in docs/OUTSTANDING_WORK.md updated; package-windows removes stale root entries while retaining recursive docs inclusion.",
+        "Candidate pending independent audit: repository_organization.test.ts added and registered in test:v1."
+      ],
+      "commits": [],
+      "blockers": [],
+      "criterion_evidence": {}
     },
     {
       "id": "EV-ENV-001",
