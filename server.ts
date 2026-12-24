@@ -755,8 +755,8 @@ app.post('/api/settings', (req, res) => {
         sanitized[key] = value;
       }
     }
-    // Legacy provider credentials remain recoverable in the private config but
-    // cannot be enabled or changed through the V1 UI/API.
+    // Credential decoding strips retired provider fields; V1 settings/API
+    // support only Serper, Hunter, NVIDIA, and Groq.
     const before = getAppSettings();
     const updated = saveAppSettings({ ...sanitized });
     for (const provider of ['serper','hunter','nvidia','groq'] as const) {

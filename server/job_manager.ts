@@ -925,12 +925,10 @@ export function getStatsAndProjection(job: ResearchJob, remainingCompanies: numb
   if (count === 0) {
     return {
       averageSerper: 0,
-      averageFirecrawl: 0,
       averageNvidia: 0,
       averageGroq: 0,
       averageDurationMs: 0,
       projectedSerper: 0,
-      projectedFirecrawl: 0,
       projectedNvidia: 0,
       projectedGroq: 0,
       projectedDurationMs: 0,

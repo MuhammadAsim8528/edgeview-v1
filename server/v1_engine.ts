@@ -356,7 +356,7 @@ export function fallbackIdentityQueries(company: string, country: string, maxQue
   ].slice(0, maxQueries);
 }
 
-function orderAiProviders<T extends { name: string }>(providers: T[], primary: 'NVIDIA' | 'GROQ' | 'GEMINI'): T[] {
+function orderAiProviders<T extends { name: string }>(providers: T[], primary: 'NVIDIA' | 'GROQ'): T[] {
   const preferred = primary === 'NVIDIA' ? 'nvidia' : 'groq';
   return [...providers].sort((a, b) => Number(b.name.startsWith(preferred)) - Number(a.name.startsWith(preferred)));
 }

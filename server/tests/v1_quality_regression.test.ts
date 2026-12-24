@@ -51,7 +51,7 @@ assert.equal(isDirectoryOrPlatformDomain('ug.africabz.com'), true);
 const slim = resolveOfficialDomain('SLIM PHARMACEUTICALS PVT LTD', 'Sri Lanka', [
   { url: 'https://trademo.com/companies/slim-pharmaceuticals', title: 'SLIM Pharmaceuticals trade data', provider: 'serper', rank: 1 },
   { url: 'https://slimpharma.com/contact-us', title: 'Contact SLIM Pharmaceuticals Sri Lanka', snippet: 'Official contact page', provider: 'serper', rank: 2 },
-  { url: 'https://slimpharma.com/about', title: 'About SLIM Pharmaceuticals', snippet: 'Sri Lanka', provider: 'tavily', rank: 1 },
+  { url: 'https://slimpharma.com/about', title: 'About SLIM Pharmaceuticals', snippet: 'Sri Lanka', provider: 'serper', rank: 1 },
 ]);
 assert.equal(slim.official_domain, 'slimpharma.com', 'official company domain wins over a trade directory');
 assert.equal(slim.candidates.find(candidate => candidate.domain === 'trademo.com')?.accepted, false);
@@ -63,18 +63,18 @@ assert.equal(exactGlobalCom.official_domain, 'acmebiologics.com', 'an exact top-
 
 const pharmatrade = resolveOfficialDomain('PHARMATRADE ETHICALS LTD', 'Kenya', [
   { url: 'https://volza.com/company-profile/pharmatrade-ethicals', title: 'Pharmatrade Ethicals import data', provider: 'serper', rank: 1 },
-  { url: 'https://trademo.com/companies/pharmatrade-ethicals', title: 'Pharmatrade Ethicals shipments', provider: 'tavily', rank: 1 },
+  { url: 'https://trademo.com/companies/pharmatrade-ethicals', title: 'Pharmatrade Ethicals shipments', provider: 'serper', rank: 1 },
 ]);
 assert.equal(pharmatrade.official_domain, '', 'no website is safer than falsely promoting a directory');
 
 const unrelated = resolveOfficialDomain('ZILLION INTERNATIONAL TRADING PTE LTD', 'Thailand', [
   { url: 'https://recordowl.com/company/zillion-international', title: 'Zillion International company record', provider: 'serper', rank: 1 },
-  { url: 'https://companies.sg/business/123/zillion-international', title: 'Zillion International Pte Ltd', provider: 'tavily', rank: 2 },
+  { url: 'https://companies.sg/business/123/zillion-international', title: 'Zillion International Pte Ltd', provider: 'serper', rank: 2 },
 ]);
 assert.equal(unrelated.official_domain, '');
 
 const wrongSameCountryBrand = resolveOfficialDomain('ZILLION INTERNATIONAL TRADING PTE LTD', 'Thailand', [
-  { url: 'https://zillioninnovation.com/', title: 'Zillion Innovation Co., Ltd.', snippet: 'Bangkok Thailand', provider: 'exa', rank: 1 },
+  { url: 'https://zillioninnovation.com/', title: 'Zillion Innovation Co., Ltd.', snippet: 'Bangkok Thailand', provider: 'serper', rank: 1 },
 ]);
 assert.equal(wrongSameCountryBrand.official_domain, '', 'sharing one brand token and country is not enough to establish exact entity ownership');
 
@@ -105,7 +105,7 @@ assert.equal(genericPrefix.official_domain, '', 'a shorter generic domain prefix
 
 const sto = resolveOfficialDomain('M/s. State Trading Organization Plc', 'Maldives', [
   { url: 'https://sto.mv/about-us', title: 'About State Trading Organization Plc', snippet: 'Maldives', provider: 'serper', rank: 1 },
-  { url: 'https://www.sto.mv/contact-us', title: 'State Trading Organization Contact', snippet: 'Maldives', provider: 'tavily', rank: 1 },
+  { url: 'https://www.sto.mv/contact-us', title: 'State Trading Organization Contact', snippet: 'Maldives', provider: 'serper', rank: 1 },
 ]);
 assert.equal(sto.official_domain, 'sto.mv', 'country-code acronym domains are accepted when independent evidence matches the full identity');
 const stoSingleProvider = resolveOfficialDomain('M/s. State Trading Organization Plc', 'Maldives', [
@@ -115,7 +115,7 @@ assert.equal(stoSingleProvider.official_domain, 'sto.mv', 'an exact country-code
 
 const getz = resolveOfficialDomain('GETZ PHARMA INTERNATIONAL FZ-LLC DUBAI', 'Kazakistan', [
   { url: 'https://getzpharma.com/global-presence', title: 'Getz Pharma International', snippet: 'Our presence in Kazakhstan', provider: 'serper', rank: 1 },
-  { url: 'https://getzpharma.com/contact-us', title: 'Getz Pharma contact', snippet: 'Global pharmaceutical company', provider: 'tavily', rank: 1 },
+  { url: 'https://getzpharma.com/contact-us', title: 'Getz Pharma contact', snippet: 'Global pharmaceutical company', provider: 'serper', rank: 1 },
 ]);
 assert.equal(getz.official_domain, 'getzpharma.com', 'known country spelling variants must not cause false negatives');
 
@@ -159,7 +159,7 @@ const publicProfileCorroboration = projectDeterministicContactFields({
   identity_resolution: { official_domain: 'emerchemie.lk', confidence: 'high', candidates: [] },
   results: [
     { provider: 'serper', status: 'success', url: 'https://emerchemie.lk/contact-us.php', title: 'Emerchemie NB Ceylon Limited Contact', snippet: '', metadata: {} },
-    { provider: 'apify', status: 'success', url: 'https://facebook.com/emerchemieNB/', title: 'Emerchemie NB Ceylon Limited', text: 'Emerchemie NB Ceylon Limited\n60, Maligawatte Road, Colombo 10\ninteract@emerchemie.lk', links: [] },
+    { provider: 'serper', status: 'success', url: 'https://facebook.com/emerchemieNB/', title: 'Emerchemie NB Ceylon Limited', text: 'Emerchemie NB Ceylon Limited\n60, Maligawatte Road, Colombo 10\ninteract@emerchemie.lk', links: [] },
   ] as any,
 });
 assert.deepEqual(publicProfileCorroboration.emails_list, ['interact@emerchemie.lk'], 'an exact company public profile may corroborate an email on the already-resolved official domain');
@@ -171,8 +171,8 @@ const linkedInManagement = projectDeterministicContactFields({
   identity_resolution: { official_domain: 'emerchemie.lk', confidence: 'high', candidates: [] },
   results: [
     { provider: 'serper', status: 'success', url: 'https://emerchemie.lk/about', title: 'Emerchemie NB Ceylon Limited', snippet: 'Sri Lanka', metadata: {} },
-    { provider: 'linkup', status: 'success', url: 'https://linkedin.com/in/jonathan-benjamin-9804b9302', title: '', snippet: '# Jonathan Benjamin\n### Modern Trade Manager at Emerchemie NB (Ceylon) Limited', metadata: {} },
-    { provider: 'linkup', status: 'success', url: 'https://linkedin.com/in/ordinary-person-123456', title: '', snippet: '# Ordinary Person\n### Sales Representative at Emerchemie NB (Ceylon) Limited', metadata: {} },
+    { provider: 'serper', status: 'success', url: 'https://linkedin.com/in/jonathan-benjamin-9804b9302', title: '', snippet: '# Jonathan Benjamin\n### Modern Trade Manager at Emerchemie NB (Ceylon) Limited', metadata: {} },
+    { provider: 'serper', status: 'success', url: 'https://linkedin.com/in/ordinary-person-123456', title: '', snippet: '# Ordinary Person\n### Sales Representative at Emerchemie NB (Ceylon) Limited', metadata: {} },
     { provider: 'serper', status: 'success', url: 'https://linkedin.com/in/unrelated-manager-123456', title: 'Unrelated Manager', snippet: 'General Manager at Another Company', metadata: {} },
   ] as any,
 });
