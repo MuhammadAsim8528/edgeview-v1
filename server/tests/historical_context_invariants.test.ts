@@ -44,6 +44,13 @@ assert.ok(ledgerText.includes('not independently confirmed'), 'ledger must state
 assert.ok(agents.includes('docs/HISTORICAL_CONTEXT.md'), 'AGENTS.md must point to the historical recovery trail');
 assert.ok(layout.includes('docs/HISTORICAL_CONTEXT.md'), 'repository layout must document the historical recovery trail');
 assert.match(ledgerText, /never import|do not import/, 'ledger constraints must preserve legacy archive boundary');
-assert.equal(context.includes('token=') || context.includes('api_key='), false, 'recovery doc must not contain secrets');
+for (const pattern of [
+  /(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?key|password|passwd|pwd)\s*[:=]\s*['"]?[^\s'"]{4,}/i,
+  /authorization\s*:\s*bearer\s+\S{8,}/i,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/,
+]) {
+  assert.equal(pattern.test(context), false, `recovery doc must not contain secrets or customer identifiers: ${pattern}`);
+}
 
 console.log('PASS historical context invariants: baselines, archive digest, authority, cancelled-audit caveat, privacy and recovery procedure are grounded in repository evidence');
