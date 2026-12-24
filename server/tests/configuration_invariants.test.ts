@@ -7,6 +7,7 @@ const readText = (file: string) => fs.readFileSync(path.join(root, file), 'utf8'
 const lines = (file: string) => readText(file).split(/\r?\n/);
 
 const dockerIgnore = lines('.dockerignore');
+assert.equal(dockerIgnore[0], '**', '.dockerignore must start from a closed allowlist');
 for (const required of [
   '!Dockerfile', '!.dockerignore', '!.gitignore',
   '!package.json', '!package-lock.json', '!metadata.json', '!AGENTS.md', '!README.md', '!EDGEVIEW_ARCHITECTURE.md', '!EDGEVIEW_OPERATIONS.md',
