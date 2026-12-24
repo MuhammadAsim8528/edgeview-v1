@@ -34,6 +34,7 @@ Historical pre-V1 architecture was deliberately removed from active source paths
 - Git baseline before extraction: `fa7fcda`
 - Local historical ZIP: `.archive/edgeview-pre-v1-legacy-2026-10-19.zip`
 - Inventory and hashes: `docs/LEGACY_ARCHIVE_MANIFEST.md`
+- Recovery trail and authority boundaries: `docs/HISTORICAL_CONTEXT.md`
 
 The archive is for recovery/reference only.
 

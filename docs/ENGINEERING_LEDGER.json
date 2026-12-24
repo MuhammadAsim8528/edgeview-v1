@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 38,
+  "revision": 39,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T15:30:56.239Z",
+  "updated_at": "2026-12-24T15:57:57.386Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -24,7 +24,8 @@
     "The authoritative ledger is docs/ENGINEERING_LEDGER.json; the Temp file is an inactive migration staging copy.",
     "Local Windows acceptance comes before production hardening, a professional Windows x64 installer, explicitly approved web release, then Linux; macOS and mobile remain deferred.",
     "Do not publicly deploy, spend provider/cloud credits, change collaborators/branches, or perform destructive operations without explicit approval.",
-    "Use existing native OpenCode subagents and T3 thread persistence. Do not add an orchestration framework or use OpenCode's internal SQLite database as a task store."
+    "Use existing native OpenCode subagents and T3 thread persistence. Do not add an orchestration framework or use OpenCode's internal SQLite database as a task store.",
+    "Legacy pre-V1 archive (.archive/edgeview-pre-v1-legacy-2026-10-19.zip, baseline fa7fcda) is recovery reference only: never import or bulk-restore archived code into active source, and retain explicit 410 tombstones for removed endpoints."
   ],
   "decisions": [
     {
@@ -1320,6 +1321,47 @@
         }
       },
       "updated_at": "2026-12-24T15:30:56.238Z"
+    },
+    {
+      "id": "EV-HIST-001",
+      "description": "Historical context recovery - preserve a durable, evidence-grounded recovery trail for pre-V1 archives, historical audits and authority boundaries without replacing the ledger",
+      "priority": "high",
+      "severity": "historical_context_recovery",
+      "components": [
+        "docs/HISTORICAL_CONTEXT.md",
+        "AGENTS.md",
+        "docs/REPOSITORY_LAYOUT.md",
+        "server/tests/historical_context_invariants.test.ts",
+        "package.json"
+      ],
+      "assignee": "Engineering lead",
+      "dependencies": [
+        "EV-REPO-001"
+      ],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R016"
+      ],
+      "acceptance_criteria": [
+        "A durable recovery document records the pre-V1 archive baseline and digest, the remediation baseline and branch, authority roles, known gaps and the safe recovery/evidence procedure without replacing the ledger.",
+        "Recovery notes ground historical claims in repository artifacts, mark cancelled-audit findings as unconfirmed, forbid restoring archived legacy code and exclude secrets, customer records and credentials.",
+        "A registered invariant test enforces baselines, archive digest, authority boundaries, cancelled-audit caveat, privacy and the recovery procedure, and orientation docs point to the recovery trail.",
+        "Relevant local gates and fresh independent audit pass on the exact candidate."
+      ],
+      "criteria_status": {
+        "A durable recovery document records the pre-V1 archive baseline and digest, the remediation baseline and branch, authority roles, known gaps and the safe recovery/evidence procedure without replacing the ledger.": "implemented",
+        "Recovery notes ground historical claims in repository artifacts, mark cancelled-audit findings as unconfirmed, forbid restoring archived legacy code and exclude secrets, customer records and credentials.": "implemented",
+        "A registered invariant test enforces baselines, archive digest, authority boundaries, cancelled-audit caveat, privacy and the recovery procedure, and orientation docs point to the recovery trail.": "implemented",
+        "Relevant local gates and fresh independent audit pass on the exact candidate.": "not_run"
+      },
+      "verification_evidence": [
+        "Pre-review implementation: docs/HISTORICAL_CONTEXT.md records legacy archive baseline fa7fcda and SHA-256 digest, remediation baseline f2fa822, authority hierarchy, cancelled-audit caveat, privacy rule and recovery procedure; AGENTS.md and docs/REPOSITORY_LAYOUT.md point to it; historical_context_invariants.test.ts registered in test:v1.",
+        "Candidate pending independent audit: no final acceptance is claimed in this pending state."
+      ],
+      "commits": [],
+      "blockers": [],
+      "criterion_evidence": {},
+      "updated_at": "2026-12-24T15:57:04.203Z"
     },
     {
       "id": "EV-ENV-001",

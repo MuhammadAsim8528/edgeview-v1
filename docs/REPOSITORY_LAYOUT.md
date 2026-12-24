@@ -26,6 +26,8 @@ do not confuse them.
 - `docs/LEGACY_ARCHIVE_MANIFEST.md` and `docs/RETIRED_PROVIDER_SOURCE.json`
   describe retired pre-V1 material. Archived legacy code is never restored into
   active source paths.
+- `docs/HISTORICAL_CONTEXT.md` records the durable recovery trail and authority
+  boundaries without replacing the ledger.
 - `docs/requirements-tracker.html` is local review notes only; it is not a
   second ledger.
 
