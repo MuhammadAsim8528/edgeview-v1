@@ -20,25 +20,52 @@ or an inventory of Node/npm/Windows/container base images. No secrets, local
 research documents, database rows or provider payloads are inputs. npm is invoked
 offline with bounded output/deadline and credential-named env values removed.
 
-Local generation on 2026-10-20 produced 437 components. License metadata counts:
-372 MIT, 29 ISC, five BSD-3-Clause, five BSD-2-Clause, four Apache-2.0, one each
-0BSD/Unlicense/BlueOak-1.0.0/MIT AND ISC, twelve MPL-2.0 and six unknown.
+Local generation on 2026-12-24 produced 322 production components with license
+metadata counts:
 
-Existing Lightning CSS 1.32.0 and its platform packages carry MPL-2.0 metadata;
-flag these for distribution/license review. This work did not newly adopt them.
-Missing metadata: buffers 0.1.1, busboy 1.6.0, chainsaw 0.1.0, duck 0.1.12,
-png-js 1.1.0 and streamsearch 1.1.0. Missing npm metadata does not establish that
-these packages have no license: inspect upstream/installed license files and
-record evidence before final attribution approval. No legal clearance is claimed.
+| License metadata | Components |
+|---|---:|
+| MIT | 272 |
+| ISC | 16 |
+| MPL-2.0 | 12 |
+| Apache-2.0 | 5 |
+| BSD-2-Clause | 5 |
+| BSD-3-Clause | 5 |
+| 0BSD | 1 |
+| BlueOak-1.0.0 | 1 |
+| CC-BY-4.0 | 1 |
+| Missing | 4 |
+
+`package-lock.json` has 512 non-root entries (including production, development
+and optional packages). Its license fields are missing for three packages:
+`busboy@1.6.0`, `png-js@1.1.0` and `streamsearch@1.1.0`. `duck@0.1.12` records
+`BSD` in the lockfile but is the fourth component missing license metadata in
+the generated SBOM. Installed LICENSE files were inspected: busboy, png-js and
+streamsearch carry MIT license text; duck's package metadata says `BSD` and its
+installed LICENSE carries 3-clause BSD text. Missing npm metadata does not
+establish that these packages have no license; record evidence before final
+attribution approval. No legal clearance is claimed.
+
+Lightning CSS 1.32.0 and its eleven platform packages carry MPL-2.0 metadata
+(twelve components total across the production SBOM); flag these for
+distribution/license review. This work did not newly adopt them. Other metadata
+flagged in the full lockfile: `caniuse-lite` CC-BY-4.0, `jszip`
+`(MIT OR GPL-3.0-or-later)`, `pako` `(MIT AND Zlib)` and `duck` `BSD`. Review
+these before distribution; do not treat inventory generation as a legal review.
 
 Keep adoption decisions separate: upstream repository, version/commit, license,
 purpose, integration choice, local modifications, security and test consequences.
 Generating an SBOM does not complete that per-subsystem review or the clean-machine
 Windows packaging gate.
 
-Production audit on 2026-10-20: `npm audit --omit=dev --audit-level=high`
-completed with five moderate findings, no reported high/critical findings. The
-workflow now runs that gate; moderate findings remain visible, not marked fixed.
-They involve sprintf-js via argparse/mammoth and uuid via ExcelJS. npm's suggested
-forced downgrades are breaking changes and were not applied. Prior reachability
-assessments do not patch these dependencies; reassess before final release.
+Dependency security status on 2026-12-24: see `docs/DEPENDENCY_SECURITY.md`. The
+full `npm audit --json` reported two moderate findings and zero high, critical,
+low or info findings; the production gate
+`npm audit --omit=dev --audit-level=high` exited 0 while still reporting the
+`uuid <11.1.1` advisory (GHSA-w5hq-g745-h8pq) through `exceljs@4.4.0`. The
+advisory affects `uuid` v3/v5/v6 when a caller supplies a custom buffer; the
+reviewed ExcelJS source calls only `uuid` v4 and repository code does not import
+`uuid`. This is not marked patched, and npm's suggested forced downgrade to
+`exceljs@3.4.0` was not applied. All 512 non-root `package-lock.json` entries now
+carry a registry tarball URL and sha512 integrity hash, enforced by
+`server/tests/dependency_security_invariants.test.ts`.
