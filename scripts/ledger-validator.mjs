@@ -4,12 +4,24 @@ import assert from 'node:assert/strict';
 
 const VALID_STATUSES = new Set(['pending', 'investigating', 'confirmed', 'in_progress', 'verification_pending', 'verified', 'blocked']);
 const VALID_CRITERION_STATUSES = new Set(['implemented', 'verified', 'failed', 'blocked', 'not_run']);
+const VALID_CRITERION_RESULTS = new Set(['passed', 'failed', 'blocked', 'not_run']);
+const COMMIT_REFERENCE = /^[a-f0-9]{40}(?: .+)?$/;
 const commits = new Set();
 function checkCommit(hash) {
-  assert.match(hash, /^[a-f0-9]{7,40}$/);
+  assert.match(hash, /^[a-f0-9]{40}$/);
   if (!commits.has(hash)) {
     execFileSync('git', ['cat-file', '-e', hash + '^{commit}'], { stdio: 'ignore' });
     commits.add(hash);
+  }
+}
+function validateUniqueIds(items, label, pattern) {
+  assert.ok(Array.isArray(items) && items.length, label);
+  const ids = new Set();
+  for (const item of items) {
+    const id = item?.id;
+    assert.match(id, pattern, label);
+    assert.ok(!ids.has(id), 'Duplicate ' + label + ' ' + id);
+    ids.add(id);
   }
 }
 
@@ -26,27 +38,70 @@ function validate(tasks) {
     assert.ok(Array.isArray(criteria) && criteria.length && criteria.every(c => typeof c === 'string' && c.trim()), id);
     assert.equal(new Set(criteria).size, criteria.length, id);
     assert.ok(states && typeof states === 'object' && !Array.isArray(states), id);
-    for (const value of Object.values(states)) assert.ok(VALID_CRITERION_STATUSES.has(value), id);
+    const criterionSet = new Set(criteria);
+    for (const [criterion, value] of Object.entries(states)) {
+      assert.ok(criterionSet.has(criterion), id + ' unknown criteria_status key');
+      assert.ok(VALID_CRITERION_STATUSES.has(value), id);
+    }
     assert.ok(Array.isArray(task.commits ?? []), id);
-    for (const entry of task.commits ?? []) checkCommit(entry.split(' ')[0]);
+    const commitHashes = new Set();
+    for (const entry of task.commits ?? []) {
+      assert.match(entry, COMMIT_REFERENCE, id + ' non-canonical commit reference');
+      const hash = entry.split(' ')[0];
+      assert.ok(!commitHashes.has(hash), id + ' duplicate commit');
+      commitHashes.add(hash);
+      checkCommit(hash);
+    }
+    const evidence = task.verification_evidence ?? [];
+    assert.ok(Array.isArray(evidence), id);
+    const seenEvidence = new Set();
+    for (const entry of evidence) {
+      assert.ok(typeof entry === 'string' && entry.trim(), id + ' empty verification evidence');
+      assert.ok(!seenEvidence.has(entry.trim()), id + ' duplicate verification evidence');
+      seenEvidence.add(entry.trim());
+    }
+    const proofs = task.criterion_evidence ?? {};
+    assert.ok(proofs && typeof proofs === 'object' && !Array.isArray(proofs), id);
+    for (const [criterion, proof] of Object.entries(proofs)) {
+      assert.ok(criterionSet.has(criterion), id + ' unknown criterion_evidence key');
+      assert.ok(VALID_CRITERION_RESULTS.has(proof?.result), id + ' invalid criterion result');
+      if (proof.result !== 'passed') continue;
+      assert.match(proof.test, /^(scripts|server\/tests)\/[\w.-]+\.(mjs|tsx?)$/, id);
+      assert.ok(readFileSync(proof.test, 'utf8').trim(), id);
+      assert.ok(commitHashes.has(proof.commit), id);
+    }
     if (status !== 'verified') continue;
     assert.ok(!task.blockers?.length, id);
     assert.equal(Object.keys(states).length, criteria.length, id);
-    assert.ok(Array.isArray(task.verification_evidence) && task.verification_evidence.length, id);
+    assert.ok(evidence.length, id);
     for (const criterion of criteria) {
       assert.equal(states[criterion], 'verified', id + ' ' + criterion);
-      const proof = task.criterion_evidence?.[criterion];
+      const proof = proofs[criterion];
       assert.equal(proof?.result, 'passed', id + ' ' + criterion);
-      assert.ok(task.commits?.some(entry => entry.split(' ')[0] === proof.commit), id);
-      assert.match(proof.test, /^(scripts|server\/tests)\/[\w.-]+\.(mjs|tsx?)$/);
-      assert.ok(readFileSync(proof.test, 'utf8').trim(), id);
+      assert.ok(commitHashes.has(proof.commit), id);
     }
   }
+}
+function validateTopLevel(ledger) {
+  assert.ok(Array.isArray(ledger.status_vocabulary) && ledger.status_vocabulary.length);
+  assert.equal(new Set(ledger.status_vocabulary).size, ledger.status_vocabulary.length, 'Duplicate status vocabulary');
+  validateUniqueIds(ledger.decisions, 'decision', /^DEC-\d{3}$/);
+  validateUniqueIds(ledger.ambiguities, 'ambiguity', /^EV-AMB-\d{3}$/);
+  assert.ok(Array.isArray(ledger.agent_roster) && ledger.agent_roster.length);
+  const roles = new Set();
+  for (const member of ledger.agent_roster) {
+    assert.ok(typeof member.role === 'string' && member.role.trim(), 'agent role');
+    assert.ok(!roles.has(member.role), 'Duplicate agent role ' + member.role);
+    roles.add(member.role);
+  }
+  const vocabulary = new Set(ledger.status_vocabulary);
+  for (const task of ledger.tasks) assert.ok(vocabulary.has(task.status), task.id + ' status outside vocabulary');
 }
 
 const ledger = JSON.parse(readFileSync('docs/ENGINEERING_LEDGER.json', 'utf8'));
 assert.equal(ledger.schema_version, 1);
 assert.ok(Number.isInteger(ledger.revision) && ledger.revision > 0);
+validateTopLevel(ledger);
 validate(ledger.tasks);
 const sample = {
   id: 'EV-FIXTURE-001', status: 'verified', acceptance_criteria: ['one', 'two'],
@@ -63,7 +118,13 @@ for (const change of [
   ...['implemented', 'not_run', 'blocked', 'failed'].map(two => ({ criteria_status: { one: 'verified', two } })),
   { criterion_evidence: undefined, verification_evidence: ['build looks good'] },
   { criterion_evidence: { one: sample.criterion_evidence.one } },
+  { verification_evidence: [...sample.verification_evidence, ...sample.verification_evidence] },
+  { commits: [...sample.commits, ...sample.commits] }, { commits: ['f2fa822'] },
   { commits: [...sample.commits, 'bad-ref'] }, { blockers: ['unresolved'] },
+  { criterion_evidence: { ...sample.criterion_evidence, extra: sample.criterion_evidence.one } },
 ]) assert.throws(() => validate([{ ...sample, ...change }]));
 assert.throws(() => validate([sample, sample]), /Duplicate/);
+assert.throws(() => validateUniqueIds([{ id: 'DEC-001' }, { id: 'DEC-001' }], 'decision', /^DEC-\d{3}$/), /Duplicate/);
+assert.throws(() => validateUniqueIds([{ id: 'EV-AMB-001' }, { id: 'EV-AMB-001' }], 'ambiguity', /^EV-AMB-\d{3}$/), /Duplicate/);
+assert.throws(() => validateTopLevel({ ...ledger, tasks: [...ledger.tasks, { id: 'EV-DUP-STATUS-001', status: 'unknown' }] }), /outside vocabulary/);
 console.log('PASS ledger revision', ledger.revision, ledger.tasks.length, 'tasks and shared validation fixtures');

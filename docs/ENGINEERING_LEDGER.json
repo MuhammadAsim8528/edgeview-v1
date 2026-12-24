@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 32,
+  "revision": 33,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T06:36:14.531Z",
+  "updated_at": "2026-12-24T06:40:40.365Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -27,25 +27,6 @@
     "Use existing native OpenCode subagents and T3 thread persistence. Do not add an orchestration framework or use OpenCode's internal SQLite database as a task store."
   ],
   "decisions": [
-    {
-      "id": "DEC-005",
-      "decision": "Owner identifies the live http://127.0.0.1:3901/ instance as the environment containing the real trade data/providers. Independently verified on 2026-12-20: this exact live process is PID 12336 rooted at C:\\Users\\asimh\\antigravity\\edgeview-v1, build fc0807411e13da4128dd1addeecc6a168a057cabd1cd2991f1c35d1ecbc05bd6 at f2fa822, with five in-memory files, persistence=false, and all four configured-key flags false. It is not currently attached to the separately discovered real dataset/config. Preserve both environments, do not alter the live instance or the older installation, and reconcile the runtime-to-data attachment mismatch before realistic acceptance or provider testing. Owner desire to reuse existing data/credentials is authoritative; technical location/state remains under verification.",
-      "evidence": [
-        "owner clarification that current 3901 is the intended environment",
-        "fresh live /api/health, /api/settings and /api/files response on 2026-12-20",
-        "separate older installation metadata, not assumed active"
-      ],
-      "date": "2026-12-20"
-    },
-    {
-      "id": "DEC-004",
-      "decision": "Owner approved the prioritized remediation plan and conservative defaults on 2026-12-20: empty production with opt-in demo; preserve raw rows and label inferred/ambiguous aggregates; foreign-office evidence remains unresolved rather than target-country fact; credentials excluded from ordinary portable backups with protected same-user recovery; measure actual dataset limits before warehouse migration. Work proceeds on integration/v1-release with reproduction, bounded implementation, independent QA and autonomous small logical verified commits; the later explicit owner authorization supersedes the earlier per-commit approval requirement. Preserve f2fa822. Destructive operations, branch/collaborator removal, major migrations, irreversible customer-data changes, spending, main merges, public deployment and official production releases remain separately gated.",
-      "evidence": [
-        "owner answer Approve plan and defaults",
-        "later owner message authorizing autonomous implement/test/verify/commit without requesting approval for every individual commit"
-      ],
-      "date": "2026-12-20"
-    },
     {
       "id": "DEC-001",
       "decision": "The candidate is not accepted for customer release; only controlled local engineering evaluation with disposable/synthetic data is appropriate.",
@@ -74,16 +55,17 @@
     },
     {
       "id": "DEC-004",
-      "date": "2026-12-20",
-      "decision": "Owner reconfirmed routine remediation and protected-copy testing on this laptop only. Preserve originals. Never transmit records or confidential data. No destructive operations, major migration, new paid resources, main merge or public deployment. No live calls in this batch. Only after offline acceptance, verified pricing and quotas and trustworthy enforceable aggregate spend and request caps, a subsequent narrow diagnostic may spend at most USD 5 total. Stop before any request if uncertain. Use configured QA credentials through normal settings without copying or exposing keys. Synthetic queries or public organization facts only, no individual or private contact collection.",
+      "decision": "Owner approved the prioritized remediation plan and conservative defaults on 2026-12-20: empty production with opt-in demo; preserve raw rows and label inferred/ambiguous aggregates; foreign-office evidence remains unresolved rather than target-country fact; credentials excluded from ordinary portable backups with protected same-user recovery; measure actual dataset limits before warehouse migration. Work proceeds on integration/v1-release with reproduction, bounded implementation, independent QA and autonomous small logical verified commits; the later explicit owner authorization supersedes the earlier per-commit approval requirement. Preserve f2fa822. Destructive operations, branch/collaborator removal, major migrations, irreversible customer-data changes, spending, main merges, public deployment and official production releases remain separately gated.",
       "evidence": [
-        "Owner direction at af8b276, independent offline acceptance batch"
-      ]
+        "owner answer Approve plan and defaults",
+        "later owner message authorizing autonomous implement/test/verify/commit without requesting approval for every individual commit"
+      ],
+      "date": "2026-12-20"
     },
     {
       "id": "DEC-005",
       "date": "2026-12-20",
-      "decision": "Preserve all existing specialist roster entries and ledger assignments. Independent UI/browser, API/backend, data reconciliation, security/privacy, performance and release QA remain distinct responsibilities. Only the lead implements and writes. Bounded read-only review via existing orchestration, no recursive spawning, parallel writers, automatic paid fallback or repeated broad audits. Synthetic browser and deterministic offline scripts first. No real inputs or credentials to reviewers. Bedrock audit agents remain paused until current credit balance and actual pricing verified, owner grants a separate bounded AWS audit budget and an enforceable cap exists. DEC-004 USD 5 applies only to later application diagnostics. No push, merge, production change or other gate waived.",
+      "decision": "Preserve all existing specialist roster entries and ledger assignments. Independent UI/browser, API/backend, data reconciliation, security/privacy, performance and release QA remain distinct responsibilities. Only the lead implements and writes. Bounded read-only review via existing orchestration, no recursive spawning, parallel writers, automatic paid fallback or repeated broad audits. Synthetic browser and deterministic offline scripts first. No real inputs or credentials to reviewers. Bedrock audit agents remain paused until current credit balance and actual pricing verified, owner grants a separate bounded AWS audit budget and an enforceable cap exists. DEC-008 USD 5 applies only to later application diagnostics. No push, merge, production change or other gate waived.",
       "evidence": [
         "Owner directive following 4410c10. Existing OpenCode roster preserved, historical sessions not resumed."
       ]
@@ -91,7 +73,7 @@
     {
       "id": "DEC-006",
       "date": "2026-12-20",
-      "decision": "Owner declined a separate AWS audit budget. No further Bedrock or paid audit-agent spend. Keep historical assignments and independent QA responsibilities. Continue local deterministic work and included ChatGPT or verified free-model review only, with no paid fallback. DEC-004 remains conditional and limited to subsequent live application diagnostics, never audit spend. No live provider calls in this batch.",
+      "decision": "Owner declined a separate AWS audit budget. No further Bedrock or paid audit-agent spend. Keep historical assignments and independent QA responsibilities. Continue local deterministic work and included ChatGPT or verified free-model review only, with no paid fallback. DEC-008 remains conditional and limited to subsequent live application diagnostics, never audit spend. No live provider calls in this batch.",
       "evidence": [
         "Owner direction following 4d7b1cf. Supersedes the pending AWS budget request in DEC-005."
       ]
@@ -99,10 +81,28 @@
     {
       "id": "DEC-007",
       "date": "2026-12-20",
-      "decision": "Use existing specialist roster for focused independent verification only when it adds measurable value. At most two concurrent read-only review tasks, distinct scopes and precise evidence. One lead writer continues local implementation and independently reproduces findings before correction. No sensitive records or keys to models, recursive spawning, paid fallback, AWS or paid audit agents. Included ChatGPT/free models or deterministic local testing only. DEC-004/005/006 gates retained.",
+      "decision": "Use existing specialist roster for focused independent verification only when it adds measurable value. At most two concurrent read-only review tasks, distinct scopes and precise evidence. One lead writer continues local implementation and independently reproduces findings before correction. No sensitive records or keys to models, recursive spawning, paid fallback, AWS or paid audit agents. Included ChatGPT/free models or deterministic local testing only. DEC-008/005/006 gates retained.",
       "evidence": [
         "Owner directive following fa95c8c."
       ]
+    },
+    {
+      "id": "DEC-008",
+      "date": "2026-12-20",
+      "decision": "Owner reconfirmed routine remediation and protected-copy testing on this laptop only. Preserve originals. Never transmit records or confidential data. No destructive operations, major migration, new paid resources, main merge or public deployment. No live calls in this batch. Only after offline acceptance, verified pricing and quotas and trustworthy enforceable aggregate spend and request caps, a subsequent narrow diagnostic may spend at most USD 5 total. Stop before any request if uncertain. Use configured QA credentials through normal settings without copying or exposing keys. Synthetic queries or public organization facts only, no individual or private contact collection.",
+      "evidence": [
+        "Owner direction at af8b276, independent offline acceptance batch"
+      ]
+    },
+    {
+      "id": "DEC-009",
+      "decision": "Owner identifies the live http://127.0.0.1:3901/ instance as the environment containing the real trade data/providers. Independently verified on 2026-12-20: this exact live process is PID 12336 rooted at C:\\Users\\asimh\\antigravity\\edgeview-v1, build fc0807411e13da4128dd1addeecc6a168a057cabd1cd2991f1c35d1ecbc05bd6 at f2fa822, with five in-memory files, persistence=false, and all four configured-key flags false. It is not currently attached to the separately discovered real dataset/config. Preserve both environments, do not alter the live instance or the older installation, and reconcile the runtime-to-data attachment mismatch before realistic acceptance or provider testing. Owner desire to reuse existing data/credentials is authoritative; technical location/state remains under verification.",
+      "evidence": [
+        "owner clarification that current 3901 is the intended environment",
+        "fresh live /api/health, /api/settings and /api/files response on 2026-12-20",
+        "separate older installation metadata, not assumed active"
+      ],
+      "date": "2026-12-20"
     }
   ],
   "agent_roster": [
@@ -866,6 +866,42 @@
       "updated_at": "2026-12-24T06:36:14.529Z"
     },
     {
+      "id": "EV-LEDGER-001",
+      "description": "Ledger cleanup - normalize the authoritative engineering ledger without losing distinct evidence, honest pending/blocked status or proof traceability",
+      "priority": "high",
+      "severity": "ledger_integrity",
+      "components": [
+        "docs/ENGINEERING_LEDGER.json",
+        "scripts/ledger-validator.mjs"
+      ],
+      "assignee": "Engineering lead",
+      "dependencies": [
+        "EV-SCRIPT-001"
+      ],
+      "status": "verification_pending",
+      "acceptance_criteria": [
+        "Ledger JSON structure is normalized: task, decision and ambiguity IDs are unique, all task statuses use the declared vocabulary, and every commit entry contains a canonical full SHA (with optional unchanged annotation).",
+        "Exact repeated verification evidence strings and duplicate commit hashes are removed while every distinct evidence sentence and commit is preserved.",
+        "Unmapped legacy criteria_status keys are removed from non-verified tasks without promoting any task or deleting its verification evidence or blockers.",
+        "The ledger validator rejects malformed criteria status keys, duplicate evidence/commit hashes, non-canonical commit references and duplicate top-level decision/ambiguity/agent IDs, while retaining verified criterion proof verification.",
+        "Validated cleanup evidence is recorded honestly: cleanup revision increments only for the new ledger task and validation/review outcomes are not claimed before review."
+      ],
+      "criteria_status": {
+        "Ledger JSON structure is normalized: task, decision and ambiguity IDs are unique, all task statuses use the declared vocabulary, and every commit entry contains a canonical full SHA (with optional unchanged annotation).": "not_run",
+        "Exact repeated verification evidence strings and duplicate commit hashes are removed while every distinct evidence sentence and commit is preserved.": "not_run",
+        "Unmapped legacy criteria_status keys are removed from non-verified tasks without promoting any task or deleting its verification evidence or blockers.": "not_run",
+        "The ledger validator rejects malformed criteria status keys, duplicate evidence/commit hashes, non-canonical commit references and duplicate top-level decision/ambiguity/agent IDs, while retaining verified criterion proof verification.": "not_run",
+        "Validated cleanup evidence is recorded honestly: cleanup revision increments only for the new ledger task and validation/review outcomes are not claimed before review.": "not_run"
+      },
+      "verification_evidence": [
+        "Pre-cleanup ledger revision 32 had 44 tasks, 62 exact repeated verification evidence entries (primarily EV-DEP-001 copy/paste rollups), unmapped legacy criteria status keys on 12 non-verified tasks, duplicate DEC-004/DEC-005 IDs and non-canonical short or annotated commit references.",
+        "Cleanup pending independent review: no pre-review validation or approval is claimed here."
+      ],
+      "commits": [],
+      "blockers": [],
+      "criterion_evidence": {}
+    },
+    {
       "id": "EV-ENV-001",
       "description": "Independently locate and verify the reported existing EdgeView environment, its real Pakistani pharmaceutical dataset and provider configuration without printing/copying secrets.",
       "priority": "immediate",
@@ -951,15 +987,7 @@
         "EV-ID-001"
       ],
       "status": "verification_pending",
-      "criteria_status": {
-        "original_files_hashed_unchanged_isolated_QA_copy_imported": "verified",
-        "independent_Python_byte_first_DBF_oracle_validates_all_rows_fields_cells": "verified",
-        "stable_source_row_identity_preserves_dataset_SHA256_physical_index_record_hash_duplicate": "verified",
-        "every_source_field_reconciles_documented_normalization": "verified",
-        "raw_and_grouped_views_exports_reconcile_separately_contributing_raw_IDs": "verified",
-        "BE_LINK_BE_DATE_QTY_UNT_history_loss_omitted_HS_Code_corrected_deterministic": "verified",
-        "durable_redacted_repeatable_reconciliation_report_before_local_acceptance": "verified"
-      },
+      "criteria_status": {},
       "acceptance_criteria": [
         "Original files hashed and unchanged; only isolated QA copy imported",
         "Independent Python byte-first DBF oracle validates all 17,612 rows, 41 physical fields, 722,092 cells, encoding/control bytes and duplicate occurrences",
@@ -989,11 +1017,11 @@
         "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 6 blockers remain (scope limited to isolated deletion-free expconfig.nvl, USD/currency semantics need codebook, grouped shipments ambiguous under EV-GRP-001, six-column CSV is presentation only, blank-vs-zero projection, encoding provenance provisional)"
       ],
       "commits": [
-        "2940b13 feat: reconcile imported trade records with source evidence",
-        "f40382b test: strengthen independent source reconciliation",
-        "901d7ec feat: preserve lossless source exports and grouping truth fixtures",
-        "ff1cd60",
-        "7bbcabf"
+        "2940b13d4fab8d3d03f263e4e1fe19e332487d76 feat: reconcile imported trade records with source evidence",
+        "f40382b437ca2310a78050499f9a71f99c1acb96 test: strengthen independent source reconciliation",
+        "901d7ec36f5ba78d8e64b41ea40e8d9695c66165 feat: preserve lossless source exports and grouping truth fixtures",
+        "ff1cd602eb77e45a15c9781f55303f38d13f2cf2",
+        "7bbcabf6ceefd939882522afb8b8a8d6edd29d0a"
       ],
       "blockers": [
         "Verified scope is the isolated deletion-free expconfig.nvl plus synthetic deleted/malformed fixtures, not every DBF variant or all real customer datasets",
@@ -1017,13 +1045,7 @@
       "assignee": "Engineering lead",
       "dependencies": [],
       "status": "verification_pending",
-      "criteria_status": {
-        "baseline_and_working_tree_independently_checked": "verified",
-        "unique_requirements_represented_in_this_ledger": "verified",
-        "latest_explicit_decisions_override_conflicts": "verified",
-        "unresolvable_business_questions_recorded_without_inventing_rules": "verified",
-        "reconciliation_at_actual_HEAD_ece8005": "not_run"
-      },
+      "criteria_status": {},
       "acceptance_criteria": [
         "Baseline and working tree independently checked",
         "Unique requirements represented in this ledger",
@@ -1039,8 +1061,8 @@
         "scripts/ledger-validator.mjs now requires exact criterion text, passing result, existing test file and task commit for verified claims. Fixtures exercise the same function. References cannot prove execution or independent approval."
       ],
       "commits": [
-        "f2fa822",
-        "ece8005"
+        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
+        "ece8005086b5ff6a71478402dd35891d232f7340"
       ],
       "blockers": []
     },
@@ -1059,13 +1081,7 @@
         "EV-GOV-001"
       ],
       "status": "verification_pending",
-      "criteria_status": {
-        "existing_production_build_serves_loopback_only": "verified",
-        "correct_repository_and_build_identity": "verified",
-        "dataset_and_operational_database_health_ok": "verified",
-        "no_rebuild_provider_test_or_business_data_mutation_during_setup": "verified",
-        "owner_acceptance_feedback_captured_after_personal_workflows": "not_run"
-      },
+      "criteria_status": {},
       "acceptance_criteria": [
         "Existing production build serves loopback only",
         "Correct repository and build identity",
@@ -1083,9 +1099,9 @@
         "82ce7eb node --import tsx server/tests/runtime_capability_recovery.test.ts passed pending-request coalescing, last-subscriber cancellation, hidden 30s cadence, teardown, timeout and recovery. Release smoke passed diagnostic allowlists for app, database, provider, capability, log and job fields. QA health self-fetch explicitly allowed, other network destinations blocked."
       ],
       "commits": [
-        "8ebd824 latest QA build",
-        "1d218f6",
-        "82ce7eb"
+        "8ebd824109705650745b8bf93038f86793ceff17 latest QA build",
+        "1d218f6487f2cf17f8edf06c6510f9017b129777",
+        "82ce7eb265438f8262ded0ee0cb07de7f2c30d65"
       ],
       "blockers": [
         "Owner personal acceptance and explicit production-data cutover remain separate gates"
@@ -1123,8 +1139,8 @@
         "2026-12-20 /root/ui_release_qa flagged potential focus reset on replacement payload. Lead inspected src/store/appStore.ts setter call sites (only open/close), used preview_status/open/snapshot/act/evaluate on incognito synthetic 3922. Format change preserved XLSX focus with zero dialog open mutations, Escape restored Export Full. Equivalent-object replacement not reproduced, no speculative UI change."
       ],
       "commits": [
-        "f2fa822",
-        "638cbb7"
+        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
+        "638cbb70c8007cad909daeea64d931467d54c7c5"
       ],
       "blockers": [
         "390px viewport needs manual sidebar collapse. Full real-data UI remains outside synthetic browser scope."
@@ -1164,9 +1180,9 @@
         "node scripts/provider-routing-acceptance.test.mjs passed built child request-log assertions with synthetic DNS and socket/fetch deny rules. No live provider health inferred."
       ],
       "commits": [
-        "f2fa822",
-        "2d14dd1",
-        "2a8a39f"
+        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
+        "2d14dd1a14963608016912a0fc3b56d66a7ce420",
+        "2a8a39fe0808506703e3ee5a5a441d75a2ea78e6"
       ],
       "blockers": [
         "Hunter remains optional; confirm only its effective enabled state before any call",
@@ -1188,12 +1204,7 @@
       "assignee": "Engineering lead",
       "dependencies": [],
       "status": "verification_pending",
-      "criteria_status": {
-        "installed_tools_and_official_delegation_docs_checked": "verified",
-        "native_agents_actually_execute_and_return_evidence": "verified",
-        "requested_Bedrock_Qwen_path_verified_by_completed_bounded_task": "verified",
-        "resource_usage_and_unknown_costs_quotas_stated_honestly": "not_run"
-      },
+      "criteria_status": {},
       "acceptance_criteria": [
         "Installed tools and official delegation docs checked",
         "Native agents actually execute and return evidence",
@@ -1232,19 +1243,7 @@
         "OWNER-REMEDIATION-APPROVAL"
       ],
       "status": "verification_pending",
-      "criteria_status": {
-        "raw_line_and_grouped_export_contracts_explicitly_defined": "verified",
-        "grouped_Tea_Rice_example_preserves_both_items_value_100": "verified",
-        "displayed_rows_selected_scope_parsed_content_agree_every_format": "verified",
-        "regression_covers_combined_raw_export_cases_pagination_malformed_data": "verified",
-        "configurable_exports_country_grouping_alphabetical_ordering": "verified",
-        "within_country_alphabetical_importer_ordering": "verified",
-        "country_company_record_selection": "verified",
-        "substring_search": "verified",
-        "exact_match_filters": "verified",
-        "custom_column_projection": "verified",
-        "all_filtered_matches_beyond_pagination_page": "verified"
-      },
+      "criteria_status": {},
       "acceptance_criteria": [
         "Raw-line and grouped export contracts explicitly defined",
         "Grouped Tea,Rice example preserves both items and value 100, not Tea/40",
@@ -1267,9 +1266,9 @@
       ],
       "commits": [
         "f1867e3585ae0165fc84c8e6d3c583355275712f fix: preserve grouped values in dataset exports",
-        "c9381b4",
-        "7bbcabf",
-        "93c8205"
+        "c9381b49d757b891845a777992fcdb43b198ffe2",
+        "7bbcabf6ceefd939882522afb8b8a8d6edd29d0a",
+        "93c82053dd25d249cbc7544834aa4a95317b0ba3"
       ],
       "blockers": [
         "Business aggregate semantics remain EV-GRP-001. Visual verification limited to the tested synthetic PDF cases."
@@ -1290,19 +1289,7 @@
         "EV-EXP-001"
       ],
       "status": "verification_pending",
-      "criteria_status": {
-        "standalone_invoice_builder_renders_preview": "implemented",
-        "editable_line_items_currency_tax_discount_numbering": "implemented",
-        "computed_totals": "implemented",
-        "validation_rejects_missing_required_fields": "implemented",
-        "drafts_labeled_DRAFT_GENERATED_not_original_invoice": "implemented",
-        "blank_fields_render_em_dash_no_invented_facts": "implemented",
-        "source_records_never_mutated": "implemented",
-        "export_callback_converts_draft_to_records_columns": "implemented",
-        "opens_PDF_DOCX_XLSX_CSV_all_export_pipeline": "implemented",
-        "standalone_navigation_tab_invoice_builder": "implemented",
-        "per_record_FileViewer_Contacts_invoice_action_wired": "implemented"
-      },
+      "criteria_status": {},
       "acceptance_criteria": [
         "Standalone invoice builder renders preview, editable line items, currency, tax rate, discount, auto-generated invoice number, and computed totals",
         "Validation rejects missing invoice number/date/seller/buyer/currency and invalid line-item quantity/unit price",
@@ -1325,9 +1312,9 @@
         "741b8c9 server/tests/invoice_draft.test.ts passed with frozen input, conflicting aliases, missing fields and ignored financial totals. typecheck, lint, test:v1, build, test:release exited 0 on the source snapshot."
       ],
       "commits": [
-        "f366e2f",
-        "ece8005",
-        "741b8c9"
+        "f366e2fdf74ee2d4b2bcf92dff5081109aee03ed",
+        "ece8005086b5ff6a71478402dd35891d232f7340",
+        "741b8c9ce785060c74bdb442753d087579a8147d"
       ],
       "blockers": [
         "Interactive browser and exported document review pending"
@@ -1351,19 +1338,7 @@
         "EV-STORE-001"
       ],
       "status": "verification_pending",
-      "criteria_status": {
-        "dry_run_import_preview_parses_without_persisting": "verified",
-        "detects_format_encoding_confidence_byte_length": "verified",
-        "returns_column_headers_row_count_first_row_sample": "verified",
-        "suggests_field_mappings_confidence_candidates": "verified",
-        "manual_override_field_mappings_before_confirmation": "verified",
-        "renamed_display_labels_do_not_alter_source_bytes": "verified",
-        "confirmation_persists_through_fail_closed_upload_persistence_path": "verified",
-        "standalone_navigation_tab_import_preview": "verified",
-        "upload_flow_preview_first_parse_before_persistence": "verified",
-        "field_mappings_rows_labels_passed_to_backend_on_confirm": "verified",
-        "persisted_mapping_storage_schema_designed": "blocked"
-      },
+      "criteria_status": {},
       "acceptance_criteria": [
         "Dry-run import preview parses without persisting anything (no database or file write)",
         "Detects format (NVL/DBF/CSV/Excel/DOCX/TXT), encoding (UTF-8/BOM/UTF-16/latin1) with confidence level, and reports byte length",
@@ -1389,8 +1364,8 @@
         "FALSE GREEN CORRECTED: overall status changed from 'verified' to 'verification_pending' because persisted mapping storage schema is NOT designed (blocked criterion)"
       ],
       "commits": [
-        "f366e2f",
-        "ece8005"
+        "f366e2fdf74ee2d4b2bcf92dff5081109aee03ed",
+        "ece8005086b5ff6a71478402dd35891d232f7340"
       ],
       "blockers": [
         "Persisted mapping storage schema not yet designed; confirmation reuses existing upload persistence without a separate mapping store (documented compatibility constraint, not blocking the preview flow)"
@@ -1413,19 +1388,7 @@
         "EV-PRV-001 for live accuracy only"
       ],
       "status": "verification_pending",
-      "criteria_status": {
-        "person_and_role_separately_bound_to_exact_supporting_evidence": "verified",
-        "unsupported_designation_remains_unknown": "verified",
-        "persisted_accepted_claims_cannot_bypass_quote_chunk_source_URL_checks": "verified",
-        "evidence_UI_shows_actual_quotes_linkage_acceptance_rejection_unknown_states": "verified",
-        "synthetic_engine_to_profile_adversarial_cases_pass": "verified",
-        "historical_retention_never_upgrades_unsupported_facts": "verified",
-        "deterministic_validated_profile_projection_stable_evidence_run_result_claim_references": "not_run",
-        "field_level_source_date": "not_run",
-        "dedup_identical_facts_without_losing_supporting_sources": "not_run",
-        "unresolved_conflicting_claims_exposed": "not_run",
-        "progressive_detail_pagination": "not_run"
-      },
+      "criteria_status": {},
       "acceptance_criteria": [
         "Person and role separately bound to exact supporting evidence; unsupported designation remains unknown",
         "Persisted accepted_claims cannot bypass quote/chunk/source/URL checks",
@@ -1444,7 +1407,7 @@
         "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 2 blockers remain (Live accuracy truthsets require secure QA provider access and authoritative independent validation; Evidence UI exposes accepted retained quotes but rejected/unknown claims remain inspectable in run workspace not every rejected claim in contact modal)"
       ],
       "commits": [
-        "e6e89ff fix: require retained evidence for promoted contact claims"
+        "e6e89ff9034c05555098a14e282ff0b6abcd1f99 fix: require retained evidence for promoted contact claims"
       ],
       "blockers": [
         "Live accuracy truthsets require secure QA provider access and authoritative independent validation. Work beyond DEC-004 requires separate budget approval.",
@@ -1467,14 +1430,7 @@
         "OWNER-REMEDIATION-APPROVAL"
       ],
       "status": "verification_pending",
-      "criteria_status": {
-        "country_codes_and_names_match_complete_tokens_phrases_not_KE_IN_inside_marketing": "verified",
-        "explicitly_conflicting_foreign_address_not_promoted_as_target_company_address": "verified",
-        "aliases_preserve_originals_merge_only_with_sufficient_evidence": "verified",
-        "subsidiaries_unrelated_similar_names_remain_separate": "verified",
-        "false_positive_negative_truthsets_cover_legal_suffixes_punctuation_transliteration": "not_run",
-        "conflicting_countries_subsidiaries": "not_run"
-      },
+      "criteria_status": {},
       "acceptance_criteria": [
         "Country codes and names match complete tokens/phrases, not KE/IN inside marketing or Niger inside Nigeria",
         "Explicitly conflicting foreign address not promoted as target-company address",
@@ -1491,7 +1447,7 @@
         "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 2 blockers remain (Live identity truthsets and provider accuracy remain EV-LIVE-001; Broad multilingual/country-less city resolution is not claimed)"
       ],
       "commits": [
-        "1f78258 fix: enforce country evidence boundaries and source-aware sorting"
+        "1f782585a71d5c523c2cb32c1d88cdc4082cdda2 fix: enforce country evidence boundaries and source-aware sorting"
       ],
       "blockers": [
         "Live identity truthsets and provider accuracy remain EV-LIVE-001",
@@ -1514,13 +1470,7 @@
         "OWNER-REMEDIATION-APPROVAL"
       ],
       "status": "verification_pending",
-      "criteria_status": {
-        "empty_malformed_or_non_array_existing_JSON_preserved_degraded_health_explicit_error": "verified",
-        "no_new_upload_reported_durable_when_recovery_fails": "verified",
-        "rollback_recovery_state_across_both_stores_explicit_tested_under_interruption_duplicate_hash": "verified",
-        "tests_never_mutate_production_data": "verified",
-        "migration_plan_precedes_authority_consolidation": "not_run"
-      },
+      "criteria_status": {},
       "acceptance_criteria": [
         "Empty, malformed or non-array existing JSON is preserved and produces degraded health/explicit error rather than replacement",
         "No new upload reported durable when recovery fails",
@@ -1537,7 +1487,7 @@
         "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 2 blockers remain (Cross-store upload transaction/recovery remains EV-STORE-002; Restore/backup completeness remains EV-REC-001)"
       ],
       "commits": [
-        "b1c9dbf fix: preserve unknown persistence and enforce loopback binding"
+        "b1c9dbfa26135b43380d2727e64b26f379d64919 fix: preserve unknown persistence and enforce loopback binding"
       ],
       "blockers": [
         "Cross-store upload transaction/recovery remains EV-STORE-002",
@@ -1580,8 +1530,8 @@
         "Historical verification retained for reference. Fresh independent review and per-criterion signoff pending."
       ],
       "commits": [
-        "b1c9dbf fix: preserve unknown persistence and enforce loopback binding",
-        "7bbcabf"
+        "b1c9dbfa26135b43380d2727e64b26f379d64919 fix: preserve unknown persistence and enforce loopback binding",
+        "7bbcabf6ceefd939882522afb8b8a8d6edd29d0a"
       ],
       "blockers": []
     },
@@ -1614,10 +1564,10 @@
         "2026-12-20 6876 independent partitions matched, 206 repeated positive totals, 2 mixed FC-code groups, 93 distinct FC buckets, no mixed units. 298 quantity/value comparisons showed sub-millionth drift, zero differences at two decimals. No codebook or shipment rule inferred. Existing USD labeling remains unverified."
       ],
       "commits": [
-        "4197b73",
-        "551f1aa",
-        "f2fa822",
-        "ff1cd60"
+        "4197b737134c25fd74ead69a18e53d4d7fa19e3f",
+        "551f1aaf8a743b141913493b852852570900e7c7",
+        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
+        "ff1cd602eb77e45a15c9781f55303f38d13f2cf2"
       ],
       "blockers": [
         "Owner must identify authoritative shipment identifier/preference and repeated-total conventions from representative datasets"
@@ -1657,7 +1607,7 @@
         "Historical verification retained for reference. Fresh independent review and per-criterion signoff pending."
       ],
       "commits": [
-        "1f78258 fix: enforce country evidence boundaries and source-aware sorting"
+        "1f782585a71d5c523c2cb32c1d88cdc4082cdda2 fix: enforce country evidence boundaries and source-aware sorting"
       ],
       "blockers": []
     },
@@ -1688,7 +1638,7 @@
         "No sample records were saved by lead"
       ],
       "commits": [
-        "f2fa822 contains issue"
+        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28 contains issue"
       ],
       "blockers": [
         "Owner preference: empty default versus clearly labeled opt-in demo; empty default recommended"
@@ -1726,8 +1676,8 @@
         "2026-12-20 Synthetic backup/restore suite passed 3.878 s and schema safety suite 0.609 s including version 3 rejection with original bytes unchanged. Previously recorded real snapshot v3 exceeds supported v1. No original backup reopened or migration performed."
       ],
       "commits": [
-        "f2fa822 contains limitation",
-        "ff1cd60"
+        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28 contains limitation",
+        "ff1cd602eb77e45a15c9781f55303f38d13f2cf2"
       ],
       "blockers": [
         "Application-level restore requires an explicit reviewed schema-compatibility/migration decision; not an approved database migration",
@@ -1769,7 +1719,7 @@
         "2026-12-23 clean Windows scratch npm ci --ignore-scripts --no-audit --no-fund --prefer-offline installed 458 packages. check, build, test:release:runtime, package:windows and verify:package exited 0 (150 files). 82ce7eb source passed typecheck, lint, test:v1, build, test:release. Release graph 52 backend and 39 frontend files, zero retired inputs. Local legacy archive not verified."
       ],
       "commits": [
-        "f2fa822 contains limitation"
+        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28 contains limitation"
       ],
       "blockers": [
         "Publisher signing certificate/account authorization",
@@ -1820,9 +1770,9 @@
         "2026-12-23 rechecked isolated 127.0.0.1:3923 after 82ce7eb source rebuild. HTTP 200 for /, health, diagnostics bundle, nonexistent country summary and missing file scope returning []. No browser or live data acceptance inferred."
       ],
       "commits": [
-        "f2fa822 contains gap",
-        "2a8a39f",
-        "638cbb7"
+        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28 contains gap",
+        "2a8a39fe0808506703e3ee5a5a441d75a2ea78e6",
+        "638cbb70c8007cad909daeea64d931467d54c7c5"
       ],
       "blockers": [
         "Clean VM infrastructure not yet assigned",
@@ -1848,13 +1798,7 @@
         "OWNER-REMEDIATION-APPROVAL"
       ],
       "status": "blocked",
-      "criteria_status": {
-        "current_full_and_production_audits_documented_separately": "verified",
-        "safe_maintained_upgrade_or_justified_residual_risk": "blocked",
-        "no_breaking_exceljs_downgrade_without_compatibility_security_validation": "blocked",
-        "mpl2_lightning_css_and_missing_license_metadata_reviewed": "verified",
-        "oss_inventory_matches_current_results": "not_run"
-      },
+      "criteria_status": {},
       "acceptance_criteria": [
         "Current full and production audits documented separately with reachability and unresolved findings",
         "Safe maintained upgrade or justified documented residual risk; no breaking ExcelJS downgrade without compatibility/security validation",
@@ -1868,91 +1812,29 @@
         "2026-12-20 226/559 lock entries reported incomplete resolved+integrity",
         "2026-12-20 OSS benchmark for new capabilities (InvoiceBuilder, ImportPreview, configurable exports): Measured against challengers rather than assumed sufficient.",
         "Capability coverage (existing deps vs challengers):",
-        "  - PDF generation: pdfkit (existing) vs puppeteer/html-pdf (challengers). pdfkit selected: zero Chromium dependency, ~50KB vs ~100MB+, no headless-browser security surface, server-side only. Challenger adds bundle size and maintenance burden with no functional gain for invoice-style tabular output.",
-        "  - DOCX generation: docx (existing) vs mammoth/html-to-docx (challengers). docx selected: native OOXML generation, already integrated, no HTML-round-trip fidelity loss.",
-        "  - XLSX/CSV/ZIP: exceljs/jszip (existing) vs sheetjs/node-zip (challengers). exceljs/jszip selected: already audited, MIT/MPL licenses, no compatibility risk.",
-        "  - Document parsing: mammoth/exceljs (existing) vs textract/mammoth-only (challengers). No new format support needed; existing parsers cover NVL/DBF/CSV/XLSX/DOCX/TXT.",
+        "- PDF generation: pdfkit (existing) vs puppeteer/html-pdf (challengers). pdfkit selected: zero Chromium dependency, ~50KB vs ~100MB+, no headless-browser security surface, server-side only. Challenger adds bundle size and maintenance burden with no functional gain for invoice-style tabular output.",
+        "- DOCX generation: docx (existing) vs mammoth/html-to-docx (challengers). docx selected: native OOXML generation, already integrated, no HTML-round-trip fidelity loss.",
+        "- XLSX/CSV/ZIP: exceljs/jszip (existing) vs sheetjs/node-zip (challengers). exceljs/jszip selected: already audited, MIT/MPL licenses, no compatibility risk.",
+        "- Document parsing: mammoth/exceljs (existing) vs textract/mammoth-only (challengers). No new format support needed; existing parsers cover NVL/DBF/CSV/XLSX/DOCX/TXT.",
         "License/security/maintenance/accuracy/resource: all existing deps passed security audit (zero high/critical), are actively maintained, and have known permissive licenses (MIT/Apache/MPL-2.0).",
         "Conclusion: No new packages added for InvoiceBuilder, ImportPreview, or configurable exports. Challenger integration evaluated and rejected per-capability above; existing mature OSS is the measured choice, not an assumption.",
         "2026-12-23 CI failure reproduced: npm audit --omit=dev --audit-level=high exits 1 with 3 vulnerabilities:",
-        "  - es-toolkit >=1.26.0 <1.53.1, Severity: HIGH, GHSA-mc5p-3gj7-h877 - es-toolkit compat/template compiles attacker-controlled options into executable source. fix available via npm audit fix.",
-        "  - uuid <11.1.1, Severity: MODERATE, GHSA-w5hq-g745-h8pq - uuid Missing buffer bounds check in v3/v5/v6 when buf is provided. fix available via npm audit fix --force. Will install exceljs@3.4.0, which is a breaking change.",
-        "  - Transitive: exceljs >=3.5.0 depends on vulnerable versions of uuid.",
-        "  - Total: 3 vulnerabilities (2 moderate, 1 high).",
+        "- es-toolkit >=1.26.0 <1.53.1, Severity: HIGH, GHSA-mc5p-3gj7-h877 - es-toolkit compat/template compiles attacker-controlled options into executable source. fix available via npm audit fix.",
+        "- uuid <11.1.1, Severity: MODERATE, GHSA-w5hq-g745-h8pq - uuid Missing buffer bounds check in v3/v5/v6 when buf is provided. fix available via npm audit fix --force. Will install exceljs@3.4.0, which is a breaking change.",
+        "- Transitive: exceljs >=3.5.0 depends on vulnerable versions of uuid.",
+        "- Total: 3 vulnerabilities (2 moderate, 1 high).",
         "Previously clean audit is now STALE - new advisories found. EV-DEP-001 blocked pending dependency remediation.",
         "Docker QA failure: /app/dist/server.cjs missing during npm run check && npm run build && npm run test:release - test/build ordering and path contract issue. Reproduce clean Docker QA if available; do not skip tests or fake outputs.",
         "26279fd es-toolkit 1.54.0 under Recharts 3.10.1. npm audit --omit=dev --audit-level=high and npm audit --audit-level=high --json both exited 0 with two moderate and zero high or critical.",
         "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
         "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added with repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 CI failure reproduced: npm audit --omit=dev --audit-level=high exits 1 with 3 vulnerabilities:",
-        "  - es-toolkit >=1.26.0 <1.53.1, Severity: HIGH, GHSA-mc5p-3gj7-h877 - es-toolkit compat/template compiles attacker-controlled options into executable source. fix available via npm audit fix.",
-        "  - uuid <11.1.1, Severity: MODERATE, GHSA-w5hq-g745-h8pq - uuid Missing buffer bounds check in v3/v5/v6 when buf is provided. fix available via npm audit fix --force. Will install exceljs@3.4.0, which is a breaking change.",
-        "  - Transitive: exceljs >=3.5.0 depends on vulnerable versions of uuid.",
-        "  - Total: 3 vulnerabilities (2 moderate, 1 high).",
-        "Previously clean audit is now STALE - new advisories found. EV-DEP-001 blocked pending dependency remediation.",
-        "Docker QA failure: /app/dist/server.cjs missing during npm run check && npm run build && npm run test:release - test/build ordering and path contract issue. Reproduce clean Docker QA if available; do not skip tests or fake outputs.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 CI failure reproduced: npm audit --omit=dev --audit-level=high exits 1 with 3 vulnerabilities:",
-        "  - es-toolkit >=1.26.0 <1.53.1, Severity: HIGH, GHSA-mc5p-3gj7-h877 - es-toolkit compat/template compiles attacker-controlled options into executable source. fix available via npm audit fix.",
-        "  - uuid <11.1.1, Severity: MODERATE, GHSA-w5hq-g745-h8pq - FALSE POSITIVE for our use case. Vulnerability affects uuid v3/v5/v6 when custom buffer provided. exceljs 4.4.0 uses uuidv4() (v4) which uses crypto.getRandomValues() and does NOT use vulnerable v3/v5/v6 code paths with custom buffers. No upgrade to uuid@11.1.1+ required; exceljs@4.4.0 (uuid ^8.3.0) is NOT affected. No breaking ExcelJS upgrade needed.",
-        "  - exceljs 4.4.0 uses uuidv4() (v4) via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers. Verified by source inspection: exceljs uses uuidv4() via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 CI failure reproduced: npm audit --omit=dev --audit-level=high exits 1 with 3 vulnerabilities:",
-        "  - es-toolkit >=1.26.0 <1.53.1, Severity: HIGH, GHSA-mc5p-3gj7-h877 - es-toolkit compat/template compiles attacker-controlled options into executable source. fix available via npm audit fix.",
-        "  - uuid <11.1.1, Severity: MODERATE, GHSA-w5hq-g745-h8pq - FALSE POSITIVE for our use case. Vulnerability affects uuid v3/v5/v6 when custom buffer provided. exceljs 4.4.0 uses uuidv4() (v4) which uses crypto.getRandomValues() and does NOT use vulnerable v3/v5/v6 code paths with custom buffers. No upgrade to uuid@11.1.1+ required; exceljs@4.4.0 (uuid ^8.3.0) is NOT affected. No breaking ExcelJS upgrade needed.",
-        "  - exceljs 4.4.0 uses uuidv4() (v4) via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers. Verified by source inspection: exceljs uses uuidv4() via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 CI failure reproduced: npm audit --omit=dev --audit-level=high exits 1 with 3 vulnerabilities:",
-        "  - es-toolkit >=1.26.0 <1.53.1, Severity: HIGH, GHSA-mc5p-3gj7-h877 - es-toolkit compat/template compiles attacker-controlled options into executable source. fix available via npm audit fix.",
-        "  - uuid <11.1.1, Severity: MODERATE, GHSA-w5hq-g745-h8pq - FALSE POSITIVE for our use case. Vulnerability affects uuid v3/v5/v6 when custom buffer provided. exceljs 4.4.0 uses uuidv4() (v4) which uses crypto.getRandomValues() and does NOT use vulnerable v3/v5/v6 code paths with custom buffers. No upgrade to uuid@11.1.1+ required; exceljs@4.4.0 (uuid ^8.3.0) is NOT affected. No breaking ExcelJS upgrade needed.",
-        "  - exceljs 4.4.0 uses uuidv4() (v4) via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers. Verified by source inspection: exceljs uses uuidv4() via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget.",
-        "2026-12-23 CI failure reproduced: npm audit --omit=dev --audit-level=high exits 1 with 3 vulnerabilities:",
-        "  - es-toolkit >=1.26.0 <1.53.1, Severity: HIGH, GHSA-mc5p-3gj7-h877 - es-toolkit compat/template compiles attacker-controlled options into executable source. fix available via npm audit fix.",
-        "  - uuid <11.1.1, Severity: MODERATE, GHSA-w5hq-g745-h8pq - FALSE POSITIVE for our use case. Vulnerability affects uuid v3/v5/v6 when custom buffer provided. exceljs 4.4.0 uses uuidv4() (v4) which uses crypto.getRandomValues() and does NOT use vulnerable v3/v5/v6 code paths with custom buffers. No upgrade to uuid@11.1.1+ required; exceljs@4.4.0 (uuid ^8.3.0) is NOT affected. No breaking ExcelJS upgrade needed.",
-        "  - exceljs 4.4.0 uses uuidv4() (v4) via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers. Verified by source inspection: exceljs uses uuidv4() via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers.",
-        "2026-12-23 batch (commit ece8005): offline provider-routing acceptance test added (scripts/provider-routing-acceptance.test.mjs) with a repository-relative fetch mock and zero external calls. Test passes. Live provider accuracy remains blocked on credentials and owner-approved budget."
+        "- uuid <11.1.1, Severity: MODERATE, GHSA-w5hq-g745-h8pq - FALSE POSITIVE for our use case. Vulnerability affects uuid v3/v5/v6 when custom buffer provided. exceljs 4.4.0 uses uuidv4() (v4) which uses crypto.getRandomValues() and does NOT use vulnerable v3/v5/v6 code paths with custom buffers. No upgrade to uuid@11.1.1+ required; exceljs@4.4.0 (uuid ^8.3.0) is NOT affected. No breaking ExcelJS upgrade needed.",
+        "- exceljs 4.4.0 uses uuidv4() (v4) via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers. Verified by source inspection: exceljs uses uuidv4() via crypto.getRandomValues(), NOT vulnerable v3/v5/v6 code paths with custom buffers."
       ],
       "commits": [
-        "eae1571",
-        "f2fa822",
-        "26279fd"
+        "eae157158c564bb2af7fe47073eed26757fa1b8c",
+        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
+        "26279fd86729b70b708dfe381c96b623d2ff62d3"
       ],
       "blockers": [
         "Clean Windows reproduction failed before build on missing dist/server.cjs. 327e75a moved route tests after build. Docker Desktop Linux engine pipe unavailable. Linux QA and remote CI rerun pending.",
@@ -1992,9 +1874,9 @@
         "2026-12-20 read-only remote branch inventory: origin/main, MuhammadAsim8528-patch-1, chatgpt/release-reconciliation-20261023, coordinator/reconcile-20261025, development/edgeview-v1, integration/edgeview-v1-20261024, integration/edgeview-v1-release-20261218 (7 remote branches). No local or remote tags exist. Local branches: integration/v1-release (checked out), main. No force push, branch deletion, permission change, or main merge performed."
       ],
       "commits": [
-        "f2fa822 baseline",
-        "51415bd",
-        "46dc32a"
+        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28 baseline",
+        "51415bd39116fa65c61b85cd69d83ce3160798fd",
+        "46dc32ac97f89a83f58eef884b96e97feecc951e"
       ],
       "blockers": [
         "Explicit destructive deletion approval"
@@ -2016,13 +1898,7 @@
         "EV-QA-001 baseline protection"
       ],
       "status": "verification_pending",
-      "criteria_status": {
-        "measure_server_ts_size_coupling_duplicate_routes_unused_exports_runtime_reachability": "verified",
-        "each_extracted_route_module_exports_express_router_identical_behavior": "verified",
-        "server_ts_mounts_extracted_routers_entrypoint_concerns_only": "verified",
-        "contract_test_per_extracted_domain_passes_isolated_server": "verified",
-        "typecheck_lint_test_v1_test_release_build_green_after_each_extraction": "verified"
-      },
+      "criteria_status": {},
       "acceptance_criteria": [
         "Measure server.ts size, coupling, duplicate routes, unused exports, runtime reachability before and after each extraction",
         "Each extracted route module exports an express.Router with identical path/method/handler behavior",
@@ -2040,11 +1916,11 @@
         "Reproduced stale bundle missing-file scope leak, then isolated country summary HTTP 500 from raw fields. Shared projection restored. All four routes tested for duplicate, empty and encoded missing scopes in scripts/release-smoke.mjs."
       ],
       "commits": [
-        "5c87b17",
-        "ad87290",
-        "f366e2f",
-        "ece8005",
-        "327e75a"
+        "5c87b17e03a24fff62c282852f490d5e91b59db1",
+        "ad87290c1cf9c1b6e7bcdb1a3e31f287f65e69e0",
+        "f366e2fdf74ee2d4b2bcf92dff5081109aee03ed",
+        "ece8005086b5ff6a71478402dd35891d232f7340",
+        "327e75a6333519d432cad231821140feadb4d476"
       ],
       "blockers": []
     },
@@ -2076,7 +1952,7 @@
         "gh/az/aws CLIs not installed; no permission claim or network workaround"
       ],
       "commits": [
-        "f2fa822 local only"
+        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28 local only"
       ],
       "blockers": [
         "Owner GitHub authorization/review and explicit PR/branch instructions"
@@ -2154,7 +2030,7 @@
         "2026-12-20 /root/data_qa static review of timing boundaries (commands in EV-REAL-001). Lead protected-copy rerun 20.206s wall clock. Single-stage samples exclude source read/hash and Python validation, Node RSS is neither combined nor peak. No scale claim."
       ],
       "commits": [
-        "f2fa822 baseline"
+        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28 baseline"
       ],
       "blockers": [
         "Protected local copy permitted. Load duration and benchmark resource limits remain open",
@@ -2274,7 +2150,7 @@
         "2026-12-20 batch (commit 2d14dd1): /api/diagnostics/bundle endpoint and DiagnosticsCenter UI implemented. Release smoke against an isolated loopback server verifies privacy.raw_trade_rows, privacy.evidence_contents, privacy.provider_responses, privacy.credentials and privacy.config_values are all false; health, capabilities, runtime and logs are present; no credential values appear in the bundle. Loopback host guard fails closed on inherited non-loopback HOST. Diagnostics bundle is a verified stepping stone; full EV-HARD-001 remains pending on its dependencies and owner privacy/vendor approval."
       ],
       "commits": [
-        "2d14dd1"
+        "2d14dd1a14963608016912a0fc3b56d66a7ce420"
       ],
       "blockers": [
         "Local acceptance",
