@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 48,
+  "revision": 52,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T18:14:26.586Z",
+  "updated_at": "2026-12-24T18:30:32.617Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -25,7 +25,10 @@
     "Local Windows acceptance comes before production hardening, a professional Windows x64 installer, explicitly approved web release, then Linux; macOS and mobile remain deferred.",
     "Do not publicly deploy, spend provider/cloud credits, change collaborators/branches, or perform destructive operations without explicit approval.",
     "Use existing native OpenCode subagents and T3 thread persistence. Do not add an orchestration framework or use OpenCode's internal SQLite database as a task store.",
-    "Legacy pre-V1 archive (.archive/edgeview-pre-v1-legacy-2026-10-19.zip, baseline fa7fcda) is recovery reference only: never import or bulk-restore archived code into active source, and retain explicit 410 tombstones for removed endpoints."
+    "Legacy pre-V1 archive (.archive/edgeview-pre-v1-legacy-2026-10-19.zip, baseline fa7fcda) is recovery reference only: never import or bulk-restore archived code into active source, and retain explicit 410 tombstones for removed endpoints.",
+    "Owner consolidated mandate 2026-12-24: one writer; free-only bounded independent audits; stop safely on quota exhaustion; no paid calls, confidential data disclosure, destructive operations, main merge, public deploy, admin token request or branch/collaborator/visibility changes without explicit owner approval. Ordinary validated integration pushes remain authorized. Local V1 blockers stay distinct from future public deployment/signing gates.",
+    "Owner invoice clarification 2026-12-24: EV-R195..EV-R217 map to EV-INV-001..EV-INV-023; capture in canonical policy and implement at invoice phase unless a dependency requires earlier work. Default to reconstructed shipment invoice/report; never invent invoice facts or mutate source rows; no new ERP/accounting/proforma module without approval.",
+    "Owner domain validation mandate 2026-12-24: docs/REQUIREMENTS_ENGINEERING.md is the single source of truth; impact-based reassessment of applicable existing requirements; source authoritative public evidence with URL/date/jurisdiction or mark unresolved; independent business review separate from code review; evidence-based OSS fit assessment only."
   ],
   "decisions": [
     {
@@ -104,6 +107,34 @@
         "separate older installation metadata, not assumed active"
       ],
       "date": "2026-12-20"
+    },
+    {
+      "id": "DEC-010",
+      "date": "2026-12-24",
+      "decision": "Owner invoice clarification (2026-12-24): selecting a shipment row opens shipment details with visible Preview invoice and Print invoice actions; the selected shipment stable ID resolves all associated product lines, never the whole filtered dataset or only the clicked product. Preserve source invoice references and same-day grouping with explicit conflicting-evidence exceptions; ambiguous grouping shows a warning and requires confirmation. Historical trade data defaults to a clearly labeled reconstructed shipment invoice/report, not an original or customs-certified invoice; issuer-authorized commercial invoice only with verified transaction details and explicit confirmation. Branding is locally persisted (legal name, safe PNG/JPEG logo upload with size limits and no remote fetching, address/contact, optional registration/tax IDs), distinguishes report preparer from actual seller/exporter and never impersonates. Provide professional A4 preview, print dialog and PDF using existing reliable rendering where feasible, with repeated multipage headers, no clipping, page numbers, currency and totals. Editable document-only fields retain provenance and never mutate source rows. Never invent missing fields, tax rates, licenses, signatures, exchange rates or invoice numbers; mark unknown distinctly from zero; use decimal-safe arithmetic; do not sum repeated invoice totals per product row; do not combine currencies without explicit sourced conversion; surface reconciliation discrepancies. Capture now and implement at the invoice phase unless a dependency requires earlier work; no new ERP/accounting/proforma module without owner approval.",
+      "evidence": [
+        "Owner invoice clarification delivered 2026-12-24; canonical policy in docs/REQUIREMENTS_ENGINEERING.md#invoice-reconstruction-policy-owner-clarification-2026-12-24.",
+        "Existing implementation inspected read-only: src/components/InvoiceBuilder.tsx, src/components/FileViewer.tsx, server/export_manager.ts and server/tests/invoice_draft.test.ts; mapping recorded as EV-INV-001..EV-INV-023 for EV-R195..EV-R217.",
+        "Owner-supplied general guidance references (not compliance proof): https://www.trade.gov/common-export-documents ; https://www.dhl.com/discover/en-pk/b2b-advice/b2b-e-commerce-resources/how-to-create-a-commercial-invoice ; https://www.tradecommissioner.gc.ca/en/step-by-step-guide-exporting/resources/documentation-checklist.html"
+      ]
+    },
+    {
+      "id": "DEC-011",
+      "date": "2026-12-24",
+      "decision": "Owner project-wide domain validation mandate (2026-12-24): docs/REQUIREMENTS_ENGINEERING.md is the single source of truth and applies to all applicable existing EV-R001..EV-R397 requirements by impact-based reassessment without blanket reset or verification by documentation alone. Before business-facing implementation identify the actual pharma export-manager workflow and source semantics; source authoritative public evidence with URL/date/jurisdiction or mark unresolved; define positive/negative/boundary examples; compare current behavior; fix evidenced defects; test end to end with sanitized realistic fixtures; obtain independent business review separate from code review. Maintain the impact map across upstream NVL/source semantics, downstream UI/exports/invoices/analytics, external APIs, security/privacy, regulatory/business rules, runtime/OS, OSS licenses/advisories, performance/accessibility, packaging/operations and user workflows. Distinguish historical shipment facts from current company data, inference from verification, guidance from certification, and missing values from zero. Preserve existing UI, browser-local/no-sign-in architecture, protected raw NVL data, zero additional spend, one writer and all approval boundaries; no confidential data disclosure, paid calls, customs filing, ERP/accounting/proforma or regulatory-certification expansion, or new dependency without evidence-based OSS fit assessment. Owner-supplied starting references require verification of content/date/jurisdiction before any compliance claim; Pakistan and destination pharma/customs/registry/contact requirements remain unresolved until researched.",
+      "evidence": [
+        "Owner directive 2026-12-24 consolidated across Runs 44-48; canonical policy in docs/REQUIREMENTS_ENGINEERING.md#domain-validation-policy-owner-directive-2026-12-24.",
+        "Starting references supplied by owner (unverified as compliance proof): https://www.dra.gov.pk/wp-content/uploads/2022/04/Import-and-Export-guidelines-Final.pdf ; https://www.tipp.gov.pk/site/display/479 ; https://www.psw.gov.pk/public/user-manuals/psw/drap/drap ; https://www.who.int/docs/default-source/medicines/norms-and-standards/guidelines/distribution/trs1025-annex7-%281%29.pdf ; https://www.trade.gov/common-export-documents ; https://www.dhl.com/discover/en-pk/b2b-advice/b2b-e-commerce-resources/how-to-create-a-commercial-invoice ; https://www.tradecommissioner.gc.ca/en/step-by-step-guide-exporting/resources/documentation-checklist.html",
+        "Unresolved research gaps recorded in docs/REQUIREMENTS_ENGINEERING.md: destination regulators (Kenya, Sudan, South Sudan, Somalia/Somaliland where relevant), customs HS classification, valuation/currency rules, Incoterms, public registries and reliable contact evidence."
+      ]
+    },
+    {
+      "id": "DEC-012",
+      "date": "2026-12-24",
+      "decision": "Owner consolidated engineering mandate (Runs 44-48, 2026-12-24): finish current work at safe checkpoints; keep durable clarifications in canonical docs/ledger without duplicate inventory; reconcile stale blockers against current evidence while preserving unresolved criteria; ordinary integration pushes only after validation and independent audit; no request for admin tokens, branch-protection/collaborator/visibility changes, main merge, destructive operations, paid calls or public deploy; derive paths dynamically; use free-only bounded audits and stop safely on quota exhaustion; distinguish local V1 blockers from future public deployment/signing gates. Invoice clarifications map to existing EV-R195..EV-R217 (no new numbered requirements); project-wide domain validation is recorded as policy and applies by impact, not by marking work verified merely because it was recorded.",
+      "evidence": [
+        "Consolidated owner messages Runs 44-48, 2026-12-24; authoritative execution protocol remains docs/PHASE_EXECUTION.md and docs/ENGINEERING_LEDGER.json."
+      ]
     }
   ],
   "agent_roster": [
@@ -1777,7 +1808,7 @@
     },
     {
       "id": "EV-INV-001",
-      "description": "Standalone customizable invoice builder for trade records: preview, line items, currency, tax, discounts, numbering, validation; label generated drafts, never invent missing facts or imply an original invoice.",
+      "description": "Standalone customizable invoice builder for trade records: reconstructed-report preview, editable document fields, currency/tax/discount, validation and provenance; label reconstructed drafts, never invent missing facts, invoice numbers, tax rates, license/signature authority, exchange rates or customs certification.",
       "priority": "high",
       "severity": "high_release_blocker",
       "components": [
@@ -1790,15 +1821,22 @@
         "EV-EXP-001"
       ],
       "status": "verification_pending",
-      "criteria_status": {},
+      "criteria_status": {
+        "Default generated document is a clearly labeled reconstructed shipment invoice/report, never an original or customs-certified invoice; an issuer-authorized commercial invoice requires verified transaction details and explicit confirmation.": "not_run",
+        "Branding settings persist locally (legal name, safe PNG/JPEG logo with size limits and no remote fetching, address/contact, optional registration/tax IDs), distinguish report preparer from actual seller/exporter, and never impersonate or invent authority.": "not_run",
+        "Document-only edits retain provenance and never mutate source rows; missing values render as unknown rather than invented facts; invoice number is never fabricated.": "not_run"
+      },
       "acceptance_criteria": [
-        "Standalone invoice builder renders preview, editable line items, currency, tax rate, discount, auto-generated invoice number, and computed totals",
-        "Validation rejects missing invoice number/date/seller/buyer/currency and invalid line-item quantity/unit price",
-        "Generated drafts are explicitly labeled DRAFT — GENERATED and state they are not an original invoice",
-        "Blank fields render as “—”; no value is invented or inferred; source records are never mutated",
+        "Standalone invoice builder renders reconstructed-report preview, editable line items, currency, tax/discount and computed totals; invoice number is shown only when evidenced or explicitly user supplied, never auto-generated or fabricated",
+        "Validation rejects invalid line-item quantity/unit price and blocks commercial-invoice issuance when required invoice fields are missing; report preview shows missing values as explicit unknown markers without inventing data",
+        "Default output is explicitly labeled reconstructed shipment invoice/report and states it is not an original or customs-certified invoice",
+        "Missing or unknown fields render with an explicit unknown marker distinct from zero; no value is invented or inferred; source records are never mutated",
         "Export callback converts the draft to records/columns and opens the existing PDF/DOCX/XLSX/CSV/all export pipeline",
         "Standalone navigation tab 'Invoice Builder' available in Sidebar + App router",
-        "FileViewer and Contacts actions open a typed draft without guessing financial values"
+        "FileViewer and Contacts actions open a typed draft without guessing financial values",
+        "Default generated document is a clearly labeled reconstructed shipment invoice/report, never an original or customs-certified invoice; an issuer-authorized commercial invoice requires verified transaction details and explicit confirmation.",
+        "Branding settings persist locally (legal name, safe PNG/JPEG logo with size limits and no remote fetching, address/contact, optional registration/tax IDs), distinguish report preparer from actual seller/exporter, and never impersonate or invent authority.",
+        "Document-only edits retain provenance and never mutate source rows; missing values render as unknown rather than invented facts; invoice number is never fabricated."
       ],
       "verification_evidence": [
         "commit ece8005: import contract fixes passed typecheck, lint, test:v1, build, test:release",
@@ -1808,9 +1846,10 @@
         "Wired into standalone navigation: Sidebar nav item + App.tsx 'invoice' tab route + InvoiceBuilder modal",
         "Export callback buildInvoiceExportPayload() converts InvoiceDraft to records/columns and opens GlobalExportModal with format=pdf (user-selectable PDF/DOCX/XLSX/CSV/all)",
         "GlobalExportPayload type extended with optional format field; GlobalExportModal uses payload.format as initial selected format",
-        "Usable feature: standalone invoice builder with PDF/DOCX export is functional; per-record action remains backend-ready, frontend wiring optional",
+        "PRE-CLARIFICATION HISTORY (superseded by 2026-12-24 owner clarification): standalone invoice builder with PDF/DOCX export was usable; per-record action was then considered optional. Shipment-row Preview/Print workflow is now required.",
         "FALSE GREEN CORRECTED: overall status changed from 'verified' to 'verification_pending' because per-record FileViewer/Contacts invoice action button is NOT wired (blocked criterion)",
-        "741b8c9 server/tests/invoice_draft.test.ts passed with frozen input, conflicting aliases, missing fields and ignored financial totals. typecheck, lint, test:v1, build, test:release exited 0 on the source snapshot."
+        "741b8c9 server/tests/invoice_draft.test.ts passed with frozen input, conflicting aliases, missing fields and ignored financial totals. typecheck, lint, test:v1, build, test:release exited 0 on the source snapshot.",
+        "2026-12-24 owner clarification supersedes legacy auto-generated invoice number and DRAFT-only labeling criteria; criteria above reconciled and unverified rework recorded."
       ],
       "commits": [
         "f366e2fdf74ee2d4b2bcf92dff5081109aee03ed",
@@ -1818,9 +1857,13 @@
         "741b8c9ce785060c74bdb442753d087579a8147d"
       ],
       "blockers": [
-        "Interactive browser and exported document review pending"
+        "Interactive browser and exported document review pending",
+        "Owner clarification 2026-12-24 requires rework before verification: remove fabricated invoice number behavior, use reconstructed shipment/report labeling, add shipment-row Print/Preview workflow, local branding/provenance and decimal/currency safeguards."
       ],
-      "requirement_ids": []
+      "requirement_ids": [
+        "EV-R197"
+      ],
+      "updated_at": "2026-12-24T18:30:32.616Z"
     },
     {
       "id": "EV-IMP-001",
@@ -3042,6 +3085,737 @@
           "commit": "d7dfcbff0521f0c89cefabf9c00ea254713e9787"
         }
       }
+    },
+    {
+      "id": "EV-INV-002",
+      "description": "Record-based invoice workflow: selecting a shipment row and resolving all associated product lines by stable shipment ID with visible Preview/Print actions and source provenance.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/FileViewer.tsx",
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_manager.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R195"
+      ],
+      "acceptance_criteria": [
+        "Clicking a shipment row opens shipment details with visible Preview invoice and Print invoice actions.",
+        "The selected shipment stable ID resolves all associated product lines for that shipment; never use the whole filtered dataset or only the clicked product row.",
+        "Source invoice references and source rows remain unchanged; generated output preserves provenance and distinguishes source facts from document-only user edits.",
+        "Row isolation and multi-product shipment fixtures pass, including duplicate-line and conflicting-value cases."
+      ],
+      "criteria_status": {
+        "Clicking a shipment row opens shipment details with visible Preview invoice and Print invoice actions.": "not_run",
+        "The selected shipment stable ID resolves all associated product lines for that shipment; never use the whole filtered dataset or only the clicked product row.": "not_run",
+        "Source invoice references and source rows remain unchanged; generated output preserves provenance and distinguishes source facts from document-only user edits.": "not_run",
+        "Row isolation and multi-product shipment fixtures pass, including duplicate-line and conflicting-value cases.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.373Z"
+    },
+    {
+      "id": "EV-INV-003",
+      "description": "Shipment-based invoice workflow: preserve same-day grouping and conflicting evidence exceptions, require confirmation for ambiguous grouping, and prevent duplicate totals per product.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/FileViewer.tsx",
+        "shared/grouping.ts",
+        "server/export_manager.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R196"
+      ],
+      "acceptance_criteria": [
+        "Shipment grouping preserves source invoice references and same-day grouping while retaining explicit conflicting-evidence exceptions.",
+        "Ambiguous grouping displays a warning and requires user confirmation before generating or printing an invoice.",
+        "Repeated invoice totals are never summed once per product line; duplicate and conflicting totals are surfaced as reconciliation issues.",
+        "Realistic fixtures cover multi-product shipments, omitted references and ambiguous same-day groups."
+      ],
+      "criteria_status": {
+        "Shipment grouping preserves source invoice references and same-day grouping while retaining explicit conflicting-evidence exceptions.": "not_run",
+        "Ambiguous grouping displays a warning and requires user confirmation before generating or printing an invoice.": "not_run",
+        "Repeated invoice totals are never summed once per product line; duplicate and conflicting totals are surfaced as reconciliation issues.": "not_run",
+        "Realistic fixtures cover multi-product shipments, omitted references and ambiguous same-day groups.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-004",
+      "description": "Professional A4 invoice preview with explicit reconstructed labeling, stable shipment data, page structure and print/PDF parity.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "src/components/InlinePrintPreview.tsx"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R198"
+      ],
+      "acceptance_criteria": [
+        "Preview shows a professional A4-compatible layout with repeated table headers across multipage content, no clipped fields, page numbers, currency and totals.",
+        "Preview content matches the selected shipment data and is visually parity-checked against printed/PDF output.",
+        "Missing values are visibly marked unknown, not blank-zero or invented; long names and descriptions wrap without clipping.",
+        "Preview does not fetch remote assets or transmit document data."
+      ],
+      "criteria_status": {
+        "Preview shows a professional A4-compatible layout with repeated table headers across multipage content, no clipped fields, page numbers, currency and totals.": "not_run",
+        "Preview content matches the selected shipment data and is visually parity-checked against printed/PDF output.": "not_run",
+        "Missing values are visibly marked unknown, not blank-zero or invented; long names and descriptions wrap without clipping.": "not_run",
+        "Preview does not fetch remote assets or transmit document data.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-005",
+      "description": "Document-only editable line items and fields with provenance, decimal-safe values, optional evidenced pharma attributes and no source-row mutation.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "src/types/index.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R199"
+      ],
+      "acceptance_criteria": [
+        "Document-only fields (product description, HS code, quantity/UOM, unit price, line value and applicable charges) are editable with retained provenance and never mutate source rows.",
+        "Pharma attributes (strength, dosage form, pack size, batch/lot, expiry, manufacturer, storage requirements) appear only when evidenced or explicitly user supplied.",
+        "Unknown and zero are distinct in inputs, preview and exported output; invalid quantities/prices and unsupported precision are rejected.",
+        "A reproducible snapshot supports reprint if existing architecture supports it, without converting user edits into source facts."
+      ],
+      "criteria_status": {
+        "Document-only fields (product description, HS code, quantity/UOM, unit price, line value and applicable charges) are editable with retained provenance and never mutate source rows.": "not_run",
+        "Pharma attributes (strength, dosage form, pack size, batch/lot, expiry, manufacturer, storage requirements) appear only when evidenced or explicitly user supplied.": "not_run",
+        "Unknown and zero are distinct in inputs, preview and exported output; invalid quantities/prices and unsupported precision are rejected.": "not_run",
+        "A reproducible snapshot supports reprint if existing architecture supports it, without converting user edits into source facts.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-006",
+      "description": "Seller/exporter details and locally persisted report-preparer branding with safe logo handling and no impersonation.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "src/store/appStore.ts",
+        "src/components/SettingsTabV1.tsx"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R200"
+      ],
+      "acceptance_criteria": [
+        "Seller/exporter name and address fields are populated only from evidenced shipment data or explicit user input.",
+        "Locally persisted branding includes company legal name, address/contact, optional registration/tax IDs and safe PNG/JPEG logo upload with size limits and no remote fetching.",
+        "Report preparer branding is clearly distinguished from the actual seller/exporter; the UI never implies or fabricates issuer authority.",
+        "Long legal names, branding persistence across reloads and invalid/oversized/unsafe logo rejection are tested."
+      ],
+      "criteria_status": {
+        "Seller/exporter name and address fields are populated only from evidenced shipment data or explicit user input.": "not_run",
+        "Locally persisted branding includes company legal name, address/contact, optional registration/tax IDs and safe PNG/JPEG logo upload with size limits and no remote fetching.": "not_run",
+        "Report preparer branding is clearly distinguished from the actual seller/exporter; the UI never implies or fabricates issuer authority.": "not_run",
+        "Long legal names, branding persistence across reloads and invalid/oversized/unsafe logo rejection are tested.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-007",
+      "description": "Buyer/importer and consignee details from verified shipment data or explicit user input, with unknown handling.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R201"
+      ],
+      "acceptance_criteria": [
+        "Buyer/importer, consignee and address fields use only evidenced shipment data or explicit user input; ambiguity is not guessed.",
+        "Missing buyer/consignee fields are marked unknown and are not silently replaced with another party.",
+        "Conflicting buyer/consignee values are surfaced for reconciliation and retained with provenance."
+      ],
+      "criteria_status": {
+        "Buyer/importer, consignee and address fields use only evidenced shipment data or explicit user input; ambiguity is not guessed.": "not_run",
+        "Missing buyer/consignee fields are marked unknown and are not silently replaced with another party.": "not_run",
+        "Conflicting buyer/consignee values are surfaced for reconciliation and retained with provenance.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-008",
+      "description": "Invoice number handling with separate provenance and no fabricated numbers or authority.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_manager.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R202"
+      ],
+      "acceptance_criteria": [
+        "Invoice number is never invented, auto-fabricated or inferred from unrelated record data; unknown remains clearly unknown or explicitly user supplied.",
+        "Invoice numbering remains separate from source shipment identifiers and preserves a recorded source invoice reference when available.",
+        "User-supplied invoice identifiers retain provenance and do not claim legal or customs-issued numbering."
+      ],
+      "criteria_status": {
+        "Invoice number is never invented, auto-fabricated or inferred from unrelated record data; unknown remains clearly unknown or explicitly user supplied.": "not_run",
+        "Invoice numbering remains separate from source shipment identifiers and preserves a recorded source invoice reference when available.": "not_run",
+        "User-supplied invoice identifiers retain provenance and do not claim legal or customs-issued numbering.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-009",
+      "description": "Invoice date handling distinct from shipment date, with no fabricated dates and preserved provenance.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R203"
+      ],
+      "acceptance_criteria": [
+        "Invoice date is separate from shipment date and is never fabricated or silently defaulted to today.",
+        "Missing or conflicting dates remain unknown or require explicit user confirmation with provenance.",
+        "Displayed and exported dates use an unambiguous documented format and do not shift by timezone."
+      ],
+      "criteria_status": {
+        "Invoice date is separate from shipment date and is never fabricated or silently defaulted to today.": "not_run",
+        "Missing or conflicting dates remain unknown or require explicit user confirmation with provenance.": "not_run",
+        "Displayed and exported dates use an unambiguous documented format and do not shift by timezone.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-010",
+      "description": "Quantity and unit-of-measure handling with decimal safety, shipment line isolation and source provenance.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "shared/grouping.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R204"
+      ],
+      "acceptance_criteria": [
+        "Quantity and UOM are parsed and displayed with decimal-safe handling; unit conversions are not inferred without an explicit sourced rule.",
+        "Quantities are resolved per shipment product line and never duplicated or multiplied by repeated invoice totals.",
+        "Blank quantity remains unknown; zero is preserved only when explicitly evidenced or entered."
+      ],
+      "criteria_status": {
+        "Quantity and UOM are parsed and displayed with decimal-safe handling; unit conversions are not inferred without an explicit sourced rule.": "not_run",
+        "Quantities are resolved per shipment product line and never duplicated or multiplied by repeated invoice totals.": "not_run",
+        "Blank quantity remains unknown; zero is preserved only when explicitly evidenced or entered.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-011",
+      "description": "Unit price and line value handling with decimal-safe arithmetic, source provenance and no invented prices.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_validation.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R205"
+      ],
+      "acceptance_criteria": [
+        "Unit price and line value are computed with decimal-safe arithmetic and preserve source vs user-edited provenance.",
+        "Missing or conflicting unit prices are marked unknown or reconciliation-required instead of inferred.",
+        "Line values remain tied to their product lines and cannot be counted multiple times when invoice totals repeat."
+      ],
+      "criteria_status": {
+        "Unit price and line value are computed with decimal-safe arithmetic and preserve source vs user-edited provenance.": "not_run",
+        "Missing or conflicting unit prices are marked unknown or reconciliation-required instead of inferred.": "not_run",
+        "Line values remain tied to their product lines and cannot be counted multiple times when invoice totals repeat.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-012",
+      "description": "Currency selection and precision without mixing currencies or inventing exchange rates.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_validation.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R206"
+      ],
+      "acceptance_criteria": [
+        "Currency is explicit for each amount; currencies are never combined into one total without an explicit user-supplied sourced conversion.",
+        "Exchange rates are never invented or fetched implicitly; missing conversion remains unresolved and visible.",
+        "Currency precision and rounding are consistent across preview, printed output and PDF; conflicting currencies are flagged."
+      ],
+      "criteria_status": {
+        "Currency is explicit for each amount; currencies are never combined into one total without an explicit user-supplied sourced conversion.": "not_run",
+        "Exchange rates are never invented or fetched implicitly; missing conversion remains unresolved and visible.": "not_run",
+        "Currency precision and rounding are consistent across preview, printed output and PDF; conflicting currencies are flagged.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-013",
+      "description": "Tax fields only from evidence or explicit user input; never invent tax rates or tax authority.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_validation.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R207"
+      ],
+      "acceptance_criteria": [
+        "Tax rates/amounts are included only when evidenced or explicitly user supplied; missing tax data is marked unknown, never defaulted.",
+        "Tax arithmetic is decimal-safe and distinguishes zero tax from not-applicable/unknown.",
+        "The document does not claim a tax registration, tax authority or customs certification without supporting evidence."
+      ],
+      "criteria_status": {
+        "Tax rates/amounts are included only when evidenced or explicitly user supplied; missing tax data is marked unknown, never defaulted.": "not_run",
+        "Tax arithmetic is decimal-safe and distinguishes zero tax from not-applicable/unknown.": "not_run",
+        "The document does not claim a tax registration, tax authority or customs certification without supporting evidence.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-014",
+      "description": "Discount handling with decimal-safe arithmetic, explicit evidence/provenance and no invented values.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_validation.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R208"
+      ],
+      "acceptance_criteria": [
+        "Discounts are included only when evidenced or explicitly user supplied, with source provenance retained.",
+        "Discount arithmetic is decimal-safe and distinguishes zero/missing/not-applicable values.",
+        "Discount effects reconcile between line values, subtotal and grand total, with discrepancies surfaced."
+      ],
+      "criteria_status": {
+        "Discounts are included only when evidenced or explicitly user supplied, with source provenance retained.": "not_run",
+        "Discount arithmetic is decimal-safe and distinguishes zero/missing/not-applicable values.": "not_run",
+        "Discount effects reconcile between line values, subtotal and grand total, with discrepancies surfaced.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-015",
+      "description": "Freight, insurance and additional charges only where evidenced or user supplied, with reconciliation and provenance.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_validation.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R209"
+      ],
+      "acceptance_criteria": [
+        "Freight, insurance and additional charges are shown only when evidenced or explicitly user supplied; no values are invented.",
+        "Charges are decimal-safe, currency-consistent and never duplicated across repeated product rows.",
+        "Charge allocation and total reconciliation are tested, including unsupported/missing charge data."
+      ],
+      "criteria_status": {
+        "Freight, insurance and additional charges are shown only when evidenced or explicitly user supplied; no values are invented.": "not_run",
+        "Charges are decimal-safe, currency-consistent and never duplicated across repeated product rows.": "not_run",
+        "Charge allocation and total reconciliation are tested, including unsupported/missing charge data.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-016",
+      "description": "Decimal-safe subtotal and grand totals that prevent duplicate invoice totals per product and surface reconciliation discrepancies.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_validation.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R210"
+      ],
+      "acceptance_criteria": [
+        "Subtotal, tax/discount/charges and grand total use decimal-safe arithmetic with explicit currency precision.",
+        "Repeated invoice totals are never summed once per product line; duplicate totals are detected and surfaced.",
+        "Reconciliation discrepancies and mixed currencies without explicit sourced conversion block or clearly flag totals.",
+        "Hand-calculated fixtures cover zero vs missing, rounding boundaries, duplicate totals and multi-product shipments."
+      ],
+      "criteria_status": {
+        "Subtotal, tax/discount/charges and grand total use decimal-safe arithmetic with explicit currency precision.": "not_run",
+        "Repeated invoice totals are never summed once per product line; duplicate totals are detected and surfaced.": "not_run",
+        "Reconciliation discrepancies and mixed currencies without explicit sourced conversion block or clearly flag totals.": "not_run",
+        "Hand-calculated fixtures cover zero vs missing, rounding boundaries, duplicate totals and multi-product shipments.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-017",
+      "description": "Financial validation that rejects fabricated values, prevents double counting, preserves precision and surfaces reconciliation discrepancies.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_validation.ts",
+        "server/tests/invoice_draft.test.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R211"
+      ],
+      "acceptance_criteria": [
+        "Validation never invents missing fields, tax rates, licenses, signatures, exchange rates or invoice numbers; unknown is distinct from zero.",
+        "Decimal-safe arithmetic, duplicate-total prevention, currency rules and reconciliation discrepancies are enforced across UI and exports.",
+        "Validation differentiates blocking errors from visible warnings/confirmations and preserves provenance for user edits.",
+        "Tests cover missing values, zero, precision/rounding, mixed currencies, duplicate totals and conflicting shipment evidence."
+      ],
+      "criteria_status": {
+        "Validation never invents missing fields, tax rates, licenses, signatures, exchange rates or invoice numbers; unknown is distinct from zero.": "not_run",
+        "Decimal-safe arithmetic, duplicate-total prevention, currency rules and reconciliation discrepancies are enforced across UI and exports.": "not_run",
+        "Validation differentiates blocking errors from visible warnings/confirmations and preserves provenance for user edits.": "not_run",
+        "Tests cover missing values, zero, precision/rounding, mixed currencies, duplicate totals and conflicting shipment evidence.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-018",
+      "description": "Default reconstructed shipment invoice/report labeling and restricted issuer-authorized commercial invoice status.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_manager.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R212"
+      ],
+      "acceptance_criteria": [
+        "Default output is clearly labeled reconstructed shipment invoice/report and states it is not an original or customs-certified invoice.",
+        "Issuer-authorized commercial invoice output is available only with verified transaction details and explicit user confirmation.",
+        "Labels remain visible in preview, print, PDF and DOCX and never imply government/customs certification."
+      ],
+      "criteria_status": {
+        "Default output is clearly labeled reconstructed shipment invoice/report and states it is not an original or customs-certified invoice.": "not_run",
+        "Issuer-authorized commercial invoice output is available only with verified transaction details and explicit user confirmation.": "not_run",
+        "Labels remain visible in preview, print, PDF and DOCX and never imply government/customs certification.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-019",
+      "description": "PDF generation using existing reliable rendering where feasible with A4 layout, multipage headers, page numbers and print parity.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "server/export_manager.ts",
+        "server/export_validation.ts",
+        "src/components/InvoiceBuilder.tsx"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R213"
+      ],
+      "acceptance_criteria": [
+        "PDF output uses existing reliable rendering where feasible and preserves A4 layout with repeated table headers, no clipping and page numbers.",
+        "PDF content matches preview/print for shipment lines, parties, currency, totals, unknown markers and reconstructed-report labeling.",
+        "PDF generation is offline, rejects/handles unsafe logo inputs and does not leak confidential data.",
+        "Multipage, long-name, multi-product, missing-value and currency-precision fixtures pass reopen/parity checks."
+      ],
+      "criteria_status": {
+        "PDF output uses existing reliable rendering where feasible and preserves A4 layout with repeated table headers, no clipping and page numbers.": "not_run",
+        "PDF content matches preview/print for shipment lines, parties, currency, totals, unknown markers and reconstructed-report labeling.": "not_run",
+        "PDF generation is offline, rejects/handles unsafe logo inputs and does not leak confidential data.": "not_run",
+        "Multipage, long-name, multi-product, missing-value and currency-precision fixtures pass reopen/parity checks.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-020",
+      "description": "DOCX invoice output preserving the same reconstructed labeling, shipment lines, provenance and financial fidelity as preview/PDF.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "server/export_manager.ts",
+        "server/export_validation.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R214"
+      ],
+      "acceptance_criteria": [
+        "DOCX output preserves reconstructed-report labeling, shipment/product lines, parties, currencies, totals and unknown markers matching preview/PDF.",
+        "Long names and multipage tables format without clipping and preserve repeated header semantics where supported.",
+        "DOCX output is offline and covered by reopen/parity tests against the same shipment fixture."
+      ],
+      "criteria_status": {
+        "DOCX output preserves reconstructed-report labeling, shipment/product lines, parties, currencies, totals and unknown markers matching preview/PDF.": "not_run",
+        "Long names and multipage tables format without clipping and preserve repeated header semantics where supported.": "not_run",
+        "DOCX output is offline and covered by reopen/parity tests against the same shipment fixture.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-021",
+      "description": "Shipment-details Print invoice workflow with browser print dialog, A4 preview, multipage headers and print/PDF parity.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/FileViewer.tsx",
+        "src/components/InvoiceBuilder.tsx"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R215"
+      ],
+      "acceptance_criteria": [
+        "Visible Print invoice action opens the selected shipment document in print-ready A4 form and invokes the browser print dialog.",
+        "Printed output repeats table headers across pages, avoids clipping, shows page numbers, currency and totals, and carries reconstructed-report labeling.",
+        "Print output matches preview/PDF content for the same selected shipment and does not print the filtered dataset or a single clicked product only.",
+        "Offline operation, long names and multipage print/PDF parity are verified."
+      ],
+      "criteria_status": {
+        "Visible Print invoice action opens the selected shipment document in print-ready A4 form and invokes the browser print dialog.": "not_run",
+        "Printed output repeats table headers across pages, avoids clipping, shows page numbers, currency and totals, and carries reconstructed-report labeling.": "not_run",
+        "Print output matches preview/PDF content for the same selected shipment and does not print the filtered dataset or a single clicked product only.": "not_run",
+        "Offline operation, long names and multipage print/PDF parity are verified.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-022",
+      "description": "Source provenance, document-only edits, reproducible snapshots and clear separation of source facts from user-supplied report data.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_manager.ts",
+        "src/types/index.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R216"
+      ],
+      "acceptance_criteria": [
+        "Each invoice field distinguishes source shipment evidence, user-supplied document data and unknown values without mutating source rows.",
+        "Source invoice references, shipment stable ID and same-day grouping exceptions remain traceable in the document/provenance record.",
+        "A reproducible snapshot or equivalent retained provenance supports reprint if existing architecture supports it.",
+        "Branding as report preparer is distinguished from actual seller/exporter and no fabricated authority is recorded."
+      ],
+      "criteria_status": {
+        "Each invoice field distinguishes source shipment evidence, user-supplied document data and unknown values without mutating source rows.": "not_run",
+        "Source invoice references, shipment stable ID and same-day grouping exceptions remain traceable in the document/provenance record.": "not_run",
+        "A reproducible snapshot or equivalent retained provenance supports reprint if existing architecture supports it.": "not_run",
+        "Branding as report preparer is distinguished from actual seller/exporter and no fabricated authority is recorded.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
+    },
+    {
+      "id": "EV-INV-023",
+      "description": "Protection against duplicate invoice rows, repeated totals and ambiguous shipment selection during generation and reprint.",
+      "priority": "high",
+      "severity": "invoice_business_integrity",
+      "components": [
+        "src/components/InvoiceBuilder.tsx",
+        "server/export_manager.ts",
+        "server/export_validation.ts"
+      ],
+      "assignee": "Invoice phase engineer; independent business and UI QA",
+      "dependencies": [],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R217"
+      ],
+      "acceptance_criteria": [
+        "Stable shipment ID selection resolves one shipment line set and prevents accidentally printing the filtered dataset or duplicate product rows.",
+        "Repeated invoice totals are never summed per product; duplicate totals/conflicting source references are detected and surfaced.",
+        "Ambiguous grouping requires confirmation and reprint/export does not silently duplicate line items or create multiple conflicting invoice identities.",
+        "Duplicate-protection fixtures cover multi-product shipments, repeated same-day lines, conflicting references and reprint behavior."
+      ],
+      "criteria_status": {
+        "Stable shipment ID selection resolves one shipment line set and prevents accidentally printing the filtered dataset or duplicate product rows.": "not_run",
+        "Repeated invoice totals are never summed per product; duplicate totals/conflicting source references are detected and surfaced.": "not_run",
+        "Ambiguous grouping requires confirmation and reprint/export does not silently duplicate line items or create multiple conflicting invoice identities.": "not_run",
+        "Duplicate-protection fixtures cover multi-product shipments, repeated same-day lines, conflicting references and reprint behavior.": "not_run"
+      },
+      "verification_evidence": [
+        "Owner invoice clarification captured 2026-12-24 in docs/REQUIREMENTS_ENGINEERING.md; implementation and verification deferred to the invoice phase. Not verified."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T18:19:46.377Z"
     }
   ],
   "ambiguities": [

@@ -3,14 +3,14 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 48,
+  "ledger_revision": 52,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {
     "total": 397,
     "verified": 19,
-    "verification_pending": 0,
-    "open": 378,
+    "verification_pending": 23,
+    "open": 355,
     "blocked": 0
   },
   "requirements": [
@@ -1609,184 +1609,230 @@
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Record-based invoices",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-002"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R196",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Shipment-based invoices",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-003"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R197",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Standalone invoice builder",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-001"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R198",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Invoice preview",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-004"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R199",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Editable line items",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-005"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R200",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Seller information",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-006"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R201",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Buyer information",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-007"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R202",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Invoice numbering",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-008"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R203",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Invoice dates",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-009"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R204",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Quantity fields",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-010"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R205",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Unit prices",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-011"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R206",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Currency selection",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-012"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R207",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Tax configuration",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-013"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R208",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Discount configuration",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-014"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R209",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Additional charges",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-015"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R210",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Invoice totals",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-016"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R211",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Financial validation",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-017"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R212",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Draft labeling",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-018"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R213",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Invoice PDF output",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-019"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R214",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Invoice DOCX output",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-020"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R215",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Print support",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-021"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R216",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Invoice provenance",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-022"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R217",
       "phase": 8,
       "phase_title": "Invoice generation",
       "title": "Duplicate invoice protection",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-INV-023"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R218",

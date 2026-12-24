@@ -18,3 +18,113 @@ task scope, acceptance criteria, status and verification evidence.
 - Broad pre-existing remediation ledger tasks that do not explicitly map to one
   numbered requirement are not silently assigned to one. They remain separate
   ledger work until canonical reconciliation replaces ad hoc task IDs.
+
+## Domain validation policy (owner directive 2026-12-24)
+
+This section is the single source of truth for business/domain validation; other
+docs link here instead of copying a second rulebook. It applies to all applicable
+existing EV-R001..EV-R397 requirements through impact-based reassessment, not a
+blanket reset of verified work. Recording this policy is not verification.
+
+Before implementing any business-facing requirement:
+
+1. Identify the actual pharma export-manager workflow, source field semantics and
+   current implementation call paths. Define explicit acceptance criteria plus
+   realistic positive, negative, boundary and counterexample scenarios.
+2. Obtain authoritative public evidence with URL, access date and jurisdiction
+   (or record it as unresolved). Distinguish general trade guidance from
+   jurisdiction-specific legal/pharma obligations. Never claim compliance from
+   a directive or a green code test.
+3. Compare actual code behavior with the business criteria, fix evidenced
+   defects, and test the workflow end to end with sanitized realistic fixtures
+   where possible. Independently reconcile protected local NVL data when
+   authorized, without printing or transmitting confidential records.
+4. Keep business correctness review separate from code correctness review;
+   require file/line findings, severity, reproducible evidence, business impact,
+   tests and remediation. No blanket pass from green tests.
+
+Distinctions that must remain explicit in UI, exports, docs and evidence:
+historical shipment facts vs current company data; source facts vs user edits;
+inference vs verification; compliance guidance vs actual certification;
+and missing data vs zero.
+
+Impact map to check before a change (affected contracts, not a separate ledger):
+upstream NVL/source semantics and import mapping; downstream UI, exports,
+invoices and analytics; external APIs/providers; security/privacy and credential
+boundaries; regulatory/business rules; runtime/OS; OSS licenses/advisories;
+performance/accessibility; packaging/operations; and user workflows.
+
+Starting public references supplied by the owner (to verify for content, currency
+and jurisdiction before use; none is treated as verified compliance proof here):
+
+- DRAP Import and Export Guidelines: https://www.dra.gov.pk/wp-content/uploads/2022/04/Import-and-Export-guidelines-Final.pdf
+- Pakistan Trade Information Portal procedure: https://www.tipp.gov.pk/site/display/479
+- Pakistan Single Window DRAP manuals: https://www.psw.gov.pk/public/user-manuals/psw/drap/drap
+- WHO distribution guidance: https://www.who.int/docs/default-source/medicines/norms-and-standards/guidelines/distribution/trs1025-annex7-%281%29.pdf
+- U.S. Trade.gov common export documents: https://www.trade.gov/common-export-documents
+- DHL commercial invoice guidance (general business guidance): https://www.dhl.com/discover/en-pk/b2b-advice/b2b-e-commerce-resources/how-to-create-a-commercial-invoice
+- Trade Commissioner Canada documentation checklist: https://www.tradecommissioner.gc.ca/en/step-by-step-guide-exporting/resources/documentation-checklist.html
+
+Jurisdiction-specific research still required before any compliance claim:
+Pakistan and destination pharma requirements (for example Kenya, Sudan, South
+Sudan and Somalia/Somaliland where relevant), customs HS classification,
+valuation/currency rules, Incoterms (ICC), public company registries and
+reliable contact evidence. Use public sources only; no paid calls, no
+confidential data disclosure and no credentials in docs/tests. Unknown evidence
+stays recorded as unresolved.
+
+OSS reuse requires mature maintained components evaluated for license,
+maintenance, security/advisories, compatibility, footprint and measured benefit;
+do not add a dependency merely to satisfy reuse. Preserve existing UI and
+browser-local/no-sign-in architecture, protected raw NVL data and V1 scope. Do
+not turn EdgeView into a customs filing, ERP, accounting/proforma or regulatory
+certification platform without explicit owner approval. Update this policy and
+the ledger when sources, domain rules or requirements change.
+
+## Invoice reconstruction policy (owner clarification 2026-12-24)
+
+This is the canonical invoice clarification mapped to existing requirements
+EV-R195..EV-R217 through the ledger tasks EV-INV-001..EV-INV-023 (pending until
+the invoice phase unless a dependency requires earlier work).
+
+- Selecting a shipment row opens shipment details with visible
+  **Print invoice** and **Preview invoice** actions. The selected shipment's
+  stable ID resolves all associated product lines; never print the whole
+  filtered dataset or only the clicked product row.
+- Preserve source invoice references and same-day grouping. Show a warning and
+  require confirmation for ambiguous grouping; preserve explicit conflicting
+  evidence exceptions.
+- Historical trade data is not an original commercial invoice. Default to a
+  clearly labeled **reconstructed shipment invoice/report**, not an original or
+  customs-certified invoice. An issuer-authorized commercial invoice is allowed
+  only with verified transaction details and explicit confirmation.
+- Locally persisted branding settings include company legal name, safe PNG/JPEG
+  logo upload with size limits and no remote fetching, address/contact, and
+  optional registration/tax IDs. Clearly distinguish report preparer branding
+  from actual seller/exporter and never impersonate or invent authority.
+- Use professional A4 print preview, the browser print dialog and PDF download
+  using existing reliable rendering where feasible: repeated table headers on
+  every multipage page, no clipping, page numbers, explicit currency and totals.
+  Print and PDF output must agree with the selected shipment data.
+- Editable document-only fields retain provenance and never mutate source rows.
+  Fields, when available or explicitly user supplied: exporter/seller;
+  buyer/importer; consignee; addresses; invoice number and invoice date separate
+  from shipment date; shipment/PO references; origin/destination; transport
+  references; Incoterm plus named place; payment terms; currency; product
+  description; HS code; quantity/UOM; unit price; line value; freight,
+  insurance, discount and tax where evidenced; subtotal and grand total.
+- Pharma fields are optional and included only when evidenced or user supplied:
+  strength, dosage form, pack size, batch/lot, expiry, manufacturer and storage
+  requirements.
+- Never invent missing fields, tax rates, licenses, signatures, exchange rates
+  or invoice numbers. Mark unknown distinctly from zero. Use decimal-safe
+  arithmetic, do not sum repeated invoice totals per product row, do not combine
+  currencies without an explicit sourced conversion, and surface reconciliation
+  discrepancies.
+- Preserve source facts vs user edits and support a reproducible snapshot for
+  reprint if the existing architecture supports it. Required coverage includes
+  row isolation, multi-product shipments, conflicting/ambiguous grouping,
+  duplicate totals, missing values vs zero, currency precision, branding
+  persistence, unsafe logo rejection, long names, multipage print/PDF parity,
+  offline operation and no confidential-data leakage.
+- Do not add a new ERP, accounting or proforma module without owner approval.

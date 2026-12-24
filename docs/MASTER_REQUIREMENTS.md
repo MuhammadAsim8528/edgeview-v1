@@ -2,6 +2,8 @@
 
 397-item inventory; status is not inferred from titles. Existing ENGINEERING_LEDGER.json remains authoritative. Derived scope (including telemetry, extra formats, website, channels and updater) requires confirmation. GitHub ZIP first, then Windows x64, Linux, browser.
 
+Domain validation and invoice policy: the owner directive of 2026-12-24 is recorded in `docs/REQUIREMENTS_ENGINEERING.md` and applies to all applicable requirements by impact-based reassessment, without resetting verified work. It is linked from AGENTS.md, ENGINEERING_MASTER_GUIDE.md and PHASE_EXECUTION.md; EV-R195..EV-R217 map to EV-INV-001..EV-INV-023 and remain pending until the invoice phase unless a dependency requires earlier work.
+
 ## Phase 1: Repository cleanup
 
 Execution: Inventory references including dynamic loading, packaging and tests; prove redundancy before removal; small reversible changes and regression tests.
