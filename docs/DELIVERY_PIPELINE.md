@@ -34,7 +34,10 @@ Docker is an isolated QA environment here, not a Linux production app. It expose
 no ports, mounts no laptop data, and contains no real provider secrets. The build
 needs network access for the base image and locked npm dependencies. The final
 release smoke check runs without network/provider calls. `.dockerignore` uses an
-allowlist to exclude runtime files and Git history from the build context.
+allowlist to exclude runtime files and Git history from the build context while
+retaining the CI workflow and root durable documentation files that regression
+tests read. The image runs as the non-root `node` user and performs typecheck,
+lint, the full V1 suite, build and runtime smoke during image construction.
 
 Do not deploy this local application as a public multi-user service: authentication,
 tenant isolation and public HTTPS deployment require a separate approved design.

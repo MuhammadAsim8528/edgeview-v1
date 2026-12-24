@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 44,
+  "revision": 45,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T17:21:16.995Z",
+  "updated_at": "2026-12-24T17:33:09.742Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -2969,6 +2969,47 @@
           "commit": "78d47cedef7796d105cb13066f1149beafdcb620"
         }
       }
+    },
+    {
+      "id": "EV-DOCKER-001",
+      "description": "Docker reliability - repair the QA image build context to include all regression inputs and verify the digest-pinned non-root offline QA container end to end",
+      "priority": "high",
+      "severity": "docker_reliability",
+      "components": [
+        ".dockerignore",
+        "Dockerfile",
+        "server/tests/configuration_invariants.test.ts",
+        "docs/DELIVERY_PIPELINE.md",
+        "docs/OUTSTANDING_WORK.md"
+      ],
+      "assignee": "Build/release engineer",
+      "dependencies": [
+        "EV-COMPAT-001"
+      ],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R019"
+      ],
+      "acceptance_criteria": [
+        "The Docker QA build context includes every active input required by the regression suites, including CI workflow metadata, root durable documentation and CI-required root files, while retaining secret/state exclusions and only the blank .env.example re-inclusion.",
+        "The Dockerfile remains digest-pinned, source-only, non-root QA rather than a Linux production deployment, copies the required context inputs, and runs typecheck, lint, full test:v1, build and release runtime smoke.",
+        "Configuration invariant regression coverage fails on drift in the required Docker inputs, COPY wiring, retention of full QA gates and safety exclusions.",
+        "Actual local Docker build and offline constrained container run pass on the exact candidate, with documentation distinguishing local Docker evidence from hosted CI and Windows runtime support."
+      ],
+      "criteria_status": {
+        "The Docker QA build context includes every active input required by the regression suites, including CI workflow metadata, root durable documentation and CI-required root files, while retaining secret/state exclusions and only the blank .env.example re-inclusion.": "implemented",
+        "The Dockerfile remains digest-pinned, source-only, non-root QA rather than a Linux production deployment, copies the required context inputs, and runs typecheck, lint, full test:v1, build and release runtime smoke.": "implemented",
+        "Configuration invariant regression coverage fails on drift in the required Docker inputs, COPY wiring, retention of full QA gates and safety exclusions.": "implemented",
+        "Actual local Docker build and offline constrained container run pass on the exact candidate, with documentation distinguishing local Docker evidence from hosted CI and Windows runtime support.": "implemented"
+      },
+      "verification_evidence": [
+        "Pre-review implementation pending independent audit: a clean local Docker QA build exposed missing regression inputs in the source-only image. .dockerignore and Dockerfile now include .github/workflows, AGENTS.md, EDGEVIEW_OPERATIONS.md and the existing durable docs while preserving the allowlist and secret/state exclusions.",
+        "server/tests/configuration_invariants.test.ts now guards the additional Docker context and COPY inputs and retains the full check/build/runtime QA gate assertions.",
+        "docs/DELIVERY_PIPELINE.md and docs/OUTSTANDING_WORK.md describe the QA input boundary and local verification status without claiming Linux production support or a hosted CI rerun. Candidate validation and independent audit are pending."
+      ],
+      "commits": [],
+      "blockers": [],
+      "updated_at": "2026-12-24T17:33:09.742Z"
     }
   ],
   "ambiguities": [

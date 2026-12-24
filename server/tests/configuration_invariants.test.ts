@@ -9,8 +9,9 @@ const lines = (file: string) => readText(file).split(/\r?\n/);
 const dockerIgnore = lines('.dockerignore');
 for (const required of [
   '!Dockerfile', '!.dockerignore', '!.gitignore',
-  '!package.json', '!package-lock.json', '!metadata.json', '!README.md', '!EDGEVIEW_ARCHITECTURE.md',
+  '!package.json', '!package-lock.json', '!metadata.json', '!AGENTS.md', '!README.md', '!EDGEVIEW_ARCHITECTURE.md', '!EDGEVIEW_OPERATIONS.md',
   '!tsconfig.json', '!vite.config.ts', '!eslint.config.js', '!index.html', '!server.ts', '!EdgeView.bat',
+  '!.github/', '!.github/workflows/', '!.github/workflows/**',
   '!docs/', '!docs/**', '!server/', '!shared/', '!src/', '!public/', '!assets/', '!scripts/',
 ]) {
   assert.equal(dockerIgnore.includes(required), true, `.dockerignore must include QA build input: ${required}`);
@@ -24,10 +25,11 @@ for (const prohibited of ['**/.env*', '**/config.json', '**/config.prev.json', '
 }
 
 const dockerfile = readText('Dockerfile');
-for (const file of ['Dockerfile', '.dockerignore', '.gitignore', '.env.example', 'metadata.json', 'README.md', 'EDGEVIEW_ARCHITECTURE.md']) {
+for (const file of ['Dockerfile', '.dockerignore', '.gitignore', '.env.example', 'metadata.json', 'AGENTS.md', 'README.md', 'EDGEVIEW_ARCHITECTURE.md', 'EDGEVIEW_OPERATIONS.md']) {
   assert.match(dockerfile, new RegExp(`COPY[^\\n]*${file.replace(/[.]/g, '\\.')}`), `Dockerfile must copy test input: ${file}`);
 }
 assert.match(dockerfile, /^COPY --chown=node:node docs \.\/docs$/m, 'Dockerfile must copy documentation inputs used by regression tests');
+assert.match(dockerfile, /^COPY --chown=node:node \.github\/workflows \.\/\.github\/workflows$/m, 'Dockerfile must copy CI workflow inputs used by script regression tests');
 assert.match(dockerfile, /^RUN npm run check && npm run build && npm run test:release:runtime$/m, 'Docker QA must retain full check/build/runtime gates');
 
 const envExample = readText('.env.example');
