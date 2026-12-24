@@ -6,7 +6,7 @@
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T06:40:40.365Z",
+  "updated_at": "2026-12-24T09:58:41.021Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -878,7 +878,7 @@
       "dependencies": [
         "EV-SCRIPT-001"
       ],
-      "status": "verification_pending",
+      "status": "verified",
       "acceptance_criteria": [
         "Ledger JSON structure is normalized: task, decision and ambiguity IDs are unique, all task statuses use the declared vocabulary, and every commit entry contains a canonical full SHA (with optional unchanged annotation).",
         "Exact repeated verification evidence strings and duplicate commit hashes are removed while every distinct evidence sentence and commit is preserved.",
@@ -887,19 +887,54 @@
         "Validated cleanup evidence is recorded honestly: cleanup revision increments only for the new ledger task and validation/review outcomes are not claimed before review."
       ],
       "criteria_status": {
-        "Ledger JSON structure is normalized: task, decision and ambiguity IDs are unique, all task statuses use the declared vocabulary, and every commit entry contains a canonical full SHA (with optional unchanged annotation).": "not_run",
-        "Exact repeated verification evidence strings and duplicate commit hashes are removed while every distinct evidence sentence and commit is preserved.": "not_run",
-        "Unmapped legacy criteria_status keys are removed from non-verified tasks without promoting any task or deleting its verification evidence or blockers.": "not_run",
-        "The ledger validator rejects malformed criteria status keys, duplicate evidence/commit hashes, non-canonical commit references and duplicate top-level decision/ambiguity/agent IDs, while retaining verified criterion proof verification.": "not_run",
-        "Validated cleanup evidence is recorded honestly: cleanup revision increments only for the new ledger task and validation/review outcomes are not claimed before review.": "not_run"
+        "Ledger JSON structure is normalized: task, decision and ambiguity IDs are unique, all task statuses use the declared vocabulary, and every commit entry contains a canonical full SHA (with optional unchanged annotation).": "verified",
+        "Exact repeated verification evidence strings and duplicate commit hashes are removed while every distinct evidence sentence and commit is preserved.": "verified",
+        "Unmapped legacy criteria_status keys are removed from non-verified tasks without promoting any task or deleting its verification evidence or blockers.": "verified",
+        "The ledger validator rejects malformed criteria status keys, duplicate evidence/commit hashes, non-canonical commit references and duplicate top-level decision/ambiguity/agent IDs, while retaining verified criterion proof verification.": "verified",
+        "Validated cleanup evidence is recorded honestly: cleanup revision increments only for the new ledger task and validation/review outcomes are not claimed before review.": "verified"
       },
       "verification_evidence": [
         "Pre-cleanup ledger revision 32 had 44 tasks, 62 exact repeated verification evidence entries (primarily EV-DEP-001 copy/paste rollups), unmapped legacy criteria status keys on 12 non-verified tasks, duplicate DEC-004/DEC-005 IDs and non-canonical short or annotated commit references.",
-        "Cleanup pending independent review: no pre-review validation or approval is claimed here."
+        "Cleanup pending independent review: no pre-review validation or approval is claimed here.",
+        "Implementation commit 433dcc0bc7cd7b1279c7e243801c0966055c21c3 (revision 32 -> 33, 44 -> 45 tasks): removed 62 exact duplicate verification evidence entries (EV-DEP-001 86 -> 24 while preserving all 24 distinct ordered entries and trimming leading whitespace only), canonicalized all 70 commit entries to full 40-character existing SHAs with annotations preserved, removed unmapped legacy criteria_status keys only from 12 non-verified tasks without changing any task status, evidence or blockers, and renamed duplicate decision IDs to DEC-008 (old duplicate DEC-004) and DEC-009 (old duplicate DEC-005).",
+        "scripts/ledger-validator.mjs now rejects unknown criteria_status keys for every task, duplicate/empty verification evidence, short or non-canonical commit references, duplicate commit hashes, unknown/invalid criterion proofs, duplicate status vocabulary entries, duplicate decision/ambiguity/agent-role identifiers and task statuses outside the declared vocabulary; its fixture block checks each new rule independently and still rejects all prior invalid verified-task cases.",
+        "Follow-up commit 67d7b1a431429576c40cf3fab0fdb247131e8ca2 corrected the remaining DEC-004 cross-references to DEC-008 and added isolated mutation fixtures for unknown pending criteria_status keys, duplicate decisions/ambiguities/agent roles/status vocabulary, invalid criterion result and unknown criterion_evidence key.",
+        "Final local validation on 67d7b1a431429576c40cf3fab0fdb247131e8ca2: node scripts/ledger-validator.mjs PASS ledger revision 33 45 tasks and shared validation fixtures; npm run test:release PASS including ledger validator, route contracts, release smoke and loopback fail-closed test; git diff --check clean; worktree only owner-modified docs/requirements-tracker.html remained unstaged and excluded.",
+        "Prior fresh reviewer found the incomplete DEC-004 rename references and missing isolated mutation cases; both were fixed in 67d7b1a. Owner then directed GitHub Copilot for independent auditing. GitHub Copilot CLI prompt-mode audit of exact range b56badbc06b65a14b49ec4b3d4e7cf51ba9af859..67d7b1a431429576c40cf3fab0fdb247131e8ca2 returned PASS with no findings: confirmed verified tasks/proofs unchanged, no promotion or evidence/blocker loss, EV-DEP 86 -> 24 preserving distinct entries, canonical valid SHAs, DEC-001..DEC-009 unique and cross refs correct, validator/mutation fixtures sound, EV-LEDGER-001 left verification_pending. Copilot independently ran node scripts/ledger-validator.mjs (PASS revision 33/45), git diff --check (exit 0) and git status; it did not run broader V1 suites, which are unaffected by this ledger-only cleanup."
       ],
-      "commits": [],
+      "commits": [
+        "433dcc0bc7cd7b1279c7e243801c0966055c21c3",
+        "67d7b1a431429576c40cf3fab0fdb247131e8ca2"
+      ],
       "blockers": [],
-      "criterion_evidence": {}
+      "criterion_evidence": {
+        "Ledger JSON structure is normalized: task, decision and ambiguity IDs are unique, all task statuses use the declared vocabulary, and every commit entry contains a canonical full SHA (with optional unchanged annotation).": {
+          "result": "passed",
+          "test": "scripts/ledger-validator.mjs",
+          "commit": "67d7b1a431429576c40cf3fab0fdb247131e8ca2"
+        },
+        "Exact repeated verification evidence strings and duplicate commit hashes are removed while every distinct evidence sentence and commit is preserved.": {
+          "result": "passed",
+          "test": "scripts/ledger-validator.mjs",
+          "commit": "67d7b1a431429576c40cf3fab0fdb247131e8ca2"
+        },
+        "Unmapped legacy criteria_status keys are removed from non-verified tasks without promoting any task or deleting its verification evidence or blockers.": {
+          "result": "passed",
+          "test": "scripts/ledger-validator.mjs",
+          "commit": "67d7b1a431429576c40cf3fab0fdb247131e8ca2"
+        },
+        "The ledger validator rejects malformed criteria status keys, duplicate evidence/commit hashes, non-canonical commit references and duplicate top-level decision/ambiguity/agent IDs, while retaining verified criterion proof verification.": {
+          "result": "passed",
+          "test": "scripts/ledger-validator.mjs",
+          "commit": "67d7b1a431429576c40cf3fab0fdb247131e8ca2"
+        },
+        "Validated cleanup evidence is recorded honestly: cleanup revision increments only for the new ledger task and validation/review outcomes are not claimed before review.": {
+          "result": "passed",
+          "test": "scripts/ledger-validator.mjs",
+          "commit": "67d7b1a431429576c40cf3fab0fdb247131e8ca2"
+        }
+      },
+      "updated_at": "2026-12-24T09:58:41.019Z"
     },
     {
       "id": "EV-ENV-001",
