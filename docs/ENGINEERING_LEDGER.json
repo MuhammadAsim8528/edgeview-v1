@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 29,
+  "revision": 30,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T05:32:47.793Z",
+  "updated_at": "2026-12-24T05:48:37.486Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -647,6 +647,74 @@
         }
       },
       "updated_at": "2026-12-24T05:32:47.793Z"
+    },
+    {
+      "id": "EV-MARKDOWN-001",
+      "description": "Markdown cleanup - align active README and architecture documentation with current V1 runtime truth and add drift regression coverage without rewriting historical audit snapshots",
+      "priority": "high",
+      "severity": "repository_cleanup",
+      "components": [
+        "README.md",
+        "EDGEVIEW_ARCHITECTURE.md",
+        "server/tests/markdown_invariants.test.ts",
+        "test:v1"
+      ],
+      "assignee": "Engineering lead",
+      "dependencies": [],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Active architecture documentation accurately states configurable NVIDIA NIM (default) / Groq primary AI routing with the other configured AI provider as fallback",
+        "False claims that retired experimental modules remain dormant and references to nonexistent server/data_provenance.ts are removed from active architecture documentation while the archive manifest and all ownership-map paths exist",
+        "README verification commands exist in package.json and include typecheck, lint, test:v1, build and test:release",
+        "Markdown invariant regression test verifies runtime AI ordering, existing ownership paths, valid README commands and active claims, and is registered in test:v1",
+        "Targeted markdown test, typecheck, lint, test:v1, build and release runtime smoke pass; historical audit/QA snapshots are left untouched"
+      ],
+      "criteria_status": {
+        "Active architecture documentation accurately states configurable NVIDIA NIM (default) / Groq primary AI routing with the other configured AI provider as fallback": "verified",
+        "False claims that retired experimental modules remain dormant and references to nonexistent server/data_provenance.ts are removed from active architecture documentation while the archive manifest and all ownership-map paths exist": "verified",
+        "README verification commands exist in package.json and include typecheck, lint, test:v1, build and test:release": "verified",
+        "Markdown invariant regression test verifies runtime AI ordering, existing ownership paths, valid README commands and active claims, and is registered in test:v1": "verified",
+        "Targeted markdown test, typecheck, lint, test:v1, build and release runtime smoke pass; historical audit/QA snapshots are left untouched": "verified"
+      },
+      "verification_evidence": [
+        "Commit d2e3d0dfb6533e80a3f9b9c7364b990c8a474881 changed only README.md, EDGEVIEW_ARCHITECTURE.md, package.json and new server/tests/markdown_invariants.test.ts. Historical audit/QA markdown snapshots were left untouched.",
+        "EDGEVIEW_ARCHITECTURE.md now documents configured AI providers ordered with saved primary first (NVIDIA NIM default, Groq configurable) and the other configured provider as fallback, matching server/settings.ts default primary_ai_provider 'NVIDIA' and server/v1_engine.ts orderAiProviders usage. Removed false 'Deliberately dormant code' / repository-still-contains claim replaced with retired-code boundary pointing to existing docs/LEGACY_ARCHIVE_MANIFEST.md, and removed nonexistent server/data_provenance.ts from ownership map.",
+        "README verification block now lists npm ci plus typecheck, lint, test:v1, build and test:release; all npm run commands exist in package.json. markdown_invariants.test.ts validates exact active AI/table claims, absence of stale claims, archive and every ownership-map path existence, and documented command existence; registered at end of test:v1.",
+        "Fresh independent read-only review of d2e3d0dfb6533e80a3f9b9c7364b990c8a474881 by OpenCode model opencode/deepseek-v4.1-flash-free (task node:delegated-task:command%3Amcp%3Ae99c5ec3-46c2-4ae7-a203-29653ce93d92%3Adelegate-task%3A9cc6bbe4-32c3-4c16-a361-3ab40997c408): PASS with no blocking findings. Reviewer independently confirmed runtime docs alignment, removed stale claims and paths, existing manifest/ownership paths, valid commands, non-vacuous registered invariant test, and untouched historical snapshots.",
+        "Reviewer independently ran node --import tsx server/tests/markdown_invariants.test.ts (PASS), npm run typecheck (exit 0; first slow run timed out and rerun passed), and npm run lint (exit 0).",
+        "Local validation on d2e3d0d: node --import tsx server/tests/markdown_invariants.test.ts PASS; npm run typecheck PASS; npm run lint PASS; npm run test:v1 PASS including markdown, asset and dependency invariants; npm run build PASS (Vite 1709 modules plus esbuild server bundle/metadata); npm run test:release PASS including production release smoke and loopback fail-closed test."
+      ],
+      "commits": [
+        "d2e3d0dfb6533e80a3f9b9c7364b990c8a474881"
+      ],
+      "criterion_evidence": {
+        "Active architecture documentation accurately states configurable NVIDIA NIM (default) / Groq primary AI routing with the other configured AI provider as fallback": {
+          "result": "passed",
+          "test": "server/tests/markdown_invariants.test.ts",
+          "commit": "d2e3d0dfb6533e80a3f9b9c7364b990c8a474881"
+        },
+        "False claims that retired experimental modules remain dormant and references to nonexistent server/data_provenance.ts are removed from active architecture documentation while the archive manifest and all ownership-map paths exist": {
+          "result": "passed",
+          "test": "server/tests/markdown_invariants.test.ts",
+          "commit": "d2e3d0dfb6533e80a3f9b9c7364b990c8a474881"
+        },
+        "README verification commands exist in package.json and include typecheck, lint, test:v1, build and test:release": {
+          "result": "passed",
+          "test": "server/tests/markdown_invariants.test.ts",
+          "commit": "d2e3d0dfb6533e80a3f9b9c7364b990c8a474881"
+        },
+        "Markdown invariant regression test verifies runtime AI ordering, existing ownership paths, valid README commands and active claims, and is registered in test:v1": {
+          "result": "passed",
+          "test": "server/tests/markdown_invariants.test.ts",
+          "commit": "d2e3d0dfb6533e80a3f9b9c7364b990c8a474881"
+        },
+        "Targeted markdown test, typecheck, lint, test:v1, build and release runtime smoke pass; historical audit/QA snapshots are left untouched": {
+          "result": "passed",
+          "test": "scripts/release-smoke.mjs",
+          "commit": "d2e3d0dfb6533e80a3f9b9c7364b990c8a474881"
+        }
+      },
+      "updated_at": "2026-12-24T05:48:37.486Z"
     },
     {
       "id": "EV-ENV-001",
