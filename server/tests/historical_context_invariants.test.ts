@@ -27,6 +27,8 @@ for (const required of [
   'docs/audits/',
   'not independently confirmed',
   'never import, bulk-restore',
+  'gitignored; not present in every checkout',
+  'Recompute the digest only when the archive exists',
   'No confidential customer records, credentials or provider secrets',
   'git rev-parse HEAD',
   'git status --short --branch',
