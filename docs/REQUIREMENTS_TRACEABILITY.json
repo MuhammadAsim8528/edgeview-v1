@@ -8,8 +8,8 @@
   "phase_count": 15,
   "summary": {
     "total": 397,
-    "verified": 14,
-    "verification_pending": 1,
+    "verified": 15,
+    "verification_pending": 0,
     "open": 382,
     "blocked": 0
   },
@@ -162,7 +162,7 @@
       "ledger_tasks": [
         "EV-CANON-001"
       ],
-      "status": "verification_pending"
+      "status": "verified"
     },
     {
       "id": "EV-R016",

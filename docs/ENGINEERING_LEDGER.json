@@ -6,7 +6,7 @@
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T15:24:11.754Z",
+  "updated_at": "2026-12-24T15:30:56.239Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -1270,7 +1270,7 @@
       "dependencies": [
         "EV-REQ-001"
       ],
-      "status": "verification_pending",
+      "status": "verified",
       "requirement_ids": [
         "EV-R015"
       ],
@@ -1281,18 +1281,45 @@
         "Canonical ledger rules are documented, the traceability report/pending EV-R015 state stays consistent, and relevant gates plus fresh independent audit pass."
       ],
       "criteria_status": {
-        "The authoritative ledger declares canonical schema version 2 and every task carries a unique requirement_ids array; only explicit numbered-requirement mappings are present and each EV-R ID maps to at most one ledger task.": "not_run",
-        "Requirement traceability is derived from ledger task requirement_ids instead of a hardcoded script map, with unmapped requirements remaining open and all 397 IDs still reconciled against the single numbered inventory.": "not_run",
-        "The ledger validator enforces canonical schema version, requirement_ids shape/uniqueness/range and cross-task mapping uniqueness, with mutation fixtures covering malformed and duplicate mappings; existing proof validation remains intact.": "not_run",
-        "Canonical ledger rules are documented, the traceability report/pending EV-R015 state stays consistent, and relevant gates plus fresh independent audit pass.": "not_run"
+        "The authoritative ledger declares canonical schema version 2 and every task carries a unique requirement_ids array; only explicit numbered-requirement mappings are present and each EV-R ID maps to at most one ledger task.": "verified",
+        "Requirement traceability is derived from ledger task requirement_ids instead of a hardcoded script map, with unmapped requirements remaining open and all 397 IDs still reconciled against the single numbered inventory.": "verified",
+        "The ledger validator enforces canonical schema version, requirement_ids shape/uniqueness/range and cross-task mapping uniqueness, with mutation fixtures covering malformed and duplicate mappings; existing proof validation remains intact.": "verified",
+        "Canonical ledger rules are documented, the traceability report/pending EV-R015 state stays consistent, and relevant gates plus fresh independent audit pass.": "verified"
       },
       "verification_evidence": [
         "Pre-review implementation: ledger schema_version set to 2; requirement_ids added to every task (EV-R001..EV-R014 mapped to existing verified tasks, all other legacy tasks empty); EV-CANON-001 pending maps EV-R015; generator now reads ledger task requirement_ids rather than a hardcoded map; validator enforces canonical schema and unique/valid requirement mappings; canonical ledger documentation added.",
-        "Candidate pending independent audit: no final acceptance is claimed in this pending state."
+        "Candidate pending independent audit: no final acceptance is claimed in this pending state.",
+        "Candidate commit 7d84814afc12fda33bcb1dee903953f4d1b07a20 set ledger schema_version 2, added requirement_ids to all 50 tasks (15 unique EV-R001..EV-R015 mappings, 35 legacy tasks empty), removed the generator's hardcoded mapping table, extended ledger-validator to enforce canonical schema/mapping uniqueness/range with mutation fixtures, added docs/CANONICAL_LEDGER.md, updated requirements engineering docs, and regenerated derived traceability.",
+        "Local validation on 7d84814afc12fda33bcb1dee903953f4d1b07a20: npm run requirements:trace PASS; node scripts/generate-requirements-traceability.mjs --check PASS; --self-test PASS; node --import tsx server/tests/requirements_invariants.test.ts PASS; node scripts/ledger-validator.mjs PASS revision 38 50 tasks; npm run typecheck PASS; npm run lint PASS; npm run test:v1 PASS including all 30 suites; npm run build PASS (1709 Vite modules, esbuild bundle and build metadata buildId 87f8422225e65abe95932a6c1166d02c57bd634945b1c0f04b9035be1c2938ac); npm run test:release PASS; git diff --check clean.",
+        "Owner directed GitHub Copilot for independent auditing. Fresh Copilot CLI read-only audit of exact candidate 7d84814afc12fda33bcb1dee903953f4d1b07a20 with parent 354c6aef69f5ac2c05aabd89e424c2eee4ec08d1 returned PASS: confirmed schema 2, all 50 tasks requirement_ids, unique R001-R015 mappings, 35 empty legacy arrays, 14 verified/1 pending/382 open, no hardcoded generator map, validator mutation coverage, invariant ledger-to-report/freshness checks, seven-file docs-only scope and no runtime/unrelated changes. Copilot ran ledger validator, trace --check, generator --self-test, requirements invariants and git diff --check (all PASS); it did not run broader suites, which implementer ran as listed above."
       ],
-      "commits": [],
+      "commits": [
+        "7d84814afc12fda33bcb1dee903953f4d1b07a20"
+      ],
       "blockers": [],
-      "criterion_evidence": {}
+      "criterion_evidence": {
+        "The authoritative ledger declares canonical schema version 2 and every task carries a unique requirement_ids array; only explicit numbered-requirement mappings are present and each EV-R ID maps to at most one ledger task.": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "7d84814afc12fda33bcb1dee903953f4d1b07a20"
+        },
+        "Requirement traceability is derived from ledger task requirement_ids instead of a hardcoded script map, with unmapped requirements remaining open and all 397 IDs still reconciled against the single numbered inventory.": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "7d84814afc12fda33bcb1dee903953f4d1b07a20"
+        },
+        "The ledger validator enforces canonical schema version, requirement_ids shape/uniqueness/range and cross-task mapping uniqueness, with mutation fixtures covering malformed and duplicate mappings; existing proof validation remains intact.": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "7d84814afc12fda33bcb1dee903953f4d1b07a20"
+        },
+        "Canonical ledger rules are documented, the traceability report/pending EV-R015 state stays consistent, and relevant gates plus fresh independent audit pass.": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "7d84814afc12fda33bcb1dee903953f4d1b07a20"
+        }
+      },
+      "updated_at": "2026-12-24T15:30:56.238Z"
     },
     {
       "id": "EV-ENV-001",
