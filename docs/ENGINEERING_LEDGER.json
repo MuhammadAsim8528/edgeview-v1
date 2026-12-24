@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 25,
+  "revision": 26,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T01:44:13.218Z",
+  "updated_at": "2026-12-24T01:48:31.128Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -347,22 +347,43 @@
       ],
       "assignee": "Engineering lead",
       "dependencies": [],
-      "status": "verification_pending",
+      "status": "verified",
       "acceptance_criteria": [
         "Unused frontend SystemHealthResponse and SystemProviderHealth type contracts removed after verifying zero imports/consumers",
         "Cleanup invariant test asserts removed type contracts remain absent from active src/types/index.ts",
         "Release runtime smoke passes after independently scoped dead-code cleanup"
       ],
       "criteria_status": {
-        "Unused frontend SystemHealthResponse and SystemProviderHealth type contracts removed after verifying zero imports/consumers": "not_run",
-        "Cleanup invariant test asserts removed type contracts remain absent from active src/types/index.ts": "not_run",
-        "Release runtime smoke passes after independently scoped dead-code cleanup": "not_run"
+        "Unused frontend SystemHealthResponse and SystemProviderHealth type contracts removed after verifying zero imports/consumers": "verified",
+        "Cleanup invariant test asserts removed type contracts remain absent from active src/types/index.ts": "verified",
+        "Release runtime smoke passes after independently scoped dead-code cleanup": "verified"
       },
       "verification_evidence": [
-        "Reclassified from overlapping EV-ZOMBIE-001 evidence on 2026-12-24. Initial cleanup review identified that identical zombie-table/provider acceptance criteria and commit evidence double-counted EV-R001 and EV-R002. Independent dead-code-specific cleanup remains verification_pending."
+        "Commit 54aeb8a971758837b0dbb9605bf3e240298212e6: removed unreferenced SystemProviderHealth and SystemHealthResponse declarations from src/types/index.ts after repository-wide proof of zero active imports/consumers; removes the dead firecrawl field carried only by that type. Added non-vacuous regression guard in server/tests/cleanup_invariants.test.ts.",
+        "Fresh independent read-only review of 54aeb8a971758837b0dbb9605bf3e240298212e6 by OpenCode model opencode/deepseek-v4.1-flash-free (task node:delegated-task:command%3Amcp%3Ae99c5ec3-46c2-4ae7-a203-29653ce93d92%3Adelegate-task%3A8a370ef7-7bf8-471e-9425-1538bb0d7f22): PASS. Reviewer independently ran cleanup_invariants, npm run typecheck and npm run lint; all exit 0. Low-risk caveat: guard matches interface declarations only.",
+        "Local gates on 54aeb8a971758837b0dbb9605bf3e240298212e6: npm run typecheck PASS, npm run lint PASS, npm run test:v1 PASS (21 files), npm run build PASS, npm run test:release PASS."
       ],
-      "commits": [],
-      "updated_at": "2026-12-24T01:44:13.218Z"
+      "commits": [
+        "54aeb8a971758837b0dbb9605bf3e240298212e6"
+      ],
+      "updated_at": "2026-12-24T01:48:31.128Z",
+      "criterion_evidence": {
+        "Unused frontend SystemHealthResponse and SystemProviderHealth type contracts removed after verifying zero imports/consumers": {
+          "result": "passed",
+          "test": "server/tests/cleanup_invariants.test.ts",
+          "commit": "54aeb8a971758837b0dbb9605bf3e240298212e6"
+        },
+        "Cleanup invariant test asserts removed type contracts remain absent from active src/types/index.ts": {
+          "result": "passed",
+          "test": "server/tests/cleanup_invariants.test.ts",
+          "commit": "54aeb8a971758837b0dbb9605bf3e240298212e6"
+        },
+        "Release runtime smoke passes after independently scoped dead-code cleanup": {
+          "result": "passed",
+          "test": "scripts/release-smoke.mjs",
+          "commit": "54aeb8a971758837b0dbb9605bf3e240298212e6"
+        }
+      }
     },
     {
       "id": "EV-DUP-001",
