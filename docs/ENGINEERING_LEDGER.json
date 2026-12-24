@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 24,
+  "revision": 25,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-23T16:30:00.000Z",
+  "updated_at": "2026-12-24T01:44:13.218Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -201,10 +201,26 @@
       "reviewer": "OpenCode independent subagent (nvidia/nvidia/nemotron-3-ultra-550b-a55b)",
       "reviewed_at": "2026-12-23T13:48:11.081Z",
       "criterion_evidence": {
-        "No duplicate capability definitions - V1_PROVIDER_IDS, providerObservationSince, v1ProviderTests, boundedText, buildV1ProviderReport, buildV1Capabilities, unavailableCapabilityResponse exist only in server/utils/capabilities.ts": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "1288d59f42b6deb19eacf863e2b3eeb90d040988" },
-        "No circular imports - verify import graph is acyclic": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "1288d59f42b6deb19eacf863e2b3eeb90d040988" },
-        "Enrichment routes work - /api/enrich/company (via enrichRouter), /api/enrich/batch, /api/enrich/jobs* all functional": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "1288d59f42b6deb19eacf863e2b3eeb90d040988" },
-        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "1288d59f42b6deb19eacf863e2b3eeb90d040988" }
+        "No duplicate capability definitions - V1_PROVIDER_IDS, providerObservationSince, v1ProviderTests, boundedText, buildV1ProviderReport, buildV1Capabilities, unavailableCapabilityResponse exist only in server/utils/capabilities.ts": {
+          "result": "passed",
+          "test": "scripts/release-smoke.mjs",
+          "commit": "1288d59f42b6deb19eacf863e2b3eeb90d040988"
+        },
+        "No circular imports - verify import graph is acyclic": {
+          "result": "passed",
+          "test": "scripts/release-smoke.mjs",
+          "commit": "1288d59f42b6deb19eacf863e2b3eeb90d040988"
+        },
+        "Enrichment routes work - /api/enrich/company (via enrichRouter), /api/enrich/batch, /api/enrich/jobs* all functional": {
+          "result": "passed",
+          "test": "scripts/release-smoke.mjs",
+          "commit": "1288d59f42b6deb19eacf863e2b3eeb90d040988"
+        },
+        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release": {
+          "result": "passed",
+          "test": "scripts/release-smoke.mjs",
+          "commit": "1288d59f42b6deb19eacf863e2b3eeb90d040988"
+        }
       }
     },
     {
@@ -225,36 +241,63 @@
       "dependencies": [],
       "status": "verified",
       "acceptance_criteria": [
-        "Legacy campaign tables removed from sqlite.ts schema (research_campaigns, research_campaign_events, research_campaign_tasks, research_campaign_sources, research_campaign_claims, research_campaign_observations, research_campaign_candidate_facts) - verified no runtime consumers",
-        "Legacy provider fallbacks (firecrawl, tavily, exa, linkup, apify) removed from v1_engine.ts - not in V1_PROVIDER_IDS, disabled by default, no active V1 use",
-        "Legacy provider settings (firecrawl, gemini, tavily, exa, linkup, apify api_key/enabled) removed from settings.ts - only Serper, Hunter, NVIDIA, Groq remain",
-        "Legacy provider constants removed from credential_store.ts CREDENTIAL_FIELDS and job_manager.ts RESEARCH_PROVIDERS",
-        "Duplicate getAllDatasetRows in stats_router.ts consolidated - preserve route-specific fields (date, invoice_no, hs_code, raw_row) in stats_router local extractRowData, use shared dataset_rows for common fields",
-        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release"
+        "All seven legacy research_campaign* table definitions removed from sqlite.ts schema with no active runtime consumers",
+        "Legacy provider fallbacks removed from v1_engine.ts with no active V1 runtime consumers",
+        "Legacy provider settings removed from settings.ts - only Serper, Hunter, NVIDIA and Groq remain",
+        "Legacy provider constants removed from credential_store.ts and job_manager.ts - only active provider fields/providers remain",
+        "Duplicate dataset-row mapping consolidated - stats_router uses shared getRawDatasetRows with route-specific extractRowData preserving date, invoice_no, hs_code and raw_row",
+        "Release runtime smoke passes after cleanup"
       ],
       "criteria_status": {
-        "Legacy campaign tables removed from sqlite.ts schema (research_campaigns, research_campaign_events, research_campaign_tasks, research_campaign_sources, research_campaign_claims, research_campaign_observations, research_campaign_candidate_facts) - verified no runtime consumers": "verified",
-        "Legacy provider fallbacks (firecrawl, tavily, exa, linkup, apify) removed from v1_engine.ts - not in V1_PROVIDER_IDS, disabled by default, no active V1 use": "verified",
-        "Legacy provider settings (firecrawl, gemini, tavily, exa, linkup, apify api_key/enabled) removed from settings.ts - only Serper, Hunter, NVIDIA, Groq remain": "verified",
-        "Legacy provider constants removed from credential_store.ts CREDENTIAL_FIELDS and job_manager.ts RESEARCH_PROVIDERS": "verified",
-        "Duplicate getAllDatasetRows in stats_router.ts consolidated - preserve route-specific fields (date, invoice_no, hs_code, raw_row) in stats_router local extractRowData, use shared dataset_rows for common fields": "verified",
-        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release": "verified"
+        "All seven legacy research_campaign* table definitions removed from sqlite.ts schema with no active runtime consumers": "verified",
+        "Legacy provider fallbacks removed from v1_engine.ts with no active V1 runtime consumers": "verified",
+        "Legacy provider settings removed from settings.ts - only Serper, Hunter, NVIDIA and Groq remain": "verified",
+        "Legacy provider constants removed from credential_store.ts and job_manager.ts - only active provider fields/providers remain": "verified",
+        "Duplicate dataset-row mapping consolidated - stats_router uses shared getRawDatasetRows with route-specific extractRowData preserving date, invoice_no, hs_code and raw_row": "verified",
+        "Release runtime smoke passes after cleanup": "verified"
       },
       "verification_evidence": [
-        "Commit 13194f5a65978e334205099fe0bd2c64e3178f45: removes 7 legacy campaign tables (120 lines) from sqlite.ts, 5 legacy search/scrape fallbacks (190+ lines) from v1_engine.ts, 6 legacy provider settings (60+ lines) from settings.ts, legacy constants from credential_store.ts and job_manager.ts, consolidates getAllDatasetRows duplicate in stats_router.ts using shared getRawDatasetRows from dataset_rows.ts",
-        "Independent OpenCode review: all acceptance criteria verified, zero runtime consumers for removed campaign tables, legacy fallbacks not in V1_PROVIDER_IDS and disabled by default",
-        "npm run typecheck: PASS, npm run lint: PASS, npm run test:v1: PASS (18 suites), npm run build: PASS, npm run test:release: PASS"
+        "Commits 13194f5a65978e334205099fe0bd2c64e3178f45, 5d64ae8ba1b87f5c6dc3f1ef6581696a37b26372, 06f0ba3b74712918656d90a47e45938f003cb4f9: remove all seven legacy research_campaign* table definitions, retired provider fallbacks/settings/constants, and duplicate dataset-row mapping; add legacy DB and credential compatibility preservation; close review findings with strict envelope validation and criterion-specific invariants.",
+        "Fresh independent read-only review of 06f0ba3b74712918656d90a47e45938f003cb4f9 by OpenCode model opencode/deepseek-v4.1-flash-free (task node:delegated-task:command%3Amcp%3Ae99c5ec3-46c2-4ae7-a203-29653ce93d92%3Adelegate-task%3A57562e1c-ef94-4d82-96b3-15ae69623553): PASS. Reviewer independently ran cleanup_invariants, credential_store and sqlite_initialization_safety tests plus npm run typecheck; all exit 0.",
+        "Local gates on 06f0ba3b74712918656d90a47e45938f003cb4f9: npm run typecheck PASS, npm run lint PASS, npm run test:v1 PASS (21 test files including cleanup invariants), npm run build PASS, npm run test:release PASS; focused history-production-runtime, config persistence, provider sync, credential origin and model-origin tests PASS.",
+        "Reviewer noted separate R004/R002 residue outside this acceptance (unused frontend health type, GEMINI type union, zero-count legacy stats keys, stale env/comment labels); none has an active V1 runtime consumer."
       ],
       "commits": [
-        "13194f5a65978e334205099fe0bd2c64e3178f45"
+        "13194f5a65978e334205099fe0bd2c64e3178f45",
+        "5d64ae8ba1b87f5c6dc3f1ef6581696a37b26372",
+        "06f0ba3b74712918656d90a47e45938f003cb4f9"
       ],
       "criterion_evidence": {
-        "Legacy campaign tables removed from sqlite.ts schema (research_campaigns, research_campaign_events, research_campaign_tasks, research_campaign_sources, research_campaign_claims, research_campaign_observations, research_campaign_candidate_facts) - verified no runtime consumers": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
-        "Legacy provider fallbacks (firecrawl, tavily, exa, linkup, apify) removed from v1_engine.ts - not in V1_PROVIDER_IDS, disabled by default, no active V1 use": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
-        "Legacy provider settings (firecrawl, gemini, tavily, exa, linkup, apify api_key/enabled) removed from settings.ts - only Serper, Hunter, NVIDIA, Groq remain": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
-        "Legacy provider constants removed from credential_store.ts CREDENTIAL_FIELDS and job_manager.ts RESEARCH_PROVIDERS": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
-        "Duplicate getAllDatasetRows in stats_router.ts consolidated - preserve route-specific fields (date, invoice_no, hs_code, raw_row) in stats_router local extractRowData, use shared dataset_rows for common fields": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
-        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" }
+        "All seven legacy research_campaign* table definitions removed from sqlite.ts schema with no active runtime consumers": {
+          "result": "passed",
+          "test": "server/tests/sqlite_initialization_safety.test.ts",
+          "commit": "06f0ba3b74712918656d90a47e45938f003cb4f9"
+        },
+        "Legacy provider fallbacks removed from v1_engine.ts with no active V1 runtime consumers": {
+          "result": "passed",
+          "test": "server/tests/cleanup_invariants.test.ts",
+          "commit": "06f0ba3b74712918656d90a47e45938f003cb4f9"
+        },
+        "Legacy provider settings removed from settings.ts - only Serper, Hunter, NVIDIA and Groq remain": {
+          "result": "passed",
+          "test": "server/tests/cleanup_invariants.test.ts",
+          "commit": "06f0ba3b74712918656d90a47e45938f003cb4f9"
+        },
+        "Legacy provider constants removed from credential_store.ts and job_manager.ts - only active provider fields/providers remain": {
+          "result": "passed",
+          "test": "server/tests/cleanup_invariants.test.ts",
+          "commit": "06f0ba3b74712918656d90a47e45938f003cb4f9"
+        },
+        "Duplicate dataset-row mapping consolidated - stats_router uses shared getRawDatasetRows with route-specific extractRowData preserving date, invoice_no, hs_code and raw_row": {
+          "result": "passed",
+          "test": "server/tests/cleanup_invariants.test.ts",
+          "commit": "06f0ba3b74712918656d90a47e45938f003cb4f9"
+        },
+        "Release runtime smoke passes after cleanup": {
+          "result": "passed",
+          "test": "scripts/release-smoke.mjs",
+          "commit": "06f0ba3b74712918656d90a47e45938f003cb4f9"
+        }
       },
       "candidates": [
         {
@@ -287,7 +330,8 @@
           "evidence": "stats_router.ts has local getAllDatasetRows (line 83) and extractRowData (line 46) with route-specific fields (date, invoice_no, hs_code, raw_row) that dataset_rows.ts lacks; dataset_rows.ts used by countries.ts and server.ts",
           "classification": "duplicate_consolidate"
         }
-      ]
+      ],
+      "updated_at": "2026-12-24T01:44:13.218Z"
     },
     {
       "id": "EV-DEAD-001",
@@ -303,36 +347,73 @@
       ],
       "assignee": "Engineering lead",
       "dependencies": [],
-      "status": "verified",
+      "status": "verification_pending",
       "acceptance_criteria": [
-        "Legacy campaign tables removed - zero runtime consumers (proven by EV-ZOMBIE-001)",
-        "Legacy provider fallbacks removed - not in V1_PROVIDER_IDS, disabled by default, no active V1 use (proven by EV-ZOMBIE-001)",
-        "Legacy provider settings removed - only Serper, Hunter, NVIDIA, Groq remain (proven by EV-ZOMBIE-001)",
-        "Legacy provider constants removed from credential_store.ts and job_manager.ts (proven by EV-ZOMBIE-001)",
-        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release"
+        "Unused frontend SystemHealthResponse and SystemProviderHealth type contracts removed after verifying zero imports/consumers",
+        "Cleanup invariant test asserts removed type contracts remain absent from active src/types/index.ts",
+        "Release runtime smoke passes after independently scoped dead-code cleanup"
       ],
       "criteria_status": {
-        "Legacy campaign tables removed - zero runtime consumers (proven by EV-ZOMBIE-001)": "verified",
-        "Legacy provider fallbacks removed - not in V1_PROVIDER_IDS, disabled by default, no active V1 use (proven by EV-ZOMBIE-001)": "verified",
-        "Legacy provider settings removed - only Serper, Hunter, NVIDIA, Groq remain (proven by EV-ZOMBIE-001)": "verified",
-        "Legacy provider constants removed from credential_store.ts and job_manager.ts (proven by EV-ZOMBIE-001)": "verified",
-        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release": "verified"
+        "Unused frontend SystemHealthResponse and SystemProviderHealth type contracts removed after verifying zero imports/consumers": "not_run",
+        "Cleanup invariant test asserts removed type contracts remain absent from active src/types/index.ts": "not_run",
+        "Release runtime smoke passes after independently scoped dead-code cleanup": "not_run"
       },
       "verification_evidence": [
-        "Addressed by EV-ZOMBIE-001 commit 13194f5a65978e334205099fe0bd2c64e3178f45: removed 7 legacy campaign tables, 5 legacy provider fallbacks, 6 legacy provider settings, legacy provider constants",
-        "Independent OpenCode review: all acceptance criteria verified, zero runtime consumers for removed campaign tables, legacy fallbacks not in V1_PROVIDER_IDS and disabled by default",
-        "npm run typecheck: PASS, npm run lint: PASS, npm run test:v1: PASS (18 suites), npm run build: PASS, npm run test:release: PASS"
+        "Reclassified from overlapping EV-ZOMBIE-001 evidence on 2026-12-24. Initial cleanup review identified that identical zombie-table/provider acceptance criteria and commit evidence double-counted EV-R001 and EV-R002. Independent dead-code-specific cleanup remains verification_pending."
+      ],
+      "commits": [],
+      "updated_at": "2026-12-24T01:44:13.218Z"
+    },
+    {
+      "id": "EV-DUP-001",
+      "description": "Duplicate code removal - unnecessary competing implementations of the same responsibility",
+      "priority": "immediate",
+      "severity": "repository_cleanup",
+      "components": [
+        "server.ts",
+        "server/docx_report.ts"
+      ],
+      "assignee": "Engineering lead",
+      "dependencies": [],
+      "status": "verified",
+      "acceptance_criteria": [
+        "Duplicate local cleanMarkdown definition removed from server.ts - exactly one definition remains in server/docx_report.ts",
+        "No duplicate or unused cleanMarkdown import remains in server.ts; canonical markdown cleaning behavior is preserved",
+        "Release runtime smoke passes after duplicate cleanup"
+      ],
+      "criteria_status": {
+        "Duplicate local cleanMarkdown definition removed from server.ts - exactly one definition remains in server/docx_report.ts": "verified",
+        "No duplicate or unused cleanMarkdown import remains in server.ts; canonical markdown cleaning behavior is preserved": "verified",
+        "Release runtime smoke passes after duplicate cleanup": "verified"
+      },
+      "verification_evidence": [
+        "Commit 0ead0af6d3b9b42499b0839948fd85b07ca2d1ab removed the duplicate local cleanMarkdown implementation from server.ts and introduced the canonical docx_report.ts import; first independent review found that import unused. Commit 06f0ba3b74712918656d90a47e45938f003cb4f9 removed the unused import; canonical docx_report.ts cleanMarkdown remains the single definition.",
+        "server/tests/cleanup_invariants.test.ts asserts one definition in docx_report.ts, no local definition in server.ts, and direct markdown-link/mailto/emphasis/backtick/null behavior.",
+        "Fresh independent read-only re-review of 06f0ba3b74712918656d90a47e45938f003cb4f9 by OpenCode model opencode/deepseek-v4.1-flash-free (task node:delegated-task:command%3Amcp%3Ae99c5ec3-46c2-4ae7-a203-29653ce93d92%3Adelegate-task%3A57562e1c-ef94-4d82-96b3-15ae69623553): PASS; independently ran cleanup_invariants, credential_store and sqlite_initialization_safety tests plus npm run typecheck; all exit 0.",
+        "Local gates on 06f0ba3b74712918656d90a47e45938f003cb4f9: npm run typecheck PASS, npm run lint PASS, npm run test:v1 PASS (21 test files), npm run build PASS, npm run test:release PASS."
       ],
       "commits": [
-        "13194f5a65978e334205099fe0bd2c64e3178f45"
+        "0ead0af6d3b9b42499b0839948fd85b07ca2d1ab",
+        "06f0ba3b74712918656d90a47e45938f003cb4f9"
       ],
       "criterion_evidence": {
-        "Legacy campaign tables removed - zero runtime consumers (proven by EV-ZOMBIE-001)": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
-        "Legacy provider fallbacks removed - not in V1_PROVIDER_IDS, disabled by default, no active V1 use (proven by EV-ZOMBIE-001)": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
-        "Legacy provider settings removed - only Serper, Hunter, NVIDIA, Groq remain (proven by EV-ZOMBIE-001)": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
-        "Legacy provider constants removed from credential_store.ts and job_manager.ts (proven by EV-ZOMBIE-001)": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" },
-        "All tests pass: npm run typecheck, npm run lint, npm run test:v1, npm run build, npm run test:release": { "result": "passed", "test": "scripts/release-smoke.mjs", "commit": "13194f5a65978e334205099fe0bd2c64e3178f45" }
-      }
+        "Duplicate local cleanMarkdown definition removed from server.ts - exactly one definition remains in server/docx_report.ts": {
+          "result": "passed",
+          "test": "server/tests/cleanup_invariants.test.ts",
+          "commit": "06f0ba3b74712918656d90a47e45938f003cb4f9"
+        },
+        "No duplicate or unused cleanMarkdown import remains in server.ts; canonical markdown cleaning behavior is preserved": {
+          "result": "passed",
+          "test": "server/tests/cleanup_invariants.test.ts",
+          "commit": "06f0ba3b74712918656d90a47e45938f003cb4f9"
+        },
+        "Release runtime smoke passes after duplicate cleanup": {
+          "result": "passed",
+          "test": "scripts/release-smoke.mjs",
+          "commit": "06f0ba3b74712918656d90a47e45938f003cb4f9"
+        }
+      },
+      "updated_at": "2026-12-24T01:44:13.218Z"
     },
     {
       "id": "EV-ENV-001",
