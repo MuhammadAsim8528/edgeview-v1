@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 33,
+  "revision": 34,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T09:58:41.021Z",
+  "updated_at": "2026-12-24T10:05:39.832Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -935,6 +935,50 @@
         }
       },
       "updated_at": "2026-12-24T09:58:41.019Z"
+    },
+    {
+      "id": "EV-ENTRY-001",
+      "description": "Entry-point analysis - inventory and verify backend, frontend, development, Windows launcher, packaging and QA-container entry points without changing runtime behavior",
+      "priority": "high",
+      "severity": "entrypoint_integrity",
+      "components": [
+        "package.json",
+        "server.ts",
+        "index.html",
+        "src/main.tsx",
+        "EdgeView.bat",
+        "scripts/dev-server.mjs",
+        "scripts/build-if-needed.mjs",
+        "scripts/package-windows.mjs",
+        "Dockerfile",
+        "EDGEVIEW_ARCHITECTURE.md",
+        "server/tests/entrypoint_invariants.test.ts"
+      ],
+      "assignee": "Engineering lead",
+      "dependencies": [
+        "EV-LEDGER-001"
+      ],
+      "status": "verification_pending",
+      "acceptance_criteria": [
+        "Authoritative executable entry points are inventoried from package scripts, backend/frontend startup, Windows launcher, packaging and QA container, with each role and wiring traced to actual files.",
+        "Active launch documentation matches runtime behavior: production static serving and loopback binding, dev-only Vite flag, browser bootstrap, digest-based rebuild check and QA-container purpose, correcting stale timestamp claims.",
+        "A registered entrypoint invariant test guards package build/start/dev wiring, server dev/prod modes, React mount, launcher port/host/build flow, build identity artifacts, packaging inputs, Docker QA command and documentation coverage.",
+        "Targeted and full relevant local gates pass on the implementation candidate and fresh independent audit confirms no entrypoint regression or unsupported claim."
+      ],
+      "criteria_status": {
+        "Authoritative executable entry points are inventoried from package scripts, backend/frontend startup, Windows launcher, packaging and QA container, with each role and wiring traced to actual files.": "not_run",
+        "Active launch documentation matches runtime behavior: production static serving and loopback binding, dev-only Vite flag, browser bootstrap, digest-based rebuild check and QA-container purpose, correcting stale timestamp claims.": "not_run",
+        "A registered entrypoint invariant test guards package build/start/dev wiring, server dev/prod modes, React mount, launcher port/host/build flow, build identity artifacts, packaging inputs, Docker QA command and documentation coverage.": "not_run",
+        "Targeted and full relevant local gates pass on the implementation candidate and fresh independent audit confirms no entrypoint regression or unsupported claim.": "not_run"
+      },
+      "verification_evidence": [
+        "Pre-review inventory: production backend source server.ts is bundled by esbuild to dist/server.cjs and launched by npm start/EdgeView.bat with NODE_ENV=production; server.ts serves dist/ by default and requires EDGEVIEW_DEV_SERVER=1 for Vite middleware; frontend index.html loads src/main.tsx which mounts src/App.tsx in #root; dev script runs scripts/dev-server.mjs with tsx server.ts and dev flags; EdgeView.bat verifies project_root health, repairs locked dependencies, runs digest-based build-if-needed, binds 127.0.0.1:3901 and opens browser; package-windows stages and verifies distribution; Dockerfile is source-only QA with test:release:runtime CMD.",
+        "Correction found during analysis: EDGEVIEW_ARCHITECTURE.md claimed build-if-needed watched file timestamps, but scripts/build-if-needed.mjs compares version, sourceDigest, artifactDigest and readBuildIdentity. Documentation corrected and guarded by invariant test.",
+        "Implementation pending independent audit: entrypoint_invariants.test.ts added and registered in test:v1; no runtime behavior intentionally changed."
+      ],
+      "commits": [],
+      "blockers": [],
+      "criterion_evidence": {}
     },
     {
       "id": "EV-ENV-001",

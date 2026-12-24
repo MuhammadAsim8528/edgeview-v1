@@ -53,9 +53,21 @@ Provider response fields are not silently discarded. The normalized schema refer
 
 - Active tab, sidebar state, selected file, Contacts view/filter/page/selection, selected research run, and scroll positions use persistent browser storage.
 - Enrichment never changes the active tab.
-- `EdgeView.bat` installs missing dependencies, rebuilds only when watched source files are newer than `dist`, starts port 3901, waits for health, and opens the browser.
-- `scripts/build-if-needed.mjs` provides the fast incremental launch check.
+- `EdgeView.bat` installs missing dependencies, rebuilds when build identity is missing or does not match the current source/artifact digest and version, starts port 3901 on loopback, waits for health, and opens the browser.
+- `scripts/build-if-needed.mjs` provides the fast incremental launch check using `sourceDigest`, `artifactDigest`, version and recorded build identity, not file timestamps.
 - The desktop shortcut points to the real installation, so future source changes flow into the launched app automatically.
+
+## Runtime entry points
+
+| Entry point | Role | Wiring and constraints |
+|---|---|---|
+| `server.ts` | Backend API and frontend host | Bundled to `dist/server.cjs`; production mode serves `dist/` by default; Vite middleware is enabled only when `EDGEVIEW_DEV_SERVER=1`; production binds to loopback only. |
+| `dist/server.cjs` | Production backend artifact | Produced by the esbuild step in `npm run build` from `server.ts`; launched by `npm start` and `EdgeView.bat` with `NODE_ENV=production`. |
+| `index.html` and `src/main.tsx` | Browser application | Vite builds `index.html`, which loads `src/main.tsx`; React mounts `src/App.tsx` into the single `#root` element. |
+| `scripts/dev-server.mjs` | Local development wrapper | Starts `tsx server.ts` with `NODE_ENV=development` and `EDGEVIEW_DEV_SERVER=1`; never used by production launch. |
+| `EdgeView.bat` | Windows desktop launcher | Verifies an existing port 3901 instance belongs to this installation, repairs dependencies, runs the digest-based build check, starts `node dist\server.cjs` on `127.0.0.1:3901`, and opens the browser. |
+| `scripts/package-windows.mjs` | Windows package builder | Stages the built `dist` artifacts, source entry points, launcher and runtime scripts, then verifies the package manifest. |
+| `Dockerfile` | Reproducible QA container | Source-only QA environment, not the Windows desktop runtime; its command runs `npm run test:release:runtime`. |
 
 ## Retired code boundary
 
@@ -83,4 +95,4 @@ Pre-V1 campaign, orchestration, retired-provider, and research modules were remo
 | App state/navigation | `src/store/appStore.ts`, `src/App.tsx` |
 | Contacts and full evidence | `src/components/Contacts.tsx`, `src/components/SourceEvidenceModal.tsx` |
 | Live jobs/research | `src/components/BatchEnrichmentModal.tsx`, `src/components/ResearchWorkspace.tsx` |
-| Build/package/launch | `EdgeView.bat`, `scripts/build-if-needed.mjs`, `scripts/package-windows.mjs` |
+| Build/package/launch | `EdgeView.bat`, `scripts/build-if-needed.mjs`, `scripts/ensure-dependencies.mjs`, `scripts/build-metadata.mjs`, `scripts/package-windows.mjs`, `Dockerfile` |
