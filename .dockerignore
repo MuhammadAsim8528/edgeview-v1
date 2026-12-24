@@ -1,12 +1,17 @@
 **
 !package.json
 !package-lock.json
+!metadata.json
+!README.md
+!EDGEVIEW_ARCHITECTURE.md
 !tsconfig.json
 !vite.config.ts
 !eslint.config.js
 !index.html
 !server.ts
 !EdgeView.bat
+!docs/
+!docs/**
 !server/
 !server/**
 !shared/
@@ -24,6 +29,7 @@
 **/*.db
 **/*.tmp
 **/.env*
+!.env.example
 **/config.json
 **/config.prev.json
 **/.test-cache/**

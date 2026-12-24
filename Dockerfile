@@ -4,7 +4,8 @@ FROM node:24-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bd
 WORKDIR /app
 COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
-COPY --chown=node:node tsconfig.json vite.config.ts eslint.config.js index.html server.ts EdgeView.bat ./
+COPY --chown=node:node tsconfig.json vite.config.ts eslint.config.js index.html server.ts EdgeView.bat .env.example metadata.json README.md EDGEVIEW_ARCHITECTURE.md ./
+COPY --chown=node:node docs ./docs
 COPY --chown=node:node server ./server
 COPY --chown=node:node shared ./shared
 COPY --chown=node:node src ./src
