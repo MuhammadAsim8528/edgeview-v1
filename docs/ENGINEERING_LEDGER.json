@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 45,
+  "revision": 48,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T17:33:09.742Z",
+  "updated_at": "2026-12-24T18:14:26.586Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -2986,7 +2986,7 @@
       "dependencies": [
         "EV-COMPAT-001"
       ],
-      "status": "verification_pending",
+      "status": "verified",
       "requirement_ids": [
         "EV-R019"
       ],
@@ -2997,19 +2997,51 @@
         "Actual local Docker build and offline constrained container run pass on the exact candidate, with documentation distinguishing local Docker evidence from hosted CI and Windows runtime support."
       ],
       "criteria_status": {
-        "The Docker QA build context includes every active input required by the regression suites, including CI workflow metadata, root durable documentation and CI-required root files, while retaining secret/state exclusions and only the blank .env.example re-inclusion.": "implemented",
-        "The Dockerfile remains digest-pinned, source-only, non-root QA rather than a Linux production deployment, copies the required context inputs, and runs typecheck, lint, full test:v1, build and release runtime smoke.": "implemented",
-        "Configuration invariant regression coverage fails on drift in the required Docker inputs, COPY wiring, retention of full QA gates and safety exclusions.": "implemented",
-        "Actual local Docker build and offline constrained container run pass on the exact candidate, with documentation distinguishing local Docker evidence from hosted CI and Windows runtime support.": "implemented"
+        "The Docker QA build context includes every active input required by the regression suites, including CI workflow metadata, root durable documentation and CI-required root files, while retaining secret/state exclusions and only the blank .env.example re-inclusion.": "verified",
+        "The Dockerfile remains digest-pinned, source-only, non-root QA rather than a Linux production deployment, copies the required context inputs, and runs typecheck, lint, full test:v1, build and release runtime smoke.": "verified",
+        "Configuration invariant regression coverage fails on drift in the required Docker inputs, COPY wiring, retention of full QA gates and safety exclusions.": "verified",
+        "Actual local Docker build and offline constrained container run pass on the exact candidate, with documentation distinguishing local Docker evidence from hosted CI and Windows runtime support.": "verified"
       },
       "verification_evidence": [
-        "Pre-review implementation pending independent audit: a clean local Docker QA build exposed missing regression inputs in the source-only image. .dockerignore and Dockerfile now include .github/workflows, AGENTS.md, EDGEVIEW_OPERATIONS.md and the existing durable docs while preserving the allowlist and secret/state exclusions.",
-        "server/tests/configuration_invariants.test.ts now guards the additional Docker context and COPY inputs and retains the full check/build/runtime QA gate assertions.",
-        "docs/DELIVERY_PIPELINE.md and docs/OUTSTANDING_WORK.md describe the QA input boundary and local verification status without claiming Linux production support or a hosted CI rerun. Candidate validation and independent audit are pending."
+        "Initial local Docker QA build exposed three missing regression inputs in the source-only image: .github/workflows/ci.yml, EDGEVIEW_OPERATIONS.md and AGENTS.md. Commit 60c0607de6ea5c21d33bdf319c8f41db50b0dc48 repaired .dockerignore and Dockerfile to retain the CI workflow, durable root docs and docs tree while excluding secrets, runtime state and Git history; it added configuration drift checks and updated DELIVERY_PIPELINE and OUTSTANDING_WORK without claiming hosted CI or Linux production support.",
+        "Follow-up commits 48db66f1333c2a3a6a0af43b1e4e7e9dfe010b76, 82fc874a78206ead2ad6db787d492f6594ae046e, 2e9974ffcb15e8e0dc471a90c48383875abbd8ef and d7dfcbff0521f0c89cefabf9c00ea254713e9787 strengthened server/tests/configuration_invariants.test.ts to guard log/temp exclusions, the leading catch-all **, an exact approved list of every ! re-inclusion, the digest-pinned base, deterministic npm ci flags, package manifest COPY, every application-directory COPY, USER node and the full QA gate so context widening or COPY/gate drift fails the suite.",
+        "Dockerfile remains digest-pinned to node:24-bookworm-slim by sha256, copies only the explicit source-only QA inputs, runs npm ci --ignore-scripts --no-audit --no-fund, and keeps RUN npm run check && npm run build && npm run test:release:runtime with QA target user node. Configuration invariants assert the required COPY inputs, full QA gate and closed allowlist.",
+        "Exact-candidate local validation at d7dfcbff0521f0c89cefabf9c00ea254713e9787: docker build --target qa --tag edgeview-qa . completed all 15 build steps including typecheck, lint, full test:v1, production build and runtime smoke; image inspect reported sha256:ff53b903b96dafbd8287fc60e92db02c5d3b5417891cd4fc5381fcbb79e33cb9 with Config.User=node; docker run --rm --network none --memory 2g --cpus 2 edgeview-qa passed the offline production runtime smoke and loopback protection. Local host typecheck, lint, full test:v1, build, test:release, package:windows, verify:package (166 files), package launch checks and git diff --check also passed on the verified working tree.",
+        "Fresh independent Copilot read-only audit of exact code candidate d7dfcbff0521f0c89cefabf9c00ea254713e9787 plus the verified ledger/traceability working tree returned PASS with no blocking defects and confirmed the complete COPY/gate/exclusion guard at server/tests/configuration_invariants.test.ts:9-51, Dockerfile:3-20, .dockerignore:1-43, exact-candidate build/run evidence, and EV-R019 traceability; it independently passed full test:v1, test:release, ledger validator, traceability freshness and git diff --check. Hosted Docker CI remains pending and Docker run was recorded evidence, not rerun by the reviewer.",
+        "Independent read-only Copilot audits identified incomplete context-drift guards (extra ! negations, log/temp exclusion, catch-all **, complete COPY wiring) and stale pending ledger evidence; each was fixed in the follow-up commits above and the verified ledger evidence was then updated.",
+        "Residual limitation: the container is an isolated Linux QA environment, not a supported Linux production replacement for the Windows DPAPI runtime."
       ],
-      "commits": [],
+      "commits": [
+        "60c0607de6ea5c21d33bdf319c8f41db50b0dc48",
+        "48db66f1333c2a3a6a0af43b1e4e7e9dfe010b76",
+        "82fc874a78206ead2ad6db787d492f6594ae046e",
+        "2e9974ffcb15e8e0dc471a90c48383875abbd8ef",
+        "d7dfcbff0521f0c89cefabf9c00ea254713e9787"
+      ],
       "blockers": [],
-      "updated_at": "2026-12-24T17:33:09.742Z"
+      "updated_at": "2026-12-24T18:14:26.586Z",
+      "criterion_evidence": {
+        "The Docker QA build context includes every active input required by the regression suites, including CI workflow metadata, root durable documentation and CI-required root files, while retaining secret/state exclusions and only the blank .env.example re-inclusion.": {
+          "result": "passed",
+          "test": "server/tests/configuration_invariants.test.ts",
+          "commit": "d7dfcbff0521f0c89cefabf9c00ea254713e9787"
+        },
+        "The Dockerfile remains digest-pinned, source-only, non-root QA rather than a Linux production deployment, copies the required context inputs, and runs typecheck, lint, full test:v1, build and release runtime smoke.": {
+          "result": "passed",
+          "test": "server/tests/configuration_invariants.test.ts",
+          "commit": "d7dfcbff0521f0c89cefabf9c00ea254713e9787"
+        },
+        "Configuration invariant regression coverage fails on drift in the required Docker inputs, COPY wiring, retention of full QA gates and safety exclusions.": {
+          "result": "passed",
+          "test": "server/tests/configuration_invariants.test.ts",
+          "commit": "d7dfcbff0521f0c89cefabf9c00ea254713e9787"
+        },
+        "Actual local Docker build and offline constrained container run pass on the exact candidate, with documentation distinguishing local Docker evidence from hosted CI and Windows runtime support.": {
+          "result": "passed",
+          "test": "server/tests/configuration_invariants.test.ts",
+          "commit": "d7dfcbff0521f0c89cefabf9c00ea254713e9787"
+        }
+      }
     }
   ],
   "ambiguities": [
