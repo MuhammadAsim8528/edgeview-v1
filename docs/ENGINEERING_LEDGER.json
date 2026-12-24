@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "revision": 27,
+  "revision": 28,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-24T02:00:33.229Z",
+  "updated_at": "2026-12-24T02:14:21.883Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -512,6 +512,73 @@
         }
       },
       "updated_at": "2026-12-24T02:00:33.229Z"
+    },
+    {
+      "id": "EV-DEPENDENCY-001",
+      "description": "Dependency cleanup - remove unused direct frontend packages motion, recharts, autoprefixer and @eslint/js while synchronizing the lockfile and preserving required runtime/build/test dependencies",
+      "priority": "high",
+      "severity": "dependency_hygiene",
+      "components": [
+        "package.json",
+        "package-lock.json",
+        "server/tests/dependency_invariants.test.ts",
+        "test:v1"
+      ],
+      "assignee": "Engineering lead",
+      "dependencies": [],
+      "status": "verified",
+      "acceptance_criteria": [
+        "motion, recharts, autoprefixer and @eslint/js are absent from direct dependency declarations and resolved lockfile entries after active-source/build/config usage checks",
+        "Package lock root dependencies and devDependencies remain synchronized with package.json and required active runtime, build and test direct packages are retained",
+        "Dependency invariant regression test covers removed packages, retained active direct packages and lockfile root synchronization and is registered in test:v1",
+        "Clean dependency tree verified with npm ls after removal with no invalid, missing or removed direct packages",
+        "Typecheck, lint, production build and release runtime smoke pass after dependency cleanup"
+      ],
+      "criteria_status": {
+        "motion, recharts, autoprefixer and @eslint/js are absent from direct dependency declarations and resolved lockfile entries after active-source/build/config usage checks": "verified",
+        "Package lock root dependencies and devDependencies remain synchronized with package.json and required active runtime, build and test direct packages are retained": "verified",
+        "Dependency invariant regression test covers removed packages, retained active direct packages and lockfile root synchronization and is registered in test:v1": "verified",
+        "Clean dependency tree verified with npm ls after removal with no invalid, missing or removed direct packages": "verified",
+        "Typecheck, lint, production build and release runtime smoke pass after dependency cleanup": "verified"
+      },
+      "verification_evidence": [
+        "Commit 83470de76850f6c3b86b584906b2dff3e9cb812a removed motion, recharts, autoprefixer and @eslint/js from package.json and package-lock.json. removed 47 packages per npm uninstall output; package-file diff deleted 466 lines, reduced dependencies from 20 to 18 and devDependencies from 17 to 15, and added server/tests/dependency_invariants.test.ts registered in test:v1.",
+        "Pre-removal inventory found zero active source/config/script imports or references to the four packages; npm ls showed each only as an otherwise-unreferenced direct top-level declaration. Removed closure included framer-motion and recharts/d3 transitive packages with no remaining lock references.",
+        "Fresh independent read-only review of 83470de76850f6c3b86b584906b2dff3e9cb812a by OpenCode model opencode/deepseek-v4.1-flash-free (task node:delegated-task:command%3Amcp%3Ae99c5ec3-46c2-4ae7-a203-29653ce93d92%3Adelegate-task%3A999a397a-a6bf-473a-b1a5-4d85d4ec8dc1): PASS with no blocking findings. Reviewer independently confirmed zero active references, lockfileVersion 3 root declarations deep-equal package.json, removed packages absent from root and lock entries with cleaned closure and no remaining references, every remaining direct declaration justified, and invariant coverage meaningful and registered.",
+        "Reviewer independently ran node --import tsx server/tests/dependency_invariants.test.ts (PASS, exit 0), npm ls --depth=0 (exit 0, removed packages absent), npm ls --all (exit 0), npm ls motion recharts autoprefixer @eslint/js --depth=0 (empty removed-package result), npm run typecheck (exit 0), and npm run lint (exit 0).",
+        "Local validation on 83470de: node --import tsx server/tests/dependency_invariants.test.ts PASS; npm run typecheck PASS; npm run lint PASS; npm run build PASS (Vite 1709 modules plus esbuild server bundle and metadata); npm run test:release PASS (validator revision 27, system/reports/countries route tests, production release smoke and non-loopback host fail-closed test)."
+      ],
+      "commits": [
+        "83470de76850f6c3b86b584906b2dff3e9cb812a"
+      ],
+      "criterion_evidence": {
+        "motion, recharts, autoprefixer and @eslint/js are absent from direct dependency declarations and resolved lockfile entries after active-source/build/config usage checks": {
+          "result": "passed",
+          "test": "server/tests/dependency_invariants.test.ts",
+          "commit": "83470de76850f6c3b86b584906b2dff3e9cb812a"
+        },
+        "Package lock root dependencies and devDependencies remain synchronized with package.json and required active runtime, build and test direct packages are retained": {
+          "result": "passed",
+          "test": "server/tests/dependency_invariants.test.ts",
+          "commit": "83470de76850f6c3b86b584906b2dff3e9cb812a"
+        },
+        "Dependency invariant regression test covers removed packages, retained active direct packages and lockfile root synchronization and is registered in test:v1": {
+          "result": "passed",
+          "test": "server/tests/dependency_invariants.test.ts",
+          "commit": "83470de76850f6c3b86b584906b2dff3e9cb812a"
+        },
+        "Clean dependency tree verified with npm ls after removal with no invalid, missing or removed direct packages": {
+          "result": "passed",
+          "test": "server/tests/dependency_invariants.test.ts",
+          "commit": "83470de76850f6c3b86b584906b2dff3e9cb812a"
+        },
+        "Typecheck, lint, production build and release runtime smoke pass after dependency cleanup": {
+          "result": "passed",
+          "test": "scripts/release-smoke.mjs",
+          "commit": "83470de76850f6c3b86b584906b2dff3e9cb812a"
+        }
+      },
+      "updated_at": "2026-12-24T02:14:21.883Z"
     },
     {
       "id": "EV-ENV-001",
