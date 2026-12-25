@@ -3,15 +3,15 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 94,
+  "ledger_revision": 95,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {
     "total": 397,
-    "verified": 26,
-    "verification_pending": 24,
-    "open": 347,
-    "blocked": 0
+    "verified": 27,
+    "verification_pending": 23,
+    "open": 346,
+    "blocked": 1
   },
   "requirements": [
     {
@@ -282,15 +282,17 @@
       "ledger_tasks": [
         "EV-DEV-001"
       ],
-      "status": "verification_pending"
+      "status": "verified"
     },
     {
       "id": "EV-R028",
       "phase": 2,
       "phase_title": "Engineering foundation",
       "title": "Git governance",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-GIT-001"
+      ],
+      "status": "blocked"
     },
     {
       "id": "EV-R029",

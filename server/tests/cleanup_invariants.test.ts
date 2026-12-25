@@ -5,6 +5,9 @@ import { cleanMarkdown } from '../docx_report';
 import { CREDENTIAL_FIELDS } from '../credential_store';
 import { V1_PROVIDER_IDS } from '../utils/capabilities';
 import { extractRowData } from '../stats_router';
+import { getInternationalImporterDirectory } from '../international_importer_directory';
+import { TradeRelationshipResolver } from '../trade_relationship_resolver';
+import { cleanInlineMarkdownLinks } from '../markdown';
 
 const root = process.cwd();
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -16,6 +19,31 @@ assert.equal(cleanMarkdown(' [Example](https://example.invalid) **Bold** _Italic
 assert.equal(cleanMarkdown('Contact [team](mailto:info@example.invalid) now'), 'Contact team now');
 assert.equal(cleanMarkdown(null), '');
 assert.equal(cleanMarkdown(undefined), '');
+const malformedMarkdown = `Before [${'[\\](http://'.repeat(5000)}`;
+const started = Date.now();
+assert.ok(cleanMarkdown(malformedMarkdown).startsWith('Before '));
+assert.ok(Date.now() - started < 2000, 'malformed Markdown must not cause catastrophic regex backtracking');
+assert.equal(cleanInlineMarkdownLinks('[empty]() and [](https://example.invalid)'), 'empty and ');
+assert.equal(cleanInlineMarkdownLinks('x [unclosed and [nested](not-a-link'), 'x [unclosed and [nested](not-a-link');
+for (const count of [10_000, 50_000, 100_000, 400_000]) {
+  for (const suffix of [']', '']) {
+    const before = Date.now();
+    assert.equal(cleanInlineMarkdownLinks(`${'['.repeat(count)}${suffix}`), `${'['.repeat(count)}${suffix}`);
+    assert.ok(Date.now() - before < 1000, `single-pass scanner must stay bounded for ${count} unmatched brackets with suffix ${JSON.stringify(suffix)}`);
+  }
+}
+const originalTradeIndex = TradeRelationshipResolver.buildTradeIndex;
+TradeRelationshipResolver.buildTradeIndex = async () => ({ importedFrom: new Map(), suppliedTo: new Map() });
+try {
+  const directory = await getInternationalImporterDirectory([{
+    id: 'markdown-fixture', company_name: 'Markdown Fixture', country: 'Kenya',
+    website: malformedMarkdown,
+  } as any], { importedFrom: new Map(), suppliedTo: new Map() });
+  assert.equal(directory.totalImporters, 1);
+  assert.ok(directory.countrySections[0].importers[0].website.startsWith('Before '));
+} finally {
+  TradeRelationshipResolver.buildTradeIndex = originalTradeIndex;
+}
 
 assert.deepEqual([...V1_PROVIDER_IDS].sort(), ['groq', 'hunter', 'nvidia', 'serper']);
 assert.deepEqual([...CREDENTIAL_FIELDS].sort(), ['groq_api_key', 'hunter_api_key', 'nvidia_api_key', 'serper_api_key']);

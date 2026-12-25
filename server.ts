@@ -31,6 +31,7 @@ import { createShutdownController } from './server/shutdown';
 import { flushInitializedDatabase, getOperationalDatabaseStatus } from './server/sqlite';
 import { requiresOperationalDatabase } from './server/storage_mutation_guard';
 import { API_VERSION, PORT, useViteDevServer } from './server/runtime_context';
+import { localRateLimitMiddleware } from './server/local_rate_limit';
 
 const app = express();
 let closing = false;
@@ -59,27 +60,7 @@ app.use((req, res, next) => {
   next();
 });
 
-const mutationWindows = new Map<string, { startedAt: number; count: number }>();
-app.use((req, res, next) => {
-  const modelDiscovery = req.path === '/api/ai/models';
-  if (!modelDiscovery && !['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
-  // Fixed bucket names avoid unbounded map growth from attacker-chosen paths.
-  // Apply to upload aliases outside /api as well as API mutations.
-  const key = modelDiscovery ? 'model-discovery' : 'local-mutations';
-  const limit = modelDiscovery ? 12 : 120;
-  const now = Date.now();
-  const entry = mutationWindows.get(key);
-  if (!entry || now - entry.startedAt >= 60_000) {
-    mutationWindows.set(key, { startedAt: now, count: 1 });
-    return next();
-  }
-  entry.count += 1;
-  if (entry.count > limit) {
-    res.setHeader('Retry-After', String(Math.max(1, Math.ceil((60_000 - (now - entry.startedAt)) / 1000))));
-    return res.status(429).json({ success: false, code: 'LOCAL_RATE_LIMITED', message: 'Too many local requests. Try again in a moment.', recoverable: true });
-  }
-  next();
-});
+app.use(localRateLimitMiddleware());
 
 // Enable Gzip compression for fast API responses
 app.use(compression());

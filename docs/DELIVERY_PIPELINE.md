@@ -49,7 +49,9 @@ tenant isolation and public HTTPS deployment require a separate approved design.
 Workflow definitions are not evidence of a successful GitHub run. Inspect the
 commit's Actions results before shipping. Local Docker and Windows results should
 be recorded separately from hosted CI results and actual browser-visible QA.
-Hosted run `51650960057` verified commit
-`6096683eb6f7d979637364746103ce35529f2902` on 2026-12-24: Windows `verify`
+Hosted runs `51748503541` and `51748510072` verified commit
+`8347c834c60cb2da8533a20a677461222628154b` on 2026-12-25: Windows `verify`
 and `docker-qa` succeeded, while `publish` was correctly skipped for a non-tag
-push. This evidence does not prove later commits or an actual tag publication.
+push. PR CodeQL separately reported seven high-severity annotations on that
+head; remediation is under exact-head hosted re-evaluation. These CI results
+do not establish CodeQL clearance or an actual tag publication.

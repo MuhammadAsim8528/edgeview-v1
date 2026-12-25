@@ -39,7 +39,7 @@ Execution: Reconcile history and ledger; reproduce clean builds and dependency a
 - [x] EV-R024 — Open-source reuse
 - [x] EV-R025 — Library benchmarking
 - [x] EV-R026 — QA environment
-- [ ] EV-R027 — Development isolation
+- [x] EV-R027 — Development isolation
 - [ ] EV-R028 — Git governance
 - [ ] EV-R029 — Recovery checkpoints
 - [ ] EV-R030 — Architecture stability

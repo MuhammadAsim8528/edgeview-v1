@@ -17,6 +17,7 @@ import {
 import { buildContactReport } from '../contact_report_model';
 import { ExportValidationError } from '../export_validation';
 import { getSafeAsciiHeaderValue, getSafeContentDisposition } from '../utils/header_encoder';
+import { resolveDbfSourcePath } from '../source_manifest';
 
 export const exportRouter = Router();
 
@@ -82,10 +83,11 @@ exportRouter.get('/api/files/:id/source-export', (req, res) => {
   const file = db.getFileById(req.params.id);
   if (!file) return res.status(404).json({ success: false, code: 'EXPORT_FILE_NOT_FOUND', message: 'Dataset file not found.' });
   const manifest = file.source_manifest;
-  if (!manifest?.source_file_path || !fs.existsSync(manifest.source_file_path)) {
+  const sourcePath = manifest ? resolveDbfSourcePath(manifest) : null;
+  if (!sourcePath || !fs.existsSync(sourcePath)) {
     return res.status(409).json({ success: false, code: 'SOURCE_BYTES_UNAVAILABLE', message: 'Original source bytes are not available for this dataset.' });
   }
-  const bytes = fs.readFileSync(manifest.source_file_path);
+  const bytes = fs.readFileSync(sourcePath);
   if (crypto.createHash('sha256').update(bytes).digest('hex') !== manifest.file_sha256) {
     return res.status(409).json({ success: false, code: 'SOURCE_INTEGRITY_MISMATCH', message: 'Original source bytes failed integrity verification.' });
   }

@@ -7,7 +7,7 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-dbf-manifest-'));
 process.env.EDGEVIEW_TEST_MODE = '1';
 process.env.EDGEVIEW_TEST_DB_DIR = temp;
 process.env.EDGEVIEW_V1_DATA_DIR = path.join(temp, 'runs');
-import { createDbfSourceManifest } from '../source_manifest';
+import { createDbfSourceManifest, resolveDbfSourcePath } from '../source_manifest';
 import { parseDBFBuffer, parseFile } from '../parsers';
 
 function makeDbf(deleted = false) {
@@ -41,6 +41,9 @@ assert.equal(parsed.rows.length, 1);
 assert.equal(parsed.rows[0]._source_row_id, activeId, 'deleted physical rows must not shift source identity');
 assert.equal(parsed.rows[0].QTY, 3);
 assert.equal(parsed.rows[0].BE_DATE, '20260101');
+assert.equal(resolveDbfSourcePath(parsed.source_manifest!), parsed.source_manifest!.source_file_path);
+assert.equal(resolveDbfSourcePath({ ...manifest, file_sha256: '../escape' }), null, 'source resolver must reject non-digest identities');
+assert.equal(resolveDbfSourcePath({ ...manifest, source_file_path: path.join(temp, 'outside.dbf') }), path.join(temp, 'runs', 'source-datasets', `${manifest.file_sha256}.dbf`), 'persisted arbitrary path must not control source lookup');
 fs.rmSync(temp, { recursive: true, force: true });
 assert.throws(() => createDbfSourceManifest(makeDbf(true).subarray(0, 40)), /incomplete|inconsistent/);
 assert.throws(() => createDbfSourceManifest(makeDbf(true).subarray(0, 40)), /incomplete|inconsistent/);

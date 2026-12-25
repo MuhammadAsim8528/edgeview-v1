@@ -718,7 +718,7 @@ export async function runV1Enrichment(companyName: string, country: string, opti
 }
 
 export function getV1Run(runId: string): V1Run | null {
-  if (!/^[a-z0-9-]+$/i.test(runId)) return null;
+  if (!/^run-[a-z0-9-]{1,120}$/.test(runId)) return null;
   const file = runPath(runId); if (!fs.existsSync(file)) return null;
   const persisted = JSON.parse(fs.readFileSync(file, 'utf8'));
   return hydrateV1RunFromStorage(persisted, dataDir) as V1Run;

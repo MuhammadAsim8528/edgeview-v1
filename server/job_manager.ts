@@ -905,7 +905,7 @@ export async function runJobLoop(jobId: string, forceFetch = false): Promise<boo
         await updateJob(jobId, { status: 'COMPLETED', current_company: '', current_stage: 'All requested companies processed', company_states: job.company_states, completed_companies: job.completed_companies, resource_usage: job.resource_usage }, true);
       }
     } catch (err: any) {
-      console.error(`Fatal crash in V1 job loop for ${jobId}:`, err);
+      console.error('Fatal crash in V1 job loop:', jobId, err);
       await updateJob(jobId, { status: 'FAILED', error_message: String(err?.message || err), company_states: job.company_states, completed_companies: job.completed_companies, resource_usage: job.resource_usage }, true);
     } finally {
       release();

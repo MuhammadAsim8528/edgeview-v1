@@ -12,6 +12,7 @@
   VerticalAlign,
 } from 'docx';
 import { buildContactReport, getReportColumnLabels, getReportTitle, type NormalizedImporterReport, type TradeIndex, type ContactReport } from './contact_report_model';
+import { cleanInlineMarkdownLinks } from './markdown';
 
 export interface ReportCompanyContact {
   id: string;
@@ -43,8 +44,8 @@ export interface ReportCompanyContact {
 export function cleanMarkdown(text: string | null | undefined): string {
   if (!text) return '';
   let s = String(text).trim();
-  // 1. Clean markdown links: [label](url) -> label (or raw URL if it's identical or email)
-  s = s.replace(/\[([^\]]+)\]\((?:mailto:)?(?:https?:\/\/[^\)]+|[^\)]+)\)/gi, '$1');
+  // Single-pass scanner: unmatched brackets cannot cause regex backtracking.
+  s = cleanInlineMarkdownLinks(s);
   // 2. Clean bold, italics, underline, and backticks markers
   s = s.replace(/[\*_`~]/g, '');
   return s.trim();

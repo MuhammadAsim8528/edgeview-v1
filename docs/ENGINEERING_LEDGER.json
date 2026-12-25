@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 94,
+  "revision": 95,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-25T07:31:08.556Z",
+  "updated_at": "2026-12-25T09:03:23.302Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -2636,19 +2636,28 @@
         "PR created only when requested and linked to thread"
       ],
       "verification_evidence": [
-        "Local origin configured; integration/v1-release has no upstream and was not advertised during read-only check",
-        "Audit found only older merged license PR and no current CI run",
-        "gh/az/aws CLIs not installed; no permission claim or network workaround",
-        "2026-12-24 reconciliation: local integration/v1-release tracks origin/integration/v1-release; code candidate 6096683eb6f7d979637364746103ce35529f2902 was pushed fast-forward and hosted run 51650960057 succeeded for verify and docker-qa with publish skipped. Earlier no-upstream/no-current-run notes are historical initial-audit observations, not current state. Collaborator, branch-protection and obsolete-access review remains owner-authorized and unresolved."
+        "Historical initial-audit observations: no integration upstream/current CI was visible then; superseded by the observed remote sync below.",
+        "2026-12-24 reconciliation: local integration/v1-release tracks origin/integration/v1-release; code candidate 6096683eb6f7d979637364746103ce35529f2902 was pushed fast-forward and hosted run 51650960057 succeeded for verify and docker-qa with publish skipped.",
+        "2026-12-25 exact Git/GitHub observation after fetch: local and origin/integration/v1-release are both 8347c834c60cb2da8533a20a677461222628154b; public repository default branch is main at 699af39d5c357e22a03d7e54fade48f2f8506f99. Integration is 88 ahead/1 behind origin/main with 125 files changed; no main merge was made. Eight remote branches and integration/main report protected=false in public metadata; this is not an authenticated branch-rule or collaborator review.",
+        "2026-12-25 existing open PR #3 https://github.com/MuhammadAsim8528/edgeview-v1/pull/3 targets main from integration at 8347c83; linked to this thread read-only. Zero GitHub releases were returned; no final tag or public release was created. Push and pull-request runs 51748503541 and 51748510072 both completed successfully for Windows verify and docker-qa; publish was skipped for the non-tag push. PR CodeQL remains a separate check and reported seven high-severity annotations on 8347c83, not a CI regression or an alert-free claim.",
+        "2026-12-25 b7ff249 provenance: owner-authored GitHub Copilot Autofix commit (co-authored by GitHub Advanced Security bot) changes only server/tests/configuration_invariants.test.ts to escape RegExp metacharacters in fixed Docker COPY filenames. Reviewed expression correctly escapes backslash, anchors, quantifiers, groups, classes and alternation; focused configuration_invariants PASS. CodeQL alert state itself is not available through public metadata.",
+        "Public unauthenticated code-scanning and Dependabot alert APIs each returned HTTP 401; no log/token/permission workaround was attempted. A push notice reported 1 high and 1 moderate Dependabot alert on default main, distinct from the two moderate integration advisories documented under EV-DEP-001. Exact default-branch advisory identity/resolution is unverified.",
+        "Route extraction/API parity is covered by server/tests/backend_module_invariants.test.ts, settings HTTP contracts and system/reports/countries route tests; frontend modularization and store-wiring regression by frontend_module_invariants/invoice_export_payload; test:v1, build, release and package gates passed locally. These are bounded regression checks, not a new exhaustive audit of every frontend workflow or private-data history.",
+        "2026-12-25 CodeQL triage at 8347c83: public check annotations identified missing read throttling in static/source-export handlers, polynomial URL/Markdown regexes, a job-ID format string and V1-run path handling. Remediation adds shared local read/mutation/model-discovery buckets, single-pass Markdown scanning, literal log formatting, lowercase bounded legacy run-ID validation and digest-derived DBF source confinement. Independent first review ses_d53b2e314ffeXaIsUVycxo4vJ2 FAILED on regex residual, alias bypass, legacy-ID restriction and query/fragment behavior; second ses_d539f526bffe0jy1lvhE5o63t4 FAILED on unmatched-bracket scanning. Final ses_d539374c8ffencgR21lNFEugsI PASSED the true linear state machine with 400k-bracket cases and 100k randomized compatibility comparisons. Focused synthetic transport, legacy-ID source export, full V1/release/package/offline Docker gates pass. Exact-head hosted CodeQL is pending; no global security clearance or all-alert-closed claim."
       ],
       "commits": [
-        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28 local only"
+        "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28 local only",
+        "8347c834c60cb2da8533a20a677461222628154b"
       ],
       "blockers": [
-        "Owner GitHub authorization/review and explicit PR/branch instructions"
+        "Authenticated collaborator/obsolete-access review and explicit PR/branch instructions",
+        "Authenticated CodeQL/Dependabot details and default-branch remediation evidence; public alert APIs returned 401",
+        "Hosted CodeQL alert resolution on the exact security-remediation commit is pending; Windows/Docker passed on 8347c83"
       ],
-      "requirement_ids": [],
-      "updated_at": "2026-12-24T19:22:21.426Z"
+      "requirement_ids": [
+        "EV-R028"
+      ],
+      "updated_at": "2026-12-25T09:03:23.302Z"
     },
     {
       "id": "EV-INF-001",
@@ -4319,7 +4328,7 @@
       "dependencies": [
         "EV-RUN-001"
       ],
-      "status": "verification_pending",
+      "status": "verified",
       "requirement_ids": [
         "EV-R027"
       ],
@@ -4330,10 +4339,10 @@
         "Independent review and hosted CI confirm the isolation evidence on the exact committed candidate"
       ],
       "criteria_status": {
-        "Development mode requires explicit EDGEVIEW_DEV_SERVER=1 opt-in and production/static mode remains the default without HMR/React Refresh": "implemented",
-        "Test/QA storage uses isolated overrides or .test-cache and refuses production-path equality; dotenv and provider credentials are not inherited into isolated runs": "implemented",
-        "Development and production startup contracts, loopback binding and shutdown behavior are covered by automated tests with no production mutation": "implemented",
-        "Independent review and hosted CI confirm the isolation evidence on the exact committed candidate": "not_run"
+        "Development mode requires explicit EDGEVIEW_DEV_SERVER=1 opt-in and production/static mode remains the default without HMR/React Refresh": "verified",
+        "Test/QA storage uses isolated overrides or .test-cache and refuses production-path equality; dotenv and provider credentials are not inherited into isolated runs": "verified",
+        "Development and production startup contracts, loopback binding and shutdown behavior are covered by automated tests with no production mutation": "verified",
+        "Independent review and hosted CI confirm the isolation evidence on the exact committed candidate": "verified"
       },
       "verification_evidence": [
         "2026-12-25 actual implementation review: scripts/dev-server.mjs explicitly sets NODE_ENV=development and EDGEVIEW_DEV_SERVER=1; runtime_context defaults to static production unless that flag is set. server/db_paths refuses test override equality with production edgeview.db/edgeview_db.json and uses isolated .test-cache by default; settings skips dotenv for test processes. release-smoke asserts no Vite/React-refresh in production shell; loopback-host test refuses 0.0.0.0.",
@@ -4351,14 +4360,39 @@
         "Hosted Docker QA initially failed on Linux-specific fixtures. Reproduced exact failures locally: dangling implicit symlink target, uppercase aliases that are valid distinct Linux paths, and POSIX normal shutdown code 0/null signal differing from Windows. Corrected tests to create synthetic target before aliasing, use junction on Windows and dir symlink on POSIX, limit uppercase alias fixture to Windows, and accept only normal exit 0/no signal or requested SIGTERM/null code. Full docker build now passes and docker run --rm --network none --memory 2g --cpus 2 edgeview-qa passes all release runtime suites. Independent cross-platform re-review pending.",
         "Independent cross-platform review returned PASS with no findings: production data target is created before aliases, Windows junction vs POSIX dir symlink is correct, uppercase alias fixture is Windows-only, shutdown accepts exactly normal exit or requested SIGTERM with timeout/other exits failing, and db_paths safety behavior is unchanged. Reviewer independently passed focused isolation, typecheck, lint, test:release and diff check; on the existing Linux edgeview-qa image both focused tests passed with SHA-256 hashes matching the working tree. Residual limitations: no reviewer-fresh full Docker build/CMD or hosted CI, symlink-denied cases can skip, and TOCTOU/reparse variants remain untested.",
         "Hosted Windows failure reproduced on c6a99b2: scripts/build-identity-runtime.test.mjs exited at its early-backend assertion. A separately captured child trace showed REFUSING UNSAFE TEST STORAGE ROOT then REFUSING TEST ACCESS TO PRODUCTION CREDENTIAL CONFIG. Root cause was fixture layout, not an application safety defect: writable QA database/config/evidence overrides were at the synthetic application root, which the production-path guards correctly reject. Candidate moves only test state under the synthetic root's .test-cache with isolated-settings.json; no production guard or assertion is weakened.",
-        "Current uncommitted candidate local evidence: node scripts/build-identity-runtime.test.mjs PASS including 100 isolated requests/0 failures and compiled restart identity; development_isolation, dotenv_test_isolation and production-isolation PASS. npm run typecheck, lint, test:v1, build, test:release, package:windows and verify:package (182 files) PASS. Every additional CI-only local step was executed and passed, including staged backup-runtime, package-launch-check, package-cold-runtime, provider-routing acceptance and generated SBOM. Docker build --target qa and offline docker run --network none --memory 2g --cpus 2 PASS. Expected failure-injection logs and the known import.meta CJS warning remain visible; no clean-environment or visual acceptance is inferred.",
-        "Independent fixture review ses_d53ed0b21ffeafdBYL4n1Z8YM3 returned PASS with no findings on the uncommitted scripts/build-identity-runtime.test.mjs diff. It independently passed build-identity-runtime, development_isolation and production-isolation on Windows, confirmed all writable fixture state is under .test-cache and PID/restart/isolation assertions are unchanged. Limitations: reviewer did not reproduce the original failure before the candidate or run the broad suite/hosted runner. Current Kimi/reviewer cost and quota are unknown; no Qwen invocation."
+        "Exact candidate 8347c834c60cb2da8533a20a677461222628154b local evidence: node scripts/build-identity-runtime.test.mjs PASS including 100 isolated requests/0 failures and compiled restart identity; development_isolation, dotenv_test_isolation and production-isolation PASS. npm run typecheck, lint, test:v1, build, test:release, package:windows and verify:package (182 files) PASS. Every additional CI-only local step was executed and passed, including staged backup-runtime, package-launch-check, package-cold-runtime, provider-routing acceptance and generated SBOM. Docker build --target qa and offline docker run --network none --memory 2g --cpus 2 PASS. Expected failure-injection logs and the known import.meta CJS warning remain visible; no clean-environment or visual acceptance is inferred.",
+        "Independent fixture review ses_d53ed0b21ffeafdBYL4n1Z8YM3 returned PASS with no findings on the uncommitted scripts/build-identity-runtime.test.mjs diff. It independently passed build-identity-runtime, development_isolation and production-isolation on Windows, confirmed all writable fixture state is under .test-cache and PID/restart/isolation assertions are unchanged. Limitations: reviewer did not reproduce the original failure before the candidate or run the broad suite/hosted runner. Current Kimi/reviewer cost and quota are unknown; no Qwen invocation.",
+        "Hosted acceptance on exact candidate 8347c834c60cb2da8533a20a677461222628154b: push run 51748503541 and pull-request run 51748510072 both completed successfully for Windows verify and docker-qa; publish was skipped for the non-tag push. The build-identity-runtime step passed on hosted Windows. This closes the scoped EV-R027 isolation criteria only; PR CodeQL alerts, clean native Windows acceptance, visual QA and public release remain outside this verification."
       ],
-      "commits": [],
-      "blockers": [
-        "Independent review and hosted CI on the exact committed candidate are pending."
+      "commits": [
+        "a769cc9d506b25076f1ccfb7f2f6e6bc0539d101 development-isolation implementation; rebase ancestor of c6a99b2",
+        "c6a99b27644ea0acee32b4b035c85b2e7f88221e",
+        "8347c834c60cb2da8533a20a677461222628154b"
       ],
-      "updated_at": "2026-12-25T06:49:08.289Z"
+      "blockers": [],
+      "updated_at": "2026-12-25T09:03:23.302Z",
+      "criterion_evidence": {
+        "Development mode requires explicit EDGEVIEW_DEV_SERVER=1 opt-in and production/static mode remains the default without HMR/React Refresh": {
+          "result": "passed",
+          "test": "scripts/production-isolation.test.mjs",
+          "commit": "8347c834c60cb2da8533a20a677461222628154b"
+        },
+        "Test/QA storage uses isolated overrides or .test-cache and refuses production-path equality; dotenv and provider credentials are not inherited into isolated runs": {
+          "result": "passed",
+          "test": "server/tests/development_isolation.test.ts",
+          "commit": "8347c834c60cb2da8533a20a677461222628154b"
+        },
+        "Development and production startup contracts, loopback binding and shutdown behavior are covered by automated tests with no production mutation": {
+          "result": "passed",
+          "test": "scripts/production-isolation.test.mjs",
+          "commit": "8347c834c60cb2da8533a20a677461222628154b"
+        },
+        "Independent review and hosted CI confirm the isolation evidence on the exact committed candidate": {
+          "result": "passed",
+          "test": "scripts/build-identity-runtime.test.mjs",
+          "commit": "8347c834c60cb2da8533a20a677461222628154b"
+        }
+      }
     }
   ],
   "ambiguities": [

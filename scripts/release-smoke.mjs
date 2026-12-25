@@ -160,6 +160,19 @@ try {
   const uploadedId = validUploadBody.data?.id || validUploadBody.id;
   assert.ok(uploadedId, 'successful upload must return its persisted file id');
 
+  const missingSource = await fetch(`${base}/api/files/${uploadedId}/source-export`);
+  assert.equal(missingSource.status, 409, 'CSV has no content-addressed DBF source bytes');
+  assert.equal((await missingSource.json()).code, 'SOURCE_BYTES_UNAVAILABLE');
+  const traversalId = `${uploadedId}-..-config`;
+  const traversal = await fetch(`${base}/api/files/${traversalId}/source-export`);
+  assert.equal(traversal.status, 404, 'dataset IDs remain map lookups; the hash-derived source resolver confines filesystem access');
+  assert.equal((await traversal.json()).code, 'EXPORT_FILE_NOT_FOUND');
+
+  const validRun = await fetch(`${base}/api/v1/runs/run-mschmr1p-0123456789`);
+  assert.equal(validRun.status, 404, 'well-formed absent run identifiers may be looked up');
+  const malformedRun = await fetch(`${base}/api/v1/runs/run-..`);
+  assert.equal(malformedRun.status, 404, 'path-like run identifiers must not become a storage lookup');
+
   const fileScope = `file_id=${encodeURIComponent(uploadedId)}`;
   const page = await jsonGet(`/api/files/${uploadedId}/data?limit=1&offset=1&sort_by=Importer&sort_dir=asc`);
   assert.equal(page.rows.length, 1); assert.equal(page.total_count, 4);

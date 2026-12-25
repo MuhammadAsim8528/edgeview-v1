@@ -96,6 +96,12 @@ export function createDbfSourceManifest(buffer: Buffer): SourceDatasetManifest {
   };
 }
 
+export function resolveDbfSourcePath(manifest: SourceDatasetManifest): string | null {
+  // Derive from authenticated manifest identity, not a persisted arbitrary path.
+  if (!/^[a-f0-9]{64}$/.test(manifest.file_sha256)) return null;
+  return path.join(getV1EvidencePath(), 'source-datasets', `${manifest.file_sha256}.dbf`);
+}
+
 /** Persist immutable uploaded bytes once under the isolated V1 evidence root. */
 export function persistDbfSourceBytes(buffer: Buffer, manifest: SourceDatasetManifest): SourceDatasetManifest {
   const directory = path.join(getV1EvidencePath(), 'source-datasets');

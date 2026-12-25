@@ -28,6 +28,8 @@ try {
   await fetchProviderModels('groq', 'synthetic-key-one-ABCDEF');
   assert.equal(requests, 2, 'identical full credential should reuse cache');
   await GroqProvider.listModels('synthetic-groq');
+  await assert.rejects(NvidiaProvider.listModels('synthetic-key', 'https://company.test/v1?tenant=abc'), /query string or fragment/);
+  await assert.rejects(NvidiaProvider.listModels('synthetic-key', 'https://company.test/v1/#fragment'), /query string or fragment/);
   console.log('PASS saved credential origin binding, distinct cache keys, timeout and redirect policy.');
 } finally {
   globalThis.fetch = savedFetch;
