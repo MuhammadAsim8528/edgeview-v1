@@ -6,12 +6,13 @@ import { spawn } from 'node:child_process';
 import { writeBuildMetadata } from './build-metadata.mjs';
 import { unusedTestPort } from './test-server-port.mjs';
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-build-runtime-'));
+const storage = path.join(root, '.test-cache');
 const source = process.cwd();
 const port = await unusedTestPort();
 const base = `http://127.0.0.1:${port}`;
 let child;
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/API_KEY|SECRET|TOKEN|PASSWORD|COOKIE|AUTH|^EDGEVIEW_/i.test(key)));
-Object.assign(env, { NODE_ENV: 'test', PORT: String(port), NODE_PATH: path.join(source, 'node_modules'), EDGEVIEW_TEST_MODE: '1', EDGEVIEW_TEST_DB_DIR: root, EDGEVIEW_CONFIG: path.join(root, 'config.json'), EDGEVIEW_V1_DATA_DIR: path.join(root, 'runs') });
+Object.assign(env, { NODE_ENV: 'test', PORT: String(port), NODE_PATH: path.join(source, 'node_modules'), EDGEVIEW_TEST_MODE: '1', EDGEVIEW_TEST_DB_DIR: storage, EDGEVIEW_CONFIG: path.join(storage, 'isolated-settings.json'), EDGEVIEW_V1_DATA_DIR: path.join(storage, 'runs') });
 async function health() {
   const response = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(1500) });
   assert.equal(response.status, 200); const result = await response.json();
@@ -34,8 +35,9 @@ async function stop() {
 }
 try {
   fs.mkdirSync(path.join(root, 'dist'));
+  fs.mkdirSync(storage);
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'edgeview', version: '1.0.0', type: 'module' }));
-  fs.writeFileSync(path.join(root, 'config.json'), JSON.stringify({ serper_enabled: false, hunter_enabled: false, nvidia_enabled: false, groq_enabled: false }));
+  fs.writeFileSync(env.EDGEVIEW_CONFIG, JSON.stringify({ serper_enabled: false, hunter_enabled: false, nvidia_enabled: false, groq_enabled: false }));
   fs.copyFileSync(path.join(source, 'dist/server.cjs'), path.join(root, 'dist/server.cjs'));
   fs.writeFileSync(path.join(root, 'dist/index.html'), '<html>first</html>');
   const first = writeBuildMetadata(root);

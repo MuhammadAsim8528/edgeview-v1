@@ -19,6 +19,22 @@ task scope, acceptance criteria, status and verification evidence.
   numbered requirement are not silently assigned to one. They remain separate
   ledger work until canonical reconciliation replaces ad hoc task IDs.
 
+## Execution judgment and standing authority (owner directive 2026-12-25)
+
+Distinguish stable approved requirements, business rules, methodology and standing permissions from mutable facts. Revalidate runtime state, provider availability, repository state, test claims and blockers against the current exact candidate; do not repeatedly rebuild settled policies or reinterpret requirements to fit code. Routine scoped implementation, tests, independently reviewed commits and ordinary non-force pushes to `integration/v1-release` remain authorized. Main merges, force pushes, destructive operations, public deployment, final tags/releases, visibility or access changes and additional spending remain separately gated. Paid-uncertain Qwen inference is not authorized; current Bedrock Kimi cost is unknown and is not represented as free.
+
+Use autonomous evidence-based judgment for routine reversible decisions. Record assumptions and escalate material ambiguity with a recommended answer, alternatives, evidence and consequences; never guess financial, security, destructive or public permissions. One writer and bounded independent review remain mandatory. Close findings on evidence, reopen only on new evidence, and defer nonblocking polish. `supervisor_questions` in the canonical ledger is the sole concise question queue: stable IDs, `open`/`answered`/`closed` status, no secrets; unrelated work continues while a supervisor is offline. Incremental checkpoints identify the exact SHA, ledger revision, decisions, findings, pending questions and evidence links where available. Supervisor monitoring infrastructure, checkpoints and private conversations stay outside the repository and production architecture.
+
+Professional GitHub readiness belongs to existing final release requirements, not a new product track: accurate README/install/usage/screenshots, approved license, changelog, contribution/security guidance, useful metadata/templates, verified CI badges, semantic versioning, release notes/checksums/SBOM, clean source and secret/private-data exclusion. Keep docs truthful during development; finalize metadata against the actual release candidate. Tags or release metadata may be prepared locally, but no public release or final-tag publication without approval.
+
+The owner-approved preventive controls map to existing requirements as follows; they are acceptance emphasis, not new scope or proof of completion:
+1. Protected NVL/source evidence, independent reference-oracle reconciliation, row/shipment identity, duplicate totals, decimal arithmetic, sourced FX dates, unknown-versus-zero and UI/export reconciliation: EV-R031, EV-R055, EV-R057..058, EV-R066..080, EV-R085..086, EV-R169..194, EV-R195..217, EV-R242, EV-R340..342, EV-R347..348 and EV-IMP-001/EV-GRP-001/EV-EXP-001/EV-INV-001..023.
+2. Country-aware contact identity, retained provenance, conflict/unknown labels, no invented contacts, sanitized independently validated benchmarks and published-address versus deliverability distinctions: EV-R063..065, EV-R116..168, EV-R278, EV-R343..346 and EV-DATA-001/EV-ID-001/EV-LIVE-001. A proposed roughly 100-company, 95%-verified-contact-precision benchmark must establish feasible coverage and uncertainty; it is not an achieved metric or permission for paid calls.
+3. Frozen V1 scope, smallest sufficient changes, one writer, bounded review, severity-based closure and escalation: EV-R305..332 and EV-GOV-001/EV-ORC-001.
+4. Risk-based unit/integration/business/E2E tests with independently derived golden fixtures and exact-SHA evidence, never weakened to pass: EV-R333..362 and EV-QA-001.
+5. Clean native Windows first-launch/offline/upgrade/data-preservation/rollback/uninstall/DPAPI/Office-layout testing: EV-R241..260, EV-R357..358, EV-R375..392 and EV-WIN-001. The owner-observed empty `Get-VM` result, approximately 19.15 GiB free on C: and 5.18 GiB free RAM supersede earlier VM/resource claims. No local VM provisioning now; the clean native Windows QA blocker remains. Signing and Store authorization are separate.
+6. Existing UI/visual baseline and real workflow, accessibility/resolution/loading/error testing: EV-R087..115, EV-R336..339, EV-UI-001 and EV-QA-001.
+
 ## Domain validation policy (owner directive 2026-12-24)
 
 This section is the single source of truth for business/domain validation; other

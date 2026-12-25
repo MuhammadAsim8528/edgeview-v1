@@ -3,7 +3,7 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 92,
+  "ledger_revision": 94,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {

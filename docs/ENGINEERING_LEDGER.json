@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 92,
+  "revision": 94,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-25T06:49:08.292Z",
+  "updated_at": "2026-12-25T07:31:08.556Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -28,7 +28,32 @@
     "Legacy pre-V1 archive (.archive/edgeview-pre-v1-legacy-2026-10-19.zip, baseline fa7fcda) is recovery reference only: never import or bulk-restore archived code into active source, and retain explicit 410 tombstones for removed endpoints.",
     "Owner consolidated mandate 2026-12-24: one writer; free-only bounded independent audits; stop safely on quota exhaustion; no paid calls, confidential data disclosure, destructive operations, main merge, public deploy, admin token request or branch/collaborator/visibility changes without explicit owner approval. Ordinary validated integration pushes remain authorized. Local V1 blockers stay distinct from future public deployment/signing gates.",
     "Owner invoice clarification 2026-12-24: EV-R195..EV-R217 map to EV-INV-001..EV-INV-023; capture in canonical policy and implement at invoice phase unless a dependency requires earlier work. Default to reconstructed shipment invoice/report; never invent invoice facts or mutate source rows; no new ERP/accounting/proforma module without approval.",
-    "Owner domain validation mandate 2026-12-24: docs/REQUIREMENTS_ENGINEERING.md is the single source of truth; impact-based reassessment of applicable existing requirements; source authoritative public evidence with URL/date/jurisdiction or mark unresolved; independent business review separate from code review; evidence-based OSS fit assessment only."
+    "Owner domain validation mandate 2026-12-24: docs/REQUIREMENTS_ENGINEERING.md is the single source of truth; impact-based reassessment of applicable existing requirements; source authoritative public evidence with URL/date/jurisdiction or mark unresolved; independent business review separate from code review; evidence-based OSS fit assessment only.",
+    "Owner clarification 2026-12-25: stable requirements, business rules, methodology and standing permissions remain effective; mutable facts require fresh evidence. Routine scoped implementation, independently reviewed commits and ordinary non-force integration pushes remain authorized; historical permissions do not expire by age. Main merges, force pushes, destructive/public actions, final tags/releases, visibility/access changes and additional spend remain separately gated. Paid-uncertain Qwen is not authorized; current Bedrock Kimi cost is unknown. Canonical policy is docs/REQUIREMENTS_ENGINEERING.md#execution-judgment-and-standing-authority-owner-directive-2026-12-25.",
+    "Owner clarification 2026-12-25: supervisor monitoring/checkpoints/private conversations remain outside the repository and production architecture. supervisor_questions here is only a concise durable question queue. Professional GitHub readiness maps into existing final-release requirements without new scope; no final tags, public releases, visibility changes or main merge without approval."
+  ],
+  "supervisor_questions": [
+    {
+      "id": "EV-SUP-001",
+      "question": "When convenient, rotate the OpenCode local-server password exposed in the T3 thread/tool record and restrict access to retained transcripts/logs. Is rotation and owner-authorized retention cleanup confirmed, and is there any evidence of remote exposure or use?",
+      "status": "open",
+      "recommended_answer": "Rotate it and preserve only access-controlled operational records; do not reproduce the value or infer a provider-key leak. No repository evidence shows the value in Git; exposure is limited to the observed OpenCode local service-file read and persisted thread/tool surfaces. Unauthorized remote access is unverified, not established.",
+      "updated_at": "2026-12-25T07:31:08.556Z"
+    },
+    {
+      "id": "EV-SUP-002",
+      "question": "Does the owner verify a zero-charge entitlement or explicit bounded budget for the current Bedrock Kimi model and any independent reviewer? Paid-uncertain Qwen remains unauthorized.",
+      "status": "open",
+      "recommended_answer": "Treat actual Kimi/reviewer charges and quota as unknown until a provider statement or enforceable account limit is available; do not claim zero cost. Continue offline checks and do not launch Qwen or another paid fallback.",
+      "updated_at": "2026-12-25T07:31:08.556Z"
+    },
+    {
+      "id": "EV-SUP-003",
+      "question": "What supported clean native Windows environment can the owner provide later for installation, offline, upgrade, rollback, uninstall, DPAPI and Office-layout acceptance without developer tools?",
+      "status": "open",
+      "recommended_answer": "Defer provisioning. Owner-observed Get-VM returned no VMs; C: free space is about 19.15 GiB and RAM free about 5.18 GiB, so no local VM will be created now. Preserve this as a clean native Windows QA blocker; signing and Store approval remain separate.",
+      "updated_at": "2026-12-25T07:31:08.556Z"
+    }
   ],
   "decisions": [
     {
@@ -134,6 +159,15 @@
       "decision": "Owner consolidated engineering mandate (Runs 44-48, 2026-12-24): finish current work at safe checkpoints; keep durable clarifications in canonical docs/ledger without duplicate inventory; reconcile stale blockers against current evidence while preserving unresolved criteria; ordinary integration pushes only after validation and independent audit; no request for admin tokens, branch-protection/collaborator/visibility changes, main merge, destructive operations, paid calls or public deploy; derive paths dynamically; use free-only bounded audits and stop safely on quota exhaustion; distinguish local V1 blockers from future public deployment/signing gates. Invoice clarifications map to existing EV-R195..EV-R217 (no new numbered requirements); project-wide domain validation is recorded as policy and applies by impact, not by marking work verified merely because it was recorded.",
       "evidence": [
         "Consolidated owner messages Runs 44-48, 2026-12-24; authoritative execution protocol remains docs/PHASE_EXECUTION.md and docs/ENGINEERING_LEDGER.json."
+      ]
+    },
+    {
+      "id": "DEC-013",
+      "date": "2026-12-25",
+      "decision": "Stable approved requirements, methodology and standing permissions remain applicable; mutable state and factual claims require revalidation against current exact evidence. Routine scoped implementation, independently reviewed commits and ordinary non-force integration pushes remain authorized without per-action confirmation. Main merges, force pushes, destructive operations, public deployment, final tags/releases, visibility/access changes and additional spending stay separately gated. Paid-uncertain Qwen inference is not authorized; current Bedrock Kimi cost is unknown. Use the existing canonical docs/ledger for judgment and concise supervisor questions; monitoring infrastructure and private conversation content stay outside the repository. Professional GitHub readiness belongs to existing final-release requirements without expanding product scope.",
+      "evidence": [
+        "Owner corrections and clarifications delivered through T3 in run 60 on 2026-12-25; canonical mapping in docs/REQUIREMENTS_ENGINEERING.md#execution-judgment-and-standing-authority-owner-directive-2026-12-25.",
+        "Local credential incident inspection established only an OpenCode local-server password in a service-file tool output and persisted thread/tool surfaces. No provider-key attribution, Git exposure, remote use or rotation claim is made. Secret value is deliberately omitted."
       ]
     }
   ],
@@ -1792,13 +1826,18 @@
         "2026-12-20 Lead /root Codex gpt-6.3-astra low sole writer. Three native read-only reviewers, same inherited model and effort, 4 bounded assignments with no data or runtime access. T3 orchestrator_capabilities reported Codex; codex login status confirmed ChatGPT login. Estimated incremental AWS/application spend USD 0; actual invocations 0 for both, no billed statement queried. Agent token counts, remaining ChatGPT allowance and estimated/actual model charges unavailable. No Bedrock call or automatic fallback. Historical assignee strings are retained for attribution, not current model claims.",
         "2026-12-20 DEC-006: AWS audit authorization declined. Bedrock inactive, paid audit ceiling USD 0. No account lookup or billing action needed for ongoing offline work.",
         "2026-12-20 One concurrent reviewer, existing /root/ui_release_qa, inherited Codex gpt-6.3-astra low via ChatGPT login. Lead /root same model sole writer. Reviewer inspected git show fa95c8c:server/pdf_report.ts with PowerShell line filtering and Select-Object -Skip 275 -First 100, plus git show fa95c8c:server/tests/contact_directory_pdf_pagination.test.ts. Predicted continuation overlap. No reviewer runtime/data access. Lead independently rendered synthetic PDFs while investigating generic exports. Estimated AWS/application spend USD 0, actual calls 0. ChatGPT usage and actual billing unavailable.",
-        "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 1 blocker remains (No provider dashboard quota/billing verification; OpenCode stats query showed zero sessions for its local filter and is not evidence of no charges)"
+        "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 1 blocker remains (No provider dashboard quota/billing verification; OpenCode stats query showed zero sessions for its local filter and is not evidence of no charges)",
+        "2026-12-25 auditor configuration recovery: exact amazon-bedrock/qwen.qwen3-coder-next and openrouter/qwen/qwen3-coder-next are listed by T3 orchestrator_capabilities. Prior ledger records completed bounded Bedrock task in 52 seconds but cost/quota unknown. opencode stats for this project showed 0 sessions/0 cost, which is not evidence of free quota. No provider dashboard/free-allowance verification was available, so no Qwen inference was launched and no billable-uncertain fallback was used. Continue existing verified free review path. No credentials/protected data were supplied to reviewers.",
+        "2026-12-25 current independent fixture reviewer: native OpenCode general subagent ses_d53ed0b21ffeafdBYL4n1Z8YM3, inherited model with cost/quota unknown, completed a bounded read-only PASS on the build-identity fixture correction. It independently ran build-identity-runtime, development_isolation and production-isolation (all exit 0) without editing or production-data access. Current lead is Bedrock global.moonshotai.kimi-k3.1; actual charge/quota is unknown and no free or zero-cost claim is made. Qwen was not invoked.",
+        "2026-12-25 credential containment: a prior service-file tool read exposed an OpenCode local-server password in thread/tool records. The value was not reproduced in the ledger and is not evidence of a provider API-key leak. Exposure surfaces are the OpenCode local service configuration and retained thread/tool output; no Git inclusion, remote use or further provider-secret read is established. EV-SUP-001 requests owner rotation and access-control/retention guidance; no destructive transcript cleanup was performed."
       ],
       "commits": [],
       "blockers": [
-        "No provider dashboard quota/billing verification; OpenCode stats query showed zero sessions for its local filter and is not evidence of no charges"
+        "No provider dashboard quota/billing verification for current Bedrock Kimi lead or inherited reviewers; OpenCode stats query showed zero sessions for its local filter and is not evidence of no charges. Paid-uncertain Qwen inference is not authorized.",
+        "OpenCode local-server password remains unrotated until owner action; rotation and transcript-retention containment are EV-SUP-001. No provider API-key leak is inferred."
       ],
-      "requirement_ids": []
+      "requirement_ids": [],
+      "updated_at": "2026-12-25T07:31:08.556Z"
     },
     {
       "id": "EV-EXP-001",
@@ -4310,7 +4349,10 @@
         "Final implicit-cache independent re-check returned PASS with no findings in requested scope: canonical implicit .test-cache rejects production-root and production/data junction aliases while exempting the canonical .test-cache subtree; the test genuinely deletes EDGEVIEW_TEST_DB_DIR, creates a synthetic production/data junction, asserts both path getters refuse it and restores cwd/environment. Reviewer independently passed focused isolation, dotenv, typecheck, lint, test:release and git diff --check. Residual limitations: no non-Windows symlink/reparse-point/TOCTOU coverage and no direct ordinary canonical-child assertion in the new fixture.",
         "Final full local acceptance gates passed on ledger revision 89: full test:v1, production build, test:release including production-isolation with child PID assertion, package:windows and verify:package (182 files). Esbuild emits its expected import.meta CJS notice for the unreachable ESM fallback. Hosted CI on the committed candidate remains pending.",
         "Hosted Docker QA initially failed on Linux-specific fixtures. Reproduced exact failures locally: dangling implicit symlink target, uppercase aliases that are valid distinct Linux paths, and POSIX normal shutdown code 0/null signal differing from Windows. Corrected tests to create synthetic target before aliasing, use junction on Windows and dir symlink on POSIX, limit uppercase alias fixture to Windows, and accept only normal exit 0/no signal or requested SIGTERM/null code. Full docker build now passes and docker run --rm --network none --memory 2g --cpus 2 edgeview-qa passes all release runtime suites. Independent cross-platform re-review pending.",
-        "Independent cross-platform review returned PASS with no findings: production data target is created before aliases, Windows junction vs POSIX dir symlink is correct, uppercase alias fixture is Windows-only, shutdown accepts exactly normal exit or requested SIGTERM with timeout/other exits failing, and db_paths safety behavior is unchanged. Reviewer independently passed focused isolation, typecheck, lint, test:release and diff check; on the existing Linux edgeview-qa image both focused tests passed with SHA-256 hashes matching the working tree. Residual limitations: no reviewer-fresh full Docker build/CMD or hosted CI, symlink-denied cases can skip, and TOCTOU/reparse variants remain untested."
+        "Independent cross-platform review returned PASS with no findings: production data target is created before aliases, Windows junction vs POSIX dir symlink is correct, uppercase alias fixture is Windows-only, shutdown accepts exactly normal exit or requested SIGTERM with timeout/other exits failing, and db_paths safety behavior is unchanged. Reviewer independently passed focused isolation, typecheck, lint, test:release and diff check; on the existing Linux edgeview-qa image both focused tests passed with SHA-256 hashes matching the working tree. Residual limitations: no reviewer-fresh full Docker build/CMD or hosted CI, symlink-denied cases can skip, and TOCTOU/reparse variants remain untested.",
+        "Hosted Windows failure reproduced on c6a99b2: scripts/build-identity-runtime.test.mjs exited at its early-backend assertion. A separately captured child trace showed REFUSING UNSAFE TEST STORAGE ROOT then REFUSING TEST ACCESS TO PRODUCTION CREDENTIAL CONFIG. Root cause was fixture layout, not an application safety defect: writable QA database/config/evidence overrides were at the synthetic application root, which the production-path guards correctly reject. Candidate moves only test state under the synthetic root's .test-cache with isolated-settings.json; no production guard or assertion is weakened.",
+        "Current uncommitted candidate local evidence: node scripts/build-identity-runtime.test.mjs PASS including 100 isolated requests/0 failures and compiled restart identity; development_isolation, dotenv_test_isolation and production-isolation PASS. npm run typecheck, lint, test:v1, build, test:release, package:windows and verify:package (182 files) PASS. Every additional CI-only local step was executed and passed, including staged backup-runtime, package-launch-check, package-cold-runtime, provider-routing acceptance and generated SBOM. Docker build --target qa and offline docker run --network none --memory 2g --cpus 2 PASS. Expected failure-injection logs and the known import.meta CJS warning remain visible; no clean-environment or visual acceptance is inferred.",
+        "Independent fixture review ses_d53ed0b21ffeafdBYL4n1Z8YM3 returned PASS with no findings on the uncommitted scripts/build-identity-runtime.test.mjs diff. It independently passed build-identity-runtime, development_isolation and production-isolation on Windows, confirmed all writable fixture state is under .test-cache and PID/restart/isolation assertions are unchanged. Limitations: reviewer did not reproduce the original failure before the candidate or run the broad suite/hosted runner. Current Kimi/reviewer cost and quota are unknown; no Qwen invocation."
       ],
       "commits": [],
       "blockers": [
