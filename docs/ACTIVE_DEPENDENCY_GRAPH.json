@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T12:12:23.042Z",
+  "generated_at": "2026-12-25T12:37:30.528Z",
   "backend": {
     "files": [
       "server.ts",
@@ -70,7 +70,7 @@
       "src/utils/countryNormalizer.ts"
     ],
     "count": 66,
-    "lines": 16072
+    "lines": 16073
   },
   "frontend": {
     "files": [

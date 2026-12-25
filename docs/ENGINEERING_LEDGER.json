@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 99,
+  "revision": 100,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-25T12:21:32.982Z",
+  "updated_at": "2026-12-25T12:37:30.843Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -4458,7 +4458,7 @@
         "EV-API-001",
         "EV-DEV-001"
       ],
-      "status": "verification_pending",
+      "status": "verified",
       "requirement_ids": [
         "EV-R030"
       ],
@@ -4469,22 +4469,46 @@
         "Relevant full local gates and independent review pass on the exact candidate, with clean-machine and interactive visual acceptance separately bounded."
       ],
       "criteria_status": {
-        "Backend/frontend composition and route/mount contracts remain compatible with the existing UI and shared DTO/store boundaries; no competing company-data or persistence authority is introduced.": "implemented",
-        "Storage compatibility changes preserve sql.js/JSON/V1 evidence authorities, fail closed on unknown layouts and do not add a migration framework, planner or alternate operational database.": "implemented",
-        "Dependency graph, entrypoint and cross-platform static/runtime checks demonstrate no retired inputs and no unintended module or package expansion beyond the reviewed security/recovery changes.": "implemented",
-        "Relevant full local gates and independent review pass on the exact candidate, with clean-machine and interactive visual acceptance separately bounded.": "not_run"
+        "Backend/frontend composition and route/mount contracts remain compatible with the existing UI and shared DTO/store boundaries; no competing company-data or persistence authority is introduced.": "verified",
+        "Storage compatibility changes preserve sql.js/JSON/V1 evidence authorities, fail closed on unknown layouts and do not add a migration framework, planner or alternate operational database.": "verified",
+        "Dependency graph, entrypoint and cross-platform static/runtime checks demonstrate no retired inputs and no unintended module or package expansion beyond the reviewed security/recovery changes.": "verified",
+        "Relevant full local gates and independent review pass on the exact candidate, with clean-machine and interactive visual acceptance separately bounded.": "verified"
       },
       "verification_evidence": [
         "Current source assessment: App remains the sole useAppStore composition shell with extracted workspace/modal props; shared redacted settings DTO is consumed by backend/frontend. backend_module_invariants verifies 52 direct domain routes and mount order, frontend_module_invariants verifies shared store contracts, entrypoint_invariants verifies launch/package/CI wiring, and api_contracts verifies actual settings HTTP redaction. No new company-data authority is introduced.",
         "R029 compatibility is read-compatible superset behavior in the existing server/sqlite.ts owner. It leaves version 3 unchanged and preserves existing JSON and V1 evidence authorities; unknown layouts fail closed. No migration framework, second database, alternate store, planner or legacy campaign restoration is introduced.",
         "Fresh verify-release-graph result at the candidate: backend 66 files/frontend 43 files, zero retired inputs; local archive is absent and not claimed verified. express-rate-limit@8.7.6 is the only reviewed dependency addition for existing CodeQL rate-limit remediation; R029 adds no dependency.",
-        "Independent R029 compatibility reviews culminated in PASS after exact DDL and table-option corrections. Architecture-specific final review is pending; no R030 verified or full visual/clean-machine acceptance claim."
+        "Independent R029 compatibility reviews culminated in PASS after exact DDL and table-option corrections. Architecture-specific final review is pending; no R030 verified or full visual/clean-machine acceptance claim.",
+        "Exact candidate 8f121dafcd33285cebad593e9f055aa2a3f6a8a6 local acceptance: typecheck, lint, full test:v1, production build, test:release including schema-3 runtime, package:windows and verify:package (184 files), Docker QA build and offline constrained run all pass. verify-release-graph reports 66 backend/43 frontend files and zero retired inputs; local archive is absent and explicitly not verified. No dependency changes from ce55fa3 are introduced by this candidate.",
+        "Independent R030 architecture review ses_d52d5b14fffe5jQNtarkC0pE0g returned PASS with no architecture-blocking findings. It independently passed route/store/DTO, initialization, full V1, build, release, graph and packaging checks. Non-blocking note: generated graph line count/timestamp is refreshed in this checkout before recording evidence; no source-file or retired-input difference. Clean-machine npm ci, interactive visual acceptance and hosted CI are outside the reviewer scope; hosted verification remains an external run, not assumed complete."
       ],
-      "commits": [],
-      "blockers": [
-        "Independent R030 contract/architecture review and exact committed candidate evidence are pending."
+      "commits": [
+        "8f121dafcd33285cebad593e9f055aa2a3f6a8a6"
       ],
-      "updated_at": "2026-12-25T12:21:32.982Z"
+      "blockers": [],
+      "updated_at": "2026-12-25T12:37:30.843Z",
+      "criterion_evidence": {
+        "Backend/frontend composition and route/mount contracts remain compatible with the existing UI and shared DTO/store boundaries; no competing company-data or persistence authority is introduced.": {
+          "result": "passed",
+          "test": "server/tests/backend_module_invariants.test.ts",
+          "commit": "8f121dafcd33285cebad593e9f055aa2a3f6a8a6"
+        },
+        "Storage compatibility changes preserve sql.js/JSON/V1 evidence authorities, fail closed on unknown layouts and do not add a migration framework, planner or alternate operational database.": {
+          "result": "passed",
+          "test": "server/tests/sqlite_initialization_safety.test.ts",
+          "commit": "8f121dafcd33285cebad593e9f055aa2a3f6a8a6"
+        },
+        "Dependency graph, entrypoint and cross-platform static/runtime checks demonstrate no retired inputs and no unintended module or package expansion beyond the reviewed security/recovery changes.": {
+          "result": "passed",
+          "test": "scripts/verify-release-graph.mjs",
+          "commit": "8f121dafcd33285cebad593e9f055aa2a3f6a8a6"
+        },
+        "Relevant full local gates and independent review pass on the exact candidate, with clean-machine and interactive visual acceptance separately bounded.": {
+          "result": "passed",
+          "test": "server/tests/entrypoint_invariants.test.ts",
+          "commit": "8f121dafcd33285cebad593e9f055aa2a3f6a8a6"
+        }
+      }
     }
   ],
   "ambiguities": [
