@@ -16,6 +16,8 @@ A separate Linux Docker job runs the portable build/test contract. Successful
 Windows runs retain a downloadable ZIP for 14 days. A version tag beginning `v`
 publishes that ZIP as a GitHub release only after both jobs succeed. Pull requests
 have read-only repository permissions and receive no provider credentials.
+Generated traceability freshness checks treat LF and Git-for-Windows CRLF
+checkouts as equivalent, while still rejecting any generated-content drift.
 
 Publishing a release is delivery, not permission to silently overwrite laptop
 data or interrupt active enrichment. Download/extract a verified package separately,
@@ -34,7 +36,10 @@ Docker is an isolated QA environment here, not a Linux production app. It expose
 no ports, mounts no laptop data, and contains no real provider secrets. The build
 needs network access for the base image and locked npm dependencies. The final
 release smoke check runs without network/provider calls. `.dockerignore` uses an
-allowlist to exclude runtime files and Git history from the build context.
+allowlist to exclude runtime files and Git history from the build context while
+retaining the CI workflow and root durable documentation files that regression
+tests read. The image runs as the non-root `node` user and performs typecheck,
+lint, the full V1 suite, build and runtime smoke during image construction.
 
 Do not deploy this local application as a public multi-user service: authentication,
 tenant isolation and public HTTPS deployment require a separate approved design.
@@ -44,3 +49,8 @@ tenant isolation and public HTTPS deployment require a separate approved design.
 Workflow definitions are not evidence of a successful GitHub run. Inspect the
 commit's Actions results before shipping. Local Docker and Windows results should
 be recorded separately from hosted CI results and actual browser-visible QA.
+On 2026-12-25, exact commit `d4994ebed56b7cafbbe8f8a8ac5a91b96c07e3f9`
+passed all eight PR #3 checks: Windows `verify`, `docker-qa`, CodeQL and
+Actions/Python analysis. `publish` was correctly skipped for a non-tag push.
+This verifies the scoped checks, not collaborator governance, default-branch
+Dependabot status, clean native Windows acceptance or a tag publication.

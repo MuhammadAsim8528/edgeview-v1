@@ -1,3 +1,4 @@
+import { get } from 'node:http';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -78,6 +79,14 @@ try {
 
   const badOrigin = await fetch(`${base}/api/health`, { headers: { Origin: 'https://evil.example' } });
   assert.equal(badOrigin.status, 403);
+  const spoofedHost = await new Promise((resolve, reject) => {
+    get(base + '/api/health', { headers: { Host: 'outside.example' } }, response => {
+      response.resume();
+      resolve(response.statusCode);
+    }).on('error', reject);
+  });
+  assert.equal(spoofedHost, 403);
+  assert.match(fs.readFileSync('EdgeView.bat', 'utf8'), /^set HOST=127\.0\.0\.1\s*$/mi);
 
   const diagnosticsResponse = await fetch(`${base}/api/diagnostics/bundle`);
   assert.equal(diagnosticsResponse.status, 200, 'diagnostics bundle must be available locally');
@@ -90,6 +99,16 @@ try {
   assert.deepEqual(Object.keys(diagnostics.health.app).sort(), ['name', 'runtime_mode']);
   assert.ok(diagnostics.logs.every(entry => Object.keys(entry).every(key => ['timestamp', 'level', 'subsystem'].includes(key))));
   assert.ok(diagnostics.runtime.jobs.every(job => Object.keys(job).every(key => ['status', 'started_at'].includes(key))));
+  assert.deepEqual(Object.keys(diagnostics.health.database).sort(), ['files', 'operational', 'persistence', 'status']);
+  assert.deepEqual(Object.keys(diagnostics.health.database.operational).sort(), ['code', 'status']);
+  assert.deepEqual(Object.keys(diagnostics.health.providers).sort(), ['groq', 'hunter', 'nvidia', 'serper']);
+  for (const provider of Object.values(diagnostics.health.providers)) {
+    assert.deepEqual(Object.keys(provider).sort(), ['configured', 'enabled', 'reachable', 'status']);
+  }
+  for (const capability of Object.values(diagnostics.capabilities)) {
+    assert.deepEqual(Object.keys(capability).sort(), ['available', 'status']);
+  }
+  assert.ok(!JSON.stringify(diagnostics).includes(path.basename(testRoot)));
   assert.equal(diagnostics.health.app.name, 'edgeview');
   assert.ok(diagnostics.capabilities && diagnostics.runtime && Array.isArray(diagnostics.logs));
 
@@ -141,6 +160,19 @@ try {
   const uploadedId = validUploadBody.data?.id || validUploadBody.id;
   assert.ok(uploadedId, 'successful upload must return its persisted file id');
 
+  const missingSource = await fetch(`${base}/api/files/${uploadedId}/source-export`);
+  assert.equal(missingSource.status, 409, 'CSV has no content-addressed DBF source bytes');
+  assert.equal((await missingSource.json()).code, 'SOURCE_BYTES_UNAVAILABLE');
+  const traversalId = `${uploadedId}-..-config`;
+  const traversal = await fetch(`${base}/api/files/${traversalId}/source-export`);
+  assert.equal(traversal.status, 404, 'dataset IDs remain map lookups; the hash-derived source resolver confines filesystem access');
+  assert.equal((await traversal.json()).code, 'EXPORT_FILE_NOT_FOUND');
+
+  const validRun = await fetch(`${base}/api/v1/runs/run-mschmr1p-0123456789`);
+  assert.equal(validRun.status, 404, 'well-formed absent run identifiers may be looked up');
+  const malformedRun = await fetch(`${base}/api/v1/runs/run-..`);
+  assert.equal(malformedRun.status, 404, 'path-like run identifiers must not become a storage lookup');
+
   const fileScope = `file_id=${encodeURIComponent(uploadedId)}`;
   const page = await jsonGet(`/api/files/${uploadedId}/data?limit=1&offset=1&sort_by=Importer&sort_dir=asc`);
   assert.equal(page.rows.length, 1); assert.equal(page.total_count, 4);
@@ -174,6 +206,12 @@ try {
   const statsImporters = await jsonGet(`/api/stats/countries/Niger/importers?${fileScope}`);
   assert.equal(statsImporters.length, 2);
   assert.deepEqual(await jsonGet('/api/countries?file_id=missing-synthetic-file'), [], 'missing file scope must not silently widen to all files');
+  for (const scope of ['file_id=', 'file_id=missing&' + fileScope, '%66ile_id=missing']) {
+    assert.deepEqual(await jsonGet('/api/countries?' + scope), []);
+    assert.equal((await jsonGet('/api/countries/Niger/summary?' + scope)).importers_count, 0);
+    assert.deepEqual(await jsonGet('/api/countries/Niger/importers?' + scope), []);
+    assert.deepEqual(await jsonGet('/api/countries/Niger/Alpha/details?' + scope), []);
+  }
   const savedHistory = await fetch(`${base}/api/files/${uploadedId}/save-to-history`, { method: 'POST' });
   assert.equal(savedHistory.status, 200);
   const savedHistoryBody = await savedHistory.json();
@@ -307,11 +345,20 @@ try {
     assert.equal(response.status, 400, 'invalid export or stale selection must not produce a wider download');
   }
 
+  const missingDeleteResponse = await fetch(`${base}/api/files/missing-synthetic-file`, { method: 'DELETE' });
+  assert.equal(missingDeleteResponse.status, 404, 'deleting an unknown file id must be a no-op');
   const deleteResponse = await fetch(`${base}/api/files/${encodeURIComponent(uploadedId)}`, { method: 'DELETE' });
   const deleteBody = await deleteResponse.json();
   assert.ok([200, 207].includes(deleteResponse.status), JSON.stringify(deleteBody));
   assert.equal(deleteBody.success, true);
   assert.equal(deleteBody.persisted, true, 'release delete must confirm the primary durable record was removed');
+  const remainingShipmentId = shipmentBody.data?.id || shipmentBody.id;
+  const filesAfterDelete = await jsonGet('/api/files');
+  assert.ok(!filesAfterDelete.some(file => file.id === uploadedId), 'deleted file must disappear from the active file list');
+  assert.ok(filesAfterDelete.some(file => file.id === remainingShipmentId), 'deletion must not remove unrelated files');
+  const persistedAfterDelete = JSON.parse(fs.readFileSync(path.join(testRoot, 'persistence.json'), 'utf8'));
+  assert.ok(!persistedAfterDelete.some(file => file.id === uploadedId), 'deleted file must not remain in durable persistence');
+  assert.ok(persistedAfterDelete.some(file => file.id === remainingShipmentId), 'durable deletion must preserve unrelated records');
 
   const legacyProvider = await fetch(`${base}/api/settings/test`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ service: 'firecrawl' }),

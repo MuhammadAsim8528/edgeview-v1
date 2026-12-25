@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { fetchRuntimeState } from '../../src/hooks/useEdgeViewRuntimeState';
+import { fetchRuntimeState, subscribeRuntimeState } from '../../src/hooks/useEdgeViewRuntimeState';
 
 const originalFetch = globalThis.fetch;
 const snapshot = {
@@ -55,3 +55,51 @@ try {
   assert.equal(timeout.resources.serper, 42);
   console.log('PASS shared runtime refresh coalescing, visible offline capability state, data retention and automatic recovery.');
 } finally { globalThis.fetch = originalFetch; }
+
+
+const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+const visibility = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+const { mock } = await import('node:test');
+mock.timers.enable({ apis: ['setInterval'] });
+try {
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: visibility });
+  let requests = 0;
+  let aborts = 0;
+  let finish!: () => void;
+  globalThis.fetch = (_input, options) => new Promise<Response>((resolve, reject) => {
+    requests++;
+    finish = () => resolve(Response.json(snapshot));
+    options?.signal?.addEventListener('abort', () => { aborts++; reject(new Error('cancelled')); });
+  });
+  const removeFirst = subscribeRuntimeState(() => {});
+  const removeLast = subscribeRuntimeState(() => {});
+  mock.timers.tick(10000);
+  assert.equal(requests, 1, 'multiple subscribers and ticks share the pending request');
+  const pending = fetchRuntimeState();
+  finish();
+  await pending;
+  visibility.visibilityState = 'hidden';
+  visibility.dispatchEvent(new Event('visibilitychange'));
+  mock.timers.tick(29999);
+  assert.equal(requests, 1);
+  mock.timers.tick(1);
+  assert.equal(requests, 2);
+  removeFirst();
+  assert.equal(aborts, 0);
+  visibility.visibilityState = 'visible';
+  visibility.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(requests, 2);
+  const active = fetchRuntimeState();
+  removeLast();
+  await active;
+  assert.equal(aborts, 1);
+  visibility.dispatchEvent(new Event('visibilitychange'));
+  mock.timers.tick(60000);
+  assert.equal(requests, 2, 'no timer or visibility request after unmount');
+  console.log('PASS polling lifecycle, hidden-tab backoff, coalescing and final cancellation');
+} finally {
+  mock.timers.reset();
+  globalThis.fetch = originalFetch;
+  if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+  else Reflect.deleteProperty(globalThis, 'document');
+}

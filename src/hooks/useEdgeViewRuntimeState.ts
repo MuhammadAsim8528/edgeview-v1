@@ -182,20 +182,18 @@ function stopGlobalPolling() {
   }
 }
 
+export function subscribeRuntimeState(listener: (state: RuntimeState) => void) {
+  listeners.add(listener);
+  startGlobalPolling();
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) stopGlobalPolling();
+  };
+}
+
 export function useEdgeViewRuntimeState() {
   const [state, setState] = useState<RuntimeState>(globalState);
-
-  useEffect(() => {
-    listeners.add(setState);
-    startGlobalPolling();
-
-    return () => {
-      listeners.delete(setState);
-      if (listeners.size === 0) {
-        stopGlobalPolling();
-      }
-    };
-  }, []);
+  useEffect(() => subscribeRuntimeState(setState), []);
 
   const refresh = useCallback(async () => {
     await fetchRuntimeState();

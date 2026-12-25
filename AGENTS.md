@@ -34,6 +34,7 @@ Historical pre-V1 architecture was deliberately removed from active source paths
 - Git baseline before extraction: `fa7fcda`
 - Local historical ZIP: `.archive/edgeview-pre-v1-legacy-2026-10-19.zip`
 - Inventory and hashes: `docs/LEGACY_ARCHIVE_MANIFEST.md`
+- Recovery trail and authority boundaries: `docs/HISTORICAL_CONTEXT.md`
 
 The archive is for recovery/reference only.
 
@@ -69,10 +70,13 @@ If an old endpoint must remain for stale callers, it must be an explicit `410 Go
 - `src/components/FileViewer.tsx`: uploaded trade-data view
 - `src/components/GlobalExportModal.tsx`: export workflow
 - `src/types/index.ts`: current client contracts (being hardened toward canonical V1 contracts)
+- `shared/api_contracts.ts`: shared server/frontend API DTOs, including redacted public V1 settings
 
 ### Backend
 
-- `server.ts`: Express entrypoint and API boundary
+- `server.ts`: Express entrypoint, security middleware and lifecycle; domain API handlers live in `server/routes/`
+- `server/runtime_context.ts`: shared port, build identity and resource-snapshot context
+- `server/routes/health.ts`, `server/routes/files.ts`, `server/routes/companies.ts`, `server/routes/settings.ts`, `server/routes/research.ts`, `server/routes/runtime.ts`, `server/routes/exports.ts`: domain Express Routers mounted in original API order
 - `server/v1_engine.ts`: bounded V1 research/enrichment engine and immutable run store
 - `server/v1_identity.ts`: identity/domain resolution
 - `server/job_manager.ts`: persistent batch jobs and trusted historical projection
@@ -241,3 +245,9 @@ The objective is not to make EdgeView look sophisticated. The objective is to ma
 ## 14. Durable engineering ledger
 
 `docs/ENGINEERING_LEDGER.json` is the sole authoritative cross-session requirements, remediation and verification ledger. Read and reconcile it at every provider/session transition and after each meaningful milestone. Do not treat session-only todos or historical Markdown reports as competing task authorities.
+
+## 15. Domain validation and invoice integrity
+
+The owner directive of 2026-12-24 makes `docs/REQUIREMENTS_ENGINEERING.md` the single source of truth for pharma-export business validation and invoice reconstruction policy, linked from `ENGINEERING_MASTER_GUIDE.md`, `PHASE_EXECUTION.md` and `MASTER_REQUIREMENTS.md`. Apply it to business-facing requirements through impact-based reassessment, not blanket re-verification of completed work.
+
+Before implementing a business-facing requirement, inspect the actual workflow and source semantics, cite authoritative public evidence with URL/date/jurisdiction or mark it unresolved, define positive/negative/boundary examples, fix evidenced defects, test end to end, and obtain independent business review separate from code review. Never fabricate facts, missing invoice fields, tax rates, license/signature authority, exchange rates or compliance status. Historical shipment data is not an original commercial invoice; default to a clearly labeled reconstructed shipment report. Preserve the existing UI, browser-local/no-sign-in architecture, protected raw NVL data and V1 scope. No paid calls, custom filing/ERP/proforma/regulatory-certification expansion, confidential data disclosure or new dependency without evidence-based OSS fit assessment.

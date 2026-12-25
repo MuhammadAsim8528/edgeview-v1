@@ -15,8 +15,7 @@ const excludedNames = new Set([
 const excludedPatterns = [/^\.env(?:\.|$)/i, /^edgeview\.db(?:[-.].*)?$/i, /\.log$/i, /\.tmp$/i];
 const includedDirectories = ['assets', 'dist', 'public', 'server', 'shared', 'src', 'docs'];
 const includedFiles = [
-  'LICENSE', '.gitignore', 'EDGEVIEW_ARCHITECTURE.md', 'EDGEVIEW_ENGINEERING_AUDIT.md', 'EDGEVIEW_CONTROL_AUDIT.md', 'EDGEVIEW_LICENSING_DESIGN.md', 'EDGEVIEW_OPERATIONS.md',
-  'EDGEVIEW_QA_REPORT.md', 'EDGEVIEW_SECURITY_AUDIT.md', 'EDGEVIEW_V1_VERIFICATION.md', 'EdgeView.bat', 'README.md', 'index.html',
+  'LICENSE', '.gitignore', 'EDGEVIEW_ARCHITECTURE.md', 'EDGEVIEW_OPERATIONS.md', 'EdgeView.bat', 'README.md', 'index.html',
   'package-lock.json', 'package.json', 'tsconfig.json', 'vite.config.ts', 'server.ts', 'eslint.config.js',
 ];
 
@@ -52,7 +51,7 @@ try {
 fs.mkdirSync(stage, { recursive: true });
 for (const directory of includedDirectories) copyTree(path.join(root, directory), path.join(stage, directory), directory);
 fs.mkdirSync(path.join(stage, 'scripts'), { recursive: true });
-for (const script of ['build-if-needed.mjs','verify-package.mjs','dev-server.mjs','ensure-dependencies.mjs','doctor.mjs','backup-runtime.mjs','verify-runtime-backup.mjs','build-metadata.mjs']) copyFile(path.join(root,'scripts',script), path.join(stage,'scripts',script));
+for (const script of ['build-if-needed.mjs','verify-package.mjs','dev-server.mjs','ensure-dependencies.mjs','check-node-version.mjs','node-version.mjs','doctor.mjs','backup-runtime.mjs','verify-runtime-backup.mjs','build-metadata.mjs']) copyFile(path.join(root,'scripts',script), path.join(stage,'scripts',script));
 for (const file of includedFiles) copyFile(path.join(root, file), path.join(stage, file));
 
 const prohibited = [];

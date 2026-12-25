@@ -2,6 +2,7 @@ import { createDbfSourceManifest, persistDbfSourceBytes, SourceDatasetManifest }
 import ExcelJS from 'exceljs';
 import mammoth from 'mammoth';
 import { checkTextColumnCount, TextParseBudget, TextParseLimitError, TEXT_PARSE_LIMITS } from './text_parse_budget';
+import { decodeWindows1252, isValidDbfDate, isValidDbfNumber } from './text_encoding';
 
 export interface ParsedResult {
   file_type: 'NVL' | 'DBF' | 'CSV' | 'Excel' | 'DOCX' | 'Unknown';
@@ -48,12 +49,42 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
       try {
         const lineStr = line ? String(line).trim() : '';
         if (!lineStr) return [];
-        const delimiter = lineStr.includes('\t') ? '\t' : lineStr.includes(',') ? ',' : /\s{2,}/.test(lineStr) ? /\s{2,}/ : /\s+/;
-        const cells = lineStr.split(delimiter, TEXT_PARSE_LIMITS.columns + 1);
-        checkTextColumnCount(cells.length);
-        return cells.map((c) => c.trim().replace(/^"|"$/g, ''));
+        const delimiter = lineStr.includes('\t') ? '\t' : lineStr.includes(',') ? ',' : null;
+        const cells: string[] = [];
+        let current = '';
+        let quoted = false;
+        let closedQuotedField = false;
+        let openedQuotedField = false;
+        const push = () => {
+          const trimmed = current.trim();
+          cells.push(openedQuotedField && trimmed.startsWith('"') ? trimmed.slice(1) : trimmed);
+          checkTextColumnCount(cells.length);
+          current = '';
+          openedQuotedField = false;
+          closedQuotedField = false;
+        };
+        for (let index = 0; index < lineStr.length; index++) {
+          const char = lineStr[index];
+          if (closedQuotedField && !/\s/.test(char) && char !== delimiter) throw new Error('Unexpected text after closing NVL quote');
+          if (char === '"') {
+            if (quoted && lineStr[index + 1] === '"') {
+              current += '"';
+              index++;
+            } else {
+              if (!quoted && current.trim() === '') openedQuotedField = true;
+              else if (quoted) closedQuotedField = true;
+              quoted = !quoted;
+            }
+            continue;
+          }
+          if (!quoted && ((delimiter && char === delimiter) || (!delimiter && /\s/.test(char)))) push();
+          else current += char;
+        }
+        if (quoted) throw new Error('Unclosed quoted NVL field');
+        push();
+        return cells;
       } catch (err) {
-        if (err instanceof TextParseLimitError) throw err;
+        if (err instanceof TextParseLimitError || (err instanceof Error && /NVL field|NVL quote/.test(err.message))) throw err;
         return [line ? String(line) : ''];
       }
     };
@@ -86,17 +117,17 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
     const requiredCols = ['Date', 'Item', 'Importer', 'Exporter', 'Total Value (USD)', 'Agent'];
 
     const firstLineCells = splitLineIntoCells(lines[0]);
-    const hasHeader = firstLineCells.some((cell) =>
-      /BE_DATE|BE_LINK|ITEM|IMPORTER|EXPORTER|TOT_FC|AGENT_NAME|HS_CODE|Date|Item|Importer|Exporter|Total FC|Agent/i.test(cell)
-    );
+    const recognizedHeader = (cell: string) => /^(?:BE_DATE|BE_LINK|ITEM|IMPORTER|EXPORTER|TOT_FC|AGENT_NAME|HS_CODE|Date|Item|Importer|Exporter|Total (?:Value|FC)(?: \(USD\))?|Agent)$/i.test(cell);
+    const hasHeader = firstLineCells.some(recognizedHeader) && !lines[0].includes('=');
 
     let headers: string[] = [];
     let dataLines: string[] = [];
-
     if (hasHeader) {
       headers = firstLineCells;
       dataLines = lines.slice(1);
     } else {
+      const keyValueLayout = lines.every(line => !line || line.startsWith('#') || line.startsWith('//') || line === '---' || line.includes('='));
+      if (!keyValueLayout) throw new Error('Unsupported NVL text layout. Supply a recognized header or key=value records with explicit field mapping.');
       dataLines = lines;
       headers = firstLineCells.length <= 10 ? SIX_NVL_COLUMNS : DEFAULT_NVL_COLUMNS;
     }
@@ -112,7 +143,7 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
     requiredCols.forEach((rc) => allColsSet.add(rc));
 
     for (const line of dataLines) {
-      if (line.startsWith('#') || line.startsWith('//')) continue;
+      if (line.startsWith('#') || line.startsWith('//') || (!hasHeader && line.includes('='))) continue;
       const cells = splitLineIntoCells(line);
       if (cells.length === 0) continue;
       budget.addRow(Math.max(headers.length, cells.length));
@@ -147,7 +178,7 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
     }
 
     // Key-value fallback if rows empty or single cell key=value lines
-    if (rows.length === 0) {
+    if (rows.length === 0 && lines.every(line => !line || line.startsWith('#') || line.startsWith('//') || line === '---' || line.includes('='))) {
       let currentRecord: Record<string, any> = {};
       for (const rawLine of lines) {
         if (!rawLine || rawLine.startsWith('#') || rawLine.startsWith('//') || rawLine === '---') {
@@ -162,8 +193,19 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
         if (eqIdx !== -1) {
           const key = rawLine.substring(0, eqIdx).trim();
           let val = rawLine.substring(eqIdx + 1).trim();
-          if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-            val = val.substring(1, val.length - 1);
+          const quote = val[0];
+          if (quote === '"' || quote === "'") {
+            let escaped = false;
+            let closing = -1;
+            for (let index = 1; index < val.length; index++) {
+              const char = val[index];
+              if (escaped) { escaped = false; continue; }
+              if (char === '\\') { escaped = true; continue; }
+              if (char === quote) { closing = index; break; }
+            }
+            if (closing < 0) throw new Error('Unclosed key=value NVL quote');
+            if (val.slice(closing + 1).trim()) throw new Error('Unexpected text after closing key=value NVL quote');
+            val = val.slice(1, closing).replace(/\\(["'\\])/g, '$1');
           }
           if (key in currentRecord && currentRecord[key] !== '') {
             rows.push({ ...currentRecord });
@@ -199,7 +241,7 @@ export function parseNVL(content: string): { columns: string[]; rows: Record<str
       rows: finalRows,
     };
   } catch (err) {
-    if (err instanceof TextParseLimitError) throw err;
+    if (err instanceof TextParseLimitError || (err instanceof Error && /NVL field|NVL quote/.test(err.message))) throw err;
     console.warn('parseNVL failed gracefully:', err);
     return { columns: [], rows: [] };
   }
@@ -242,7 +284,8 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
       offset += 32;
     }
 
-    if (fields.length === 0) return { columns: [], rows: [] };
+      if (fields.length === 0) return { columns: [], rows: [] };
+      if (fields.some(f => !['C', 'N', 'D'].includes(f.type) || f.len < 1)) throw new Error('Unsupported DBF field type or width');
 
     const columns = fields.map((f) => f.name);
     const rows: Record<string, any>[] = [];
@@ -265,11 +308,15 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
       for (const f of fields) {
         if (colOffset + f.len > recordBytes.length) break;
         const rawBytes = recordBytes.subarray(colOffset, colOffset + f.len);
-        const rawText = rawBytes.toString('latin1');
+        const rawText = decodeWindows1252(rawBytes);
         const valStr = rawText.replace(/[\0\r\n]/g, '').trim();
         colOffset += f.len;
         if (f.type === 'N') {
-          row[f.name] = valStr === '' ? '' : (Number.isNaN(Number(valStr)) ? valStr : Number(valStr));
+          if (valStr && !isValidDbfNumber(valStr)) throw new Error(`Invalid DBF numeric field ${f.name}`);
+          row[f.name] = valStr === '' ? '' : Number(valStr);
+        } else if (f.type === 'D') {
+          if (valStr && !isValidDbfDate(valStr)) throw new Error(`Invalid DBF date field ${f.name}`);
+          row[f.name] = valStr;
         } else {
           row[f.name] = valStr;
         }
@@ -285,65 +332,15 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
   }
 }
 
-/**
- * Fallback Customs NVL Record Pattern Extractor
- */
-function parseCustomsNVLRawText(text: string): { columns: string[]; rows: Record<string, any>[] } {
-  try {
-    if (!text || typeof text !== 'string') return { columns: [], rows: [] };
-
-    const defaultCols = [
-      'BE_LINK', 'BE_DATE', 'HS_CODE', 'ITEM', 'IMPORTER', 'NTN',
-      'EXPORTER', 'AGENT_NAME', 'ADD1', 'COUNTRY', 'QTY', 'GROSS',
-      'NET', 'UNT', 'DV_FC', 'FC', 'DV_PAK', 'AV_FC', 'AV_PAK',
-      'TOT_FC', 'LC_NO', 'LC_DATE', 'BE_TYPE', 'SIGN', 'PORT',
-      'MRK', 'GROUP_LINK', 'DUTY', 'STAX', 'ITAX', 'AGENT_LINK',
-      'INDEX_LINK', 'INDEX_DATE', 'IGM_LINK', 'IGM_DATE', 'COMP_LINK',
-      'FRET', 'ORIGIN', 'SUPP', 'CITY', 'FOB'
-    ];
-
-    // Regex pattern matching records like "IPAE-1112      202307133004.9099 ..."
-    const matches = Array.from(text.matchAll(/([A-Z]{3,4}-\d+)\s+(\d{8})(\d{4}\.\d{4})?\s+(.*?)(?=\b[A-Z]{3,4}-\d+|\b[A-Z0-9]{6,8}\b|$)/gs));
-    const rows: Record<string, any>[] = [];
-
-    for (const m of matches) {
-      const beLink = m[1] || '';
-      const dateStr = m[2] || '';
-      const hsCode = m[3] || '';
-      const rest = m[4] || '';
-
-      // Extract numbers from rest for QTY, AV_FC, AV_PAK, TOT_FC
-      const numMatches = rest.match(/\d+\.\d{2,6}/g) || [];
-      const textParts = rest.replace(/\d+\.\d{2,6}/g, ' ').split(/\s{2,}/).map(s => s.trim()).filter(Boolean);
-
-      rows.push({
-        BE_LINK: beLink,
-        BE_DATE: dateStr,
-        HS_CODE: hsCode,
-        ITEM: textParts[0] || rest.substring(0, 80).trim(),
-        IMPORTER: textParts[1] || '',
-        EXPORTER: textParts[2] || textParts[3] || '',
-        COUNTRY: textParts.find(p => /Sri Lanka|Somalia|Kenya|Uganda|Ghana|Nigeria|Thailand|Mauritius|United Kingdom|Barbados/i.test(p)) || '',
-        TOT_FC: numMatches[numMatches.length - 1] || numMatches[0] || '',
-        AGENT_NAME: textParts.find(p => /KHALID|AGENT|MUG/i.test(p)) || '',
-      });
-    }
-
-    return { columns: defaultCols, rows };
-  } catch (err) {
-    console.warn('parseCustomsNVLRawText failed gracefully:', err);
-    return { columns: [], rows: [] };
-  }
-}
-
 export function standardizeDate(input: any): string {
   try {
     if (input === null || input === undefined) return '';
     const s = String(input).trim();
     if (!s) return '';
 
-    // 1. YYYYMMDD
-    if (/^\d{8}$/.test(s) && (s.startsWith('19') || s.startsWith('20'))) {
+    // 1. YYYYMMDD must identify an actual calendar day, not merely eight digits.
+    if (/^\d{8}$/.test(s)) {
+      if (!isValidDbfDate(s)) return '';
       return `${s.substring(0, 4)}-${s.substring(4, 6)}-${s.substring(6, 8)}`;
     }
 
@@ -521,7 +518,7 @@ export async function parseFile(
     }
     let latin1Text = '';
     try {
-      latin1Text = buffer ? buffer.toString('latin1') : '';
+      latin1Text = buffer ? decodeWindows1252(buffer) : '';
     } catch (e) {
       latin1Text = '';
     }
@@ -533,8 +530,15 @@ export async function parseFile(
       nvlCols = res.columns || [];
       nvlRows = res.rows || [];
     } catch (e) {
-      if (e instanceof TextParseLimitError) throw e;
+      if (e instanceof TextParseLimitError || (e instanceof Error && /NVL field|NVL quote/.test(e.message))) throw e;
       console.warn('Text NVL parse error:', e);
+    }
+
+    const firstCells = latin1Text.split(/\r?\n/).find(line => line.trim())?.split(/\s+/).map(cell => cell.trim()) || [];
+    const hasRecognizedHeader = firstCells.some(cell => /^(?:BE_DATE|BE_LINK|ITEM|IMPORTER|EXPORTER|TOT_FC|AGENT_NAME|HS_CODE|Date|Item|Importer|Exporter|Total (?:Value|FC)(?: \(USD\))?|Agent)$/i.test(cell));
+    const isKeyValueLayout = latin1Text.split(/\r?\n/).every(line => !line.trim() || line.trim().startsWith('#') || line.trim().startsWith('//') || line.trim() === '---' || line.includes('='));
+    if (nvlRows && nvlRows.length > 0 && !hasRecognizedHeader && !isKeyValueLayout) {
+      throw new Error('Unsupported NVL text layout. Supply delimited columns or key=value records with explicit field mapping; positional business-fact extraction is disabled.');
     }
 
     if (nvlRows && nvlRows.length > 0) {
@@ -548,26 +552,7 @@ export async function parseFile(
       };
     }
 
-    // C) Customs NVL raw text regex extractor fallback
-    let rawCustomsRes = { columns: [] as string[], rows: [] as Record<string, any>[] };
-    try {
-      rawCustomsRes = parseCustomsNVLRawText(latin1Text);
-    } catch (e) {
-      console.warn('Customs NVL raw text parse error:', e);
-    }
-
-    const normRows = normalizeRowsList(rawCustomsRes.rows || []);
-    const colsSet = new Set<string>([
-      ...(rawCustomsRes.columns || []),
-      'Date', 'Country', 'Importer', 'Exporter', 'Total Value (USD)', 'Total FC (USD)', 'Item'
-    ]);
-
-    return {
-      file_type: 'NVL',
-      columns: Array.from(colsSet),
-      rows: normRows,
-      raw_text: latin1Text,
-    };
+    throw new Error('Unsupported NVL text layout. Supply delimited columns or key=value records with explicit field mapping; positional business-fact extraction is disabled.');
   }
 
   // 2. DBF Files

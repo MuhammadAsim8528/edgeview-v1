@@ -31,6 +31,7 @@ import { TradeRelationshipResolver } from './trade_relationship_resolver';
 import { mergeContacts, normalizePeople, normalizeContactInfo, type TradeIndex } from './contact_report_model';
 import type { ReportCompanyContact } from './docx_report';
 import { normalizeCountryName, isPakistanCountry } from '../src/utils/countryNormalizer';
+import { cleanInlineMarkdownLinks } from './markdown';
 
 export const INTERNATIONAL_IMPORTER_DIRECTORY_TITLE = 'EDGEVIEW — INTERNATIONAL IMPORTER DIRECTORY';
 
@@ -96,7 +97,7 @@ export function isImporterContact(contact: ReportCompanyContact): boolean {
 function clean(text: string | null | undefined): string {
   if (!text) return '';
   let s = String(text).trim();
-  s = s.replace(/\[([^\]]+)\]\((?:mailto:)?(?:https?:\/\/[^\)]+|[^\)]+)\)/gi, '$1');
+  s = cleanInlineMarkdownLinks(s);
   s = s.replace(/[\*_`~]/g, '');
   return s.trim();
 }

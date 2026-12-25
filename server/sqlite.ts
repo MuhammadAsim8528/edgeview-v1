@@ -28,6 +28,97 @@ export async function flushInitializedDatabase(): Promise<void> {
   if (dbInstance) await dbInstance.flush();
 }
 const CURRENT_SCHEMA_VERSION = 1;
+const LEGACY_COMPATIBLE_SCHEMA_VERSION = 3;
+const REQUIRED_OPERATIONAL_DDL: Record<string, string> = {
+  history_data: `CREATE TABLE history_data (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          be_link TEXT,
+          be_date TEXT,
+          hs_code TEXT,
+          item TEXT,
+          importer TEXT,
+          exporter TEXT,
+          country TEXT,
+          tot_fc REAL,
+          qty REAL,
+          unit TEXT,
+          agent_name TEXT,
+          file_name TEXT,
+          source TEXT DEFAULT 'real',
+          uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          file_id TEXT)`,
+  contact_cache: `CREATE TABLE contact_cache (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          company_name TEXT UNIQUE,
+          address TEXT,
+          phone TEXT,
+          email TEXT,
+          linkedin TEXT,
+          industry TEXT,
+          website TEXT,
+          details_json TEXT,
+          fetched_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          source TEXT DEFAULT 'api'
+      )`,
+  search_query_cache: `CREATE TABLE search_query_cache (
+          query TEXT PRIMARY KEY,
+          response TEXT,
+          cached_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`,
+  scraped_url_cache: `CREATE TABLE scraped_url_cache (
+          url TEXT PRIMARY KEY,
+          content TEXT,
+          cached_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`,
+  settings: `CREATE TABLE settings (
+          key TEXT PRIMARY KEY,
+          value TEXT
+      )`,
+  research_jobs: `CREATE TABLE research_jobs (
+          id TEXT PRIMARY KEY,
+          status TEXT NOT NULL,
+          importer_exporter_mode TEXT,
+          total_companies INTEGER,
+          completed_companies INTEGER,
+          current_company TEXT,
+          current_stage TEXT,
+          company_ids TEXT,
+          company_states TEXT,
+          resource_usage TEXT,
+          error_message TEXT,
+          is_pilot INTEGER DEFAULT 0,
+          pilot_authorized INTEGER DEFAULT 0,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`,
+  v1_contact_enrichment: `CREATE TABLE v1_contact_enrichment (
+          company_id TEXT PRIMARY KEY,
+          run_id TEXT NOT NULL,
+          overlay_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+      )`,
+};
+
+export function normalizeOperationalDdl(value: string): string {
+  const normalized = value.trim().replace(/\s+/g, ' ').replace(/,\s+/g, ',').replace(/\s+\)/g, ')');
+  const open = normalized.indexOf('(');
+  const close = normalized.lastIndexOf(')');
+  if (open < 0 || close <= open) return normalized;
+  if (close !== normalized.length - 1) return normalized;
+  const columns = normalized.slice(open + 1, close).split(',').map(part => part.trim()).sort();
+  return `${normalized.slice(0, open + 1)}${columns.join(',')})`;
+}
+
+function hasCompatibleLegacySchema(db: SqlJsDatabase, version: number): boolean {
+  if (version !== LEGACY_COMPATIBLE_SCHEMA_VERSION) return false;
+  const objects = db.exec(`SELECT type, name, sql FROM sqlite_master WHERE name IN (${Object.keys(REQUIRED_OPERATIONAL_DDL).map(name => `'${name}'`).join(',')})`);
+  const definitions = new Map<string, { type: string; sql: string }>((objects[0]?.values || []).map(row => [String(row[1]), { type: String(row[0]), sql: normalizeOperationalDdl(String(row[2] || '')) }]));
+  if (definitions.size !== Object.keys(REQUIRED_OPERATIONAL_DDL).length) return false;
+  return Object.entries(REQUIRED_OPERATIONAL_DDL).every(([table, expected]) => {
+    const definition = definitions.get(table);
+    return definition?.type === 'table' && definition.sql === normalizeOperationalDdl(expected);
+  });
+}
 
 /** Re-open the isolated on-disk database for persistence regression tests. */
 export function resetDbInstanceForTests(): void {
@@ -198,7 +289,8 @@ export async function getDb(): Promise<DatabaseWrapper> {
 
     const versionResult = db.exec('PRAGMA user_version;');
     const existingSchemaVersion = Number(versionResult?.[0]?.values?.[0]?.[0] || 0);
-    if (existingSchemaVersion > CURRENT_SCHEMA_VERSION) {
+    const compatibleLegacySchema = hasCompatibleLegacySchema(db, existingSchemaVersion);
+    if (existingSchemaVersion > CURRENT_SCHEMA_VERSION && !compatibleLegacySchema) {
       throw new Error(`Database schema ${existingSchemaVersion} is newer than this EdgeView build (${CURRENT_SCHEMA_VERSION}). Refusing an unsafe downgrade.`);
     }
     if (existingSchemaVersion < CURRENT_SCHEMA_VERSION && fs.existsSync(DB_PATH)) {
@@ -223,6 +315,7 @@ export async function getDb(): Promise<DatabaseWrapper> {
           unit TEXT,
           agent_name TEXT,
           file_name TEXT,
+          file_id TEXT,
           source TEXT DEFAULT 'real',
           uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
@@ -282,128 +375,6 @@ export async function getDb(): Promise<DatabaseWrapper> {
           overlay_json TEXT NOT NULL,
           updated_at TEXT NOT NULL
       );
-
-      CREATE TABLE IF NOT EXISTS research_campaigns (
-          id TEXT PRIMARY KEY,
-          request_key TEXT NOT NULL,
-          entity_key TEXT NOT NULL,
-          company TEXT NOT NULL,
-          country TEXT NOT NULL DEFAULT '',
-          force_fetch INTEGER NOT NULL DEFAULT 0,
-          status TEXT NOT NULL,
-          version INTEGER NOT NULL DEFAULT 0,
-          objective TEXT NOT NULL,
-          context_json TEXT NOT NULL,
-          budget_json TEXT NOT NULL,
-          result_json TEXT,
-          error_message TEXT,
-          created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL,
-          completed_at TEXT
-      );
-      CREATE INDEX IF NOT EXISTS idx_research_campaigns_request_status
-        ON research_campaigns(request_key, status);
-      CREATE TABLE IF NOT EXISTS research_campaign_events (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          campaign_id TEXT NOT NULL,
-          version INTEGER NOT NULL,
-          event_type TEXT NOT NULL,
-          actor TEXT NOT NULL,
-          payload_json TEXT NOT NULL,
-          created_at TEXT NOT NULL,
-          UNIQUE(campaign_id, version)
-      );
-      CREATE INDEX IF NOT EXISTS idx_research_campaign_events_campaign
-        ON research_campaign_events(campaign_id, version);
-      CREATE TABLE IF NOT EXISTS research_campaign_tasks (
-          id TEXT PRIMARY KEY,
-          campaign_id TEXT NOT NULL,
-          objective TEXT NOT NULL,
-          capability TEXT NOT NULL,
-          query_text TEXT,
-          target_country TEXT NOT NULL DEFAULT '',
-          hypothesis TEXT NOT NULL DEFAULT '',
-          desired_source_types_json TEXT NOT NULL DEFAULT '[]',
-          preferred_providers_json TEXT NOT NULL DEFAULT '[]',
-          arguments_json TEXT NOT NULL DEFAULT '{}',
-          priority INTEGER NOT NULL DEFAULT 50,
-          reason TEXT NOT NULL DEFAULT '',
-          origin_agent TEXT NOT NULL,
-          reviewer_agent TEXT,
-          review_status TEXT NOT NULL DEFAULT 'PENDING',
-          status TEXT NOT NULL DEFAULT 'PENDING',
-          created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS idx_research_campaign_tasks_campaign
-        ON research_campaign_tasks(campaign_id, created_at);
-      CREATE TABLE IF NOT EXISTS research_campaign_sources (
-          id TEXT PRIMARY KEY,
-          campaign_id TEXT NOT NULL,
-          canonical_url TEXT NOT NULL,
-          title TEXT NOT NULL DEFAULT '',
-          source_type TEXT NOT NULL DEFAULT 'web',
-          authority TEXT NOT NULL DEFAULT 'unknown',
-          entity_match TEXT NOT NULL DEFAULT 'unknown',
-          country_match TEXT NOT NULL DEFAULT 'unknown',
-          fetch_status TEXT NOT NULL DEFAULT 'DISCOVERED',
-          discovered_by_json TEXT NOT NULL DEFAULT '[]',
-          created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL,
-          UNIQUE(campaign_id, canonical_url)
-      );
-      CREATE TABLE IF NOT EXISTS research_campaign_claims (
-          id TEXT PRIMARY KEY,
-          campaign_id TEXT NOT NULL,
-          predicate TEXT NOT NULL,
-          value_json TEXT NOT NULL,
-          source_ids_json TEXT NOT NULL DEFAULT '[]',
-          observation_ids_json TEXT NOT NULL DEFAULT '[]',
-          status TEXT NOT NULL DEFAULT 'CANDIDATE',
-          proposed_by TEXT NOT NULL,
-          challenged_by TEXT,
-          challenge_reason TEXT,
-          entity_key TEXT NOT NULL DEFAULT '',
-          country_attribution TEXT NOT NULL DEFAULT '',
-          fact_ownership TEXT NOT NULL DEFAULT '',
-          source_authority TEXT NOT NULL DEFAULT '',
-          validation_result TEXT,
-          created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS idx_research_campaign_claims_campaign
-        ON research_campaign_claims(campaign_id, created_at);
-      CREATE TABLE IF NOT EXISTS research_campaign_observations (
-          id TEXT PRIMARY KEY,
-          campaign_id TEXT NOT NULL,
-          source_id TEXT NOT NULL,
-          fetch_method TEXT NOT NULL,
-          fetch_provider TEXT NOT NULL,
-          fetched_at TEXT NOT NULL,
-          content_hash TEXT NOT NULL,
-          content_ref TEXT,
-          normalized_content TEXT,
-          country_entity_context TEXT,
-          retrieval_metadata_json TEXT NOT NULL DEFAULT '{}',
-          status TEXT NOT NULL DEFAULT 'FETCHED'
-      );
-      CREATE INDEX IF NOT EXISTS idx_research_campaign_observations_campaign
-        ON research_campaign_observations(campaign_id, source_id);
-      CREATE TABLE IF NOT EXISTS research_campaign_candidate_facts (
-          id TEXT PRIMARY KEY,
-          campaign_id TEXT NOT NULL,
-          observation_id TEXT NOT NULL,
-          field_type TEXT NOT NULL,
-          raw_value TEXT NOT NULL,
-          normalized_value TEXT,
-          validator TEXT NOT NULL,
-          validation_result TEXT NOT NULL,
-          confidence REAL NOT NULL DEFAULT 0.5,
-          proposed_by TEXT NOT NULL,
-          created_at TEXT NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS idx_research_campaign_candidate_facts_campaign
-        ON research_campaign_candidate_facts(campaign_id, created_at);
     `);
 
     const hasColumn = (table: string, column: string) => db.exec(`PRAGMA table_info(${table});`)[0]?.values.some(row => row[1] === column);
@@ -417,6 +388,10 @@ export async function getDb(): Promise<DatabaseWrapper> {
 
     if (!hasColumn('research_jobs', 'pilot_authorized')) {
       await wrapper.exec(`ALTER TABLE research_jobs ADD COLUMN pilot_authorized INTEGER DEFAULT 0;`);
+    }
+
+    if (!hasColumn('history_data', 'file_id')) {
+      await wrapper.exec(`ALTER TABLE history_data ADD COLUMN file_id TEXT;`);
     }
 
     if (existingSchemaVersion < CURRENT_SCHEMA_VERSION) {

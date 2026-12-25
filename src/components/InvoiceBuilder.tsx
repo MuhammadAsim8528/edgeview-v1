@@ -33,13 +33,13 @@ export interface InvoiceDraft {
 const EMPTY_ITEM: InvoiceLineItem = {
   id: crypto.randomUUID(),
   description: '',
-  quantity: 1,
-  unitPrice: 0,
+  quantity: 0,
+  unitPrice: Number.NaN,
   amount: 0,
 };
 
 function money(value: number): string {
-  return Number.isFinite(value) ? value.toFixed(2) : '0.00';
+  return Number.isFinite(value) ? value.toFixed(2) : '\u2014';
 }
 
 function blank(value: string | undefined | null): string {
@@ -52,49 +52,49 @@ function blank(value: string | undefined | null): string {
 export interface InvoiceBuilderProps {
   isOpen: boolean;
   onClose: () => void;
-  /** Optional trade record to pre-fill an invoice draft (never mutated). */
-  initialRecord?: {
-    Date?: string;
-    Importer?: string;
-    Exporter?: string;
-    Country?: string;
-    Item?: string;
-    'Total FC (USD)'?: string | number;
-  } | null;
+  initialDraft?: InvoiceDraft | null;
   onExport?: (draft: InvoiceDraft) => void;
+}
+
+export function invoiceFromRow(row: Record<string, unknown> = {}): InvoiceDraft {
+  function field(...aliases: string[]) {
+    const values = new Set<string>();
+    for (const [key, value] of Object.entries(row)) {
+      if (!aliases.includes(key.trim().toLowerCase()) || value == null || value === '') continue;
+      if (typeof value !== 'string') return '';
+      if (value.trim()) values.add(value.trim());
+    }
+    return values.size === 1 ? [...values][0] : '';
+  }
+  return {
+    invoiceNumber: `INV-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+    invoiceDate: '', sellerName: field('exporter', 'seller', 'supplier', 'supplier_name'),
+    buyerName: field('importer', 'buyer', 'buyer_name'), buyerAddress: '', sellerAddress: '',
+    currency: '', taxRate: 0, discountRate: 0, notes: '',
+    items: [{ ...EMPTY_ITEM, id: crypto.randomUUID(), description: field('item', 'product', 'description') }],
+  };
 }
 
 export const InvoiceBuilder: React.FC<InvoiceBuilderProps> = ({
   isOpen,
   onClose,
-  initialRecord,
+  initialDraft,
   onExport,
 }) => {
-  const [draft, setDraft] = useState<InvoiceDraft>(() => ({
-    invoiceNumber: `INV-${Date.now().toString(36).toUpperCase().slice(-6)}`,
-    invoiceDate: new Date().toISOString().slice(0, 10),
-    sellerName: initialRecord?.Exporter ?? '',
-    sellerAddress: '',
-    buyerName: initialRecord?.Importer ?? '',
-    buyerAddress: initialRecord?.Country ?? '',
-    currency: 'USD',
-    taxRate: 0,
-    discountRate: 0,
-    notes: '',
-    items: initialRecord?.Item ? [
-      { ...EMPTY_ITEM, id: crypto.randomUUID(), description: String(initialRecord.Item), quantity: 1, unitPrice: 0, amount: 0 },
-    ] : [EMPTY_ITEM],
-  }));
+  const [draft, setDraft] = useState<InvoiceDraft>(() => initialDraft ?? invoiceFromRow());
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  React.useEffect(() => {
+    const element = dialog.current;
+    if (isOpen && element && !element.open) element.showModal();
+    return () => element?.close();
+  }, [isOpen]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [exporting, setExporting] = useState(false);
 
   const computeTotals = useCallback((d: InvoiceDraft) => {
     let subtotal = 0;
     for (const item of d.items) {
-      const qty = Number.isFinite(item.quantity) ? item.quantity : 0;
-      const price = Number.isFinite(item.unitPrice) ? item.unitPrice : 0;
-      item.amount = qty * price;
-      subtotal += item.amount;
+      subtotal += item.quantity > 0 ? item.quantity * item.unitPrice : Number.NaN;
     }
     const discount = subtotal * (Number.isFinite(d.discountRate) ? d.discountRate : 0) / 100;
     const taxable = subtotal - discount;
@@ -160,14 +160,14 @@ export const InvoiceBuilder: React.FC<InvoiceBuilderProps> = ({
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     setExporting(true);
-    if (onExport) onExport({ ...draft, items: draft.items.map(i => ({ ...i })) });
-    setTimeout(() => { setExporting(false); onClose(); }, 600);
+    if (onExport) onExport({ ...draft, items: draft.items.map(i => ({ ...i, amount: i.quantity * i.unitPrice })) });
+    setExporting(false);
   };
 
   if (!isOpen) return null;
 
   return (
-    <dialog
+    <dialog ref={dialog}
       onCancel={event => { event.preventDefault(); onClose(); }}
       className="fixed inset-0 m-0 w-full h-full max-w-none max-h-none open:flex items-center justify-center p-3 sm:p-4 bg-transparent backdrop:bg-black/75 overflow-hidden"
     >
@@ -283,6 +283,7 @@ export const InvoiceBuilder: React.FC<InvoiceBuilderProps> = ({
                       onChange={e => setField('currency', e.target.value)}
                       className={`w-full text-xs rounded border px-2 py-1.5 bg-[#1a1a1a] ${errors.currency ? 'border-rose-500' : 'border-[#333333]'} text-white`}
                     >
+                      <option value="">Select currency</option>
                       <option value="USD">USD</option>
                       <option value="EUR">EUR</option>
                       <option value="GBP">GBP</option>
@@ -324,8 +325,8 @@ export const InvoiceBuilder: React.FC<InvoiceBuilderProps> = ({
                         <label className="text-[10px] text-[#9ca3af] block mb-1">Qty</label>
                         <input
                           type="number"
-                          value={item.quantity === 0 ? '' : item.quantity}
-                          onChange={e => updateItem(index, 'quantity', Math.max(0, Number(e.target.value) || 0))}
+                          value={!item.quantity ? '' : item.quantity}
+                          onChange={e => updateItem(index, 'quantity', e.target.valueAsNumber)}
                           className="w-full text-xs rounded border px-2 py-1 bg-[#1a1a1a] border-[#333333] text-white"
                         />
                       </div>
@@ -334,8 +335,8 @@ export const InvoiceBuilder: React.FC<InvoiceBuilderProps> = ({
                         <input
                           type="number"
                           step="0.01"
-                          value={item.unitPrice === 0 ? '' : item.unitPrice}
-                          onChange={e => updateItem(index, 'unitPrice', Math.max(0, Number(e.target.value) || 0))}
+                          value={!Number.isFinite(item.unitPrice) ? '' : item.unitPrice}
+                          onChange={e => updateItem(index, 'unitPrice', e.target.valueAsNumber)}
                           className="w-full text-xs rounded border px-2 py-1 bg-[#1a1a1a] border-[#333333] text-white"
                         />
                       </div>
@@ -344,7 +345,7 @@ export const InvoiceBuilder: React.FC<InvoiceBuilderProps> = ({
                         <input
                           type="text"
                           readOnly
-                          value={money(item.amount)}
+                          value={money(item.quantity > 0 ? item.quantity * item.unitPrice : Number.NaN)}
                           className="w-full text-xs rounded border px-2 py-1 bg-[#0f172a] border-[#333333] text-[#10b981]"
                         />
                       </div>
@@ -391,7 +392,7 @@ export const InvoiceBuilder: React.FC<InvoiceBuilderProps> = ({
                       type="number"
                       step="0.01"
                       value={draft.taxRate === 0 ? '' : draft.taxRate}
-                      onChange={e => setField('taxRate', Math.max(0, Number(e.target.value) || 0))}
+                      onChange={e => setField('taxRate', e.target.valueAsNumber)}
                       className={`w-full text-xs rounded border px-2 py-1.5 bg-[#1a1a1a] ${errors.taxRate ? 'border-rose-500' : 'border-[#333333]'} text-white`}
                     />
                     {errors.taxRate && <p className="text-[10px] text-rose-400 mt-0.5">{errors.taxRate}</p>}
@@ -402,7 +403,7 @@ export const InvoiceBuilder: React.FC<InvoiceBuilderProps> = ({
                       type="number"
                       step="0.01"
                       value={draft.discountRate === 0 ? '' : draft.discountRate}
-                      onChange={e => setField('discountRate', Math.max(0, Number(e.target.value) || 0))}
+                      onChange={e => setField('discountRate', e.target.valueAsNumber)}
                       className={`w-full text-xs rounded border px-2 py-1.5 bg-[#1a1a1a] ${errors.discountRate ? 'border-rose-500' : 'border-[#333333]'} text-white`}
                     />
                     {errors.discountRate && <p className="text-[10px] text-rose-400 mt-0.5">{errors.discountRate}</p>}
@@ -506,9 +507,9 @@ export const InvoiceBuilder: React.FC<InvoiceBuilderProps> = ({
                     {draft.items.map((item, i) => (
                       <tr key={item.id} className="border-b border-gray-100">
                         <td className="text-[10px] text-gray-800 py-2">{blank(item.description)}</td>
-                        <td className="text-[10px] text-gray-800 text-right py-2">{item.quantity}</td>
+                        <td className="text-[10px] text-gray-800 text-right py-2">{item.quantity || '\u2014'}</td>
                         <td className="text-[10px] text-gray-800 text-right py-2">{money(item.unitPrice)}</td>
-                        <td className="text-[10px] text-gray-800 font-medium text-right py-2">{money(item.amount)}</td>
+                        <td className="text-[10px] text-gray-800 font-medium text-right py-2">{money(item.quantity > 0 ? item.quantity * item.unitPrice : Number.NaN)}</td>
                       </tr>
                     ))}
                   </tbody>

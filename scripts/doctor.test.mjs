@@ -13,6 +13,15 @@ try {
   const request = async url => { calls++; assert.equal(url, 'http://127.0.0.1:3901/api/health'); return Response.json({ status: 'ok', app: { name: 'edgeview', project_root: root }, database: { status: 'ok' }, providers: { serper: { enabled: true, configured: true } }, secret: 'must-not-leak' }); };
   const healthy = await runDoctor({ root, request });
   assert.equal(healthy.exitCode, 0); assert.equal(calls, 1);
+  const minimumNode = await runDoctor({ root, request, nodeVersion: '22.13.0' });
+  assert.equal(minimumNode.checks.find(check => check.id === 'runtime').status, 'PASS');
+  const oldNode = await runDoctor({ root, request, nodeVersion: '22.12.99' });
+  assert.equal(oldNode.exitCode, 1);
+  assert.equal(oldNode.checks.find(check => check.id === 'runtime').status, 'FAIL');
+  assert.match(oldNode.checks.find(check => check.id === 'runtime').message, /requires 22\.13\.0 or newer/);
+  const prereleaseNode = await runDoctor({ root, request, nodeVersion: '22.13.0-rc.1' });
+  assert.equal(prereleaseNode.exitCode, 1);
+  assert.equal(prereleaseNode.checks.find(check => check.id === 'runtime').status, 'FAIL');
   assert.ok(!JSON.stringify(healthy).includes('must-not-leak'));
   assert.equal(healthy.checks.find(check => check.id === 'provider_serper').status, 'WARN');
   assert.equal(healthy.checks.find(check => check.id === 'resources').status, 'WARN', 'old runtime cannot fabricate resource measurements');

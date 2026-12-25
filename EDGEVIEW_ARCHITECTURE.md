@@ -14,10 +14,10 @@ EdgeView turns an exact company name and country from an uploaded trade dataset 
 
 ## Active enrichment path
 
-1. `server.ts` receives a single-company or persistent-job request.
+1. `server.ts` applies security/lifecycle middleware and mounts domain Express Routers from `server/routes/`; `research.ts` handles single-company/persistent-job APIs while `enrich.ts` retains the company enrichment endpoint.
 2. `server/job_manager.ts` owns resumable batch state, five bounded workers, checkpoints, provider counters, stop/resume behavior, and failure isolation.
 3. `server/v1_engine.ts` runs the V1 pipeline:
-   - Groq generates a compact identity-anchored query set; NVIDIA NIM is the fallback.
+   - configured AI providers generate a compact identity-anchored query set with the saved primary provider first (NVIDIA NIM by default; Groq configurable) and the other configured provider as fallback.
    - Serper performs every web-search request.
    - deterministic code preserves each provider response or a structured failure record.
    - official candidate sites are fetched directly with bounded timeouts and internal-page discovery.
@@ -32,7 +32,7 @@ EdgeView turns an exact company name and country from an uploaded trade dataset 
 
 | Capability | Primary | Fallback | V1 status |
 |---|---|---|---|
-| Query generation / evidence extraction | Groq | NVIDIA NIM | Enabled |
+| Query generation / evidence extraction | Configurable: NVIDIA NIM (default) or Groq | The other configured AI provider | Enabled |
 | Web search | Serper | None | Enabled |
 | Domain email enrichment | Hunter | None | Enabled when an official domain exists |
 | Official website pages | Direct bounded HTTP capture | Structured failure | Enabled |
@@ -53,13 +53,25 @@ Provider response fields are not silently discarded. The normalized schema refer
 
 - Active tab, sidebar state, selected file, Contacts view/filter/page/selection, selected research run, and scroll positions use persistent browser storage.
 - Enrichment never changes the active tab.
-- `EdgeView.bat` installs missing dependencies, rebuilds only when watched source files are newer than `dist`, starts port 3901, waits for health, and opens the browser.
-- `scripts/build-if-needed.mjs` provides the fast incremental launch check.
+- `EdgeView.bat` installs missing dependencies, rebuilds when build identity is missing or does not match the current source/artifact digest and version, starts port 3901 on loopback, waits for health, and opens the browser.
+- `scripts/build-if-needed.mjs` provides the fast incremental launch check using `sourceDigest`, `artifactDigest`, version and recorded build identity, not file timestamps.
 - The desktop shortcut points to the real installation, so future source changes flow into the launched app automatically.
 
-## Deliberately dormant code
+## Runtime entry points
 
-The repository still contains older experimental campaign, orchestration, provider, and research modules. They are retained for reference and possible future migration, but the routes above do not call them in the V1 enrichment critical path. Removal should happen only after a separate dependency and data-migration review.
+| Entry point | Role | Wiring and constraints |
+|---|---|---|
+| `server.ts` | Backend API and frontend host | Bundled to `dist/server.cjs`; production mode serves `dist/` by default; Vite middleware is enabled only when `EDGEVIEW_DEV_SERVER=1`; production binds to loopback only. |
+| `dist/server.cjs` | Production backend artifact | Produced by the esbuild step in `npm run build` from `server.ts`; launched by `npm start` and `EdgeView.bat` with `NODE_ENV=production`. |
+| `index.html` and `src/main.tsx` | Browser application | Vite builds `index.html`, which loads `src/main.tsx`; React mounts `src/App.tsx` into the single `#root` element. |
+| `scripts/dev-server.mjs` | Local development wrapper | Starts `tsx server.ts` with `NODE_ENV=development` and `EDGEVIEW_DEV_SERVER=1`; never used by production launch. |
+| `EdgeView.bat` | Windows desktop launcher | Verifies an existing port 3901 instance belongs to this installation, repairs dependencies, runs the digest-based build check, starts `node dist\server.cjs` on `127.0.0.1:3901`, and opens the browser. |
+| `scripts/package-windows.mjs` | Windows package builder | Stages the built `dist` artifacts, source entry points, launcher and runtime scripts, then verifies the package manifest. |
+| `Dockerfile` | Reproducible QA container | Source-only QA environment, not the Windows desktop runtime; its command runs `npm run test:release:runtime`. |
+
+## Retired code boundary
+
+Pre-V1 campaign, orchestration, retired-provider, and research modules were removed from active source on 2026-10-19. They are not dormant V1 subsystems and must not be restored into active paths. Historical recovery material and its manifest are described in `docs/LEGACY_ARCHIVE_MANIFEST.md`; new work stays within the bounded V1 path above.
 
 ## Runtime truth surfaces
 
@@ -73,14 +85,15 @@ The repository still contains older experimental campaign, orchestration, provid
 
 | Area | Files |
 |---|---|
-| API and static app host | `server.ts` |
+| API/static app host, middleware and lifecycle | `server.ts`, `server/runtime_context.ts` |
+| Domain API routes | `server/routes/health.ts`, `server/routes/files.ts`, `server/routes/companies.ts`, `server/routes/settings.ts`, `server/routes/research.ts`, `server/routes/runtime.ts`, `server/routes/exports.ts`, plus existing `server/routes/system.ts`, `server/routes/reports.ts`, `server/routes/countries.ts`, `server/routes/enrich.ts`, `server/routes/upload.ts` and `server/stats_router.ts` |
 | V1 retrieval/capture/normalization | `server/v1_engine.ts` |
 | Persistent jobs and worker pool | `server/job_manager.ts` |
 | Identity and profile projection | `server/v1_identity.ts`, `server/company_identity.ts`, `server/contact_projection.ts` |
-| Dataset provenance | `server/dataset_provenance.ts`, `server/data_provenance.ts` |
+| Dataset provenance | `server/dataset_provenance.ts` |
 | Storage | `server/db.ts`, `server/sqlite.ts`, `server/sqlite_persistence.ts` |
 | Provider configuration | `server/settings.ts`, `config.json` |
 | App state/navigation | `src/store/appStore.ts`, `src/App.tsx` |
 | Contacts and full evidence | `src/components/Contacts.tsx`, `src/components/SourceEvidenceModal.tsx` |
 | Live jobs/research | `src/components/BatchEnrichmentModal.tsx`, `src/components/ResearchWorkspace.tsx` |
-| Build/package/launch | `EdgeView.bat`, `scripts/build-if-needed.mjs`, `scripts/package-windows.mjs` |
+| Build/package/launch | `EdgeView.bat`, `scripts/build-if-needed.mjs`, `scripts/ensure-dependencies.mjs`, `scripts/build-metadata.mjs`, `scripts/package-windows.mjs`, `Dockerfile` |

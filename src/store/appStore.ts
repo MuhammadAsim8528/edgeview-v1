@@ -3,7 +3,7 @@ import { ParsedFile, CompanyContact, EdgeViewReport, ActiveTab } from '../types'
 import { ToastMessage } from '../components/Toast';
 import { safeFetchJson, fetchAllFileRows } from '../utils/safeFetch';
 import { GlobalExportPayload } from '../components/GlobalExportModal';
-import { InvoiceDraft } from '../components/InvoiceBuilder';
+import type { InvoiceDraft } from '../components/InvoiceBuilder';
 
 export function useAppStore() {
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => localStorage.getItem('edgeview_sidebarOpen') !== 'false');
@@ -176,12 +176,26 @@ export function useAppStore() {
     setActiveTab('files');
   };
 
-  const uploadFile = async (file: File) => {
+  const uploadFile = async (
+    file: File,
+    fieldMappings?: Record<string, string | null>,
+    selectedRowIndexes?: number[],
+    displayLabels?: Record<string, string>,
+  ) => {
     try {
       setUploading(true);
       setError(null);
       const formData = new FormData();
       formData.append('file', file);
+      if (fieldMappings) {
+        formData.append('field_mappings', JSON.stringify(fieldMappings));
+      }
+      if (selectedRowIndexes) {
+        formData.append('selected_row_indexes', JSON.stringify(selectedRowIndexes));
+      }
+      if (displayLabels) {
+        formData.append('display_labels', JSON.stringify(displayLabels));
+      }
 
       const { ok, data, error: uploadErr } = await safeFetchJson<any>('/api/files/upload', {
         method: 'POST',
@@ -206,10 +220,10 @@ export function useAppStore() {
         setSelectedFile(newFile);
       }
       setActiveTab('files');
-      showToast(`Successfully uploaded ${file.name}`, 'success');
+      showToast(`Successfully imported ${file.name}`, 'success');
       return newFile;
     } catch (err: any) {
-      const msg = err?.message || 'Failed to upload file';
+      const msg = err?.message || 'Failed to import file';
       setError(msg);
       showToast(msg, 'error');
       throw err;

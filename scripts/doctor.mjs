@@ -3,9 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { readBuildIdentity, sourceDigest, artifactDigest } from '../shared/build_identity.mjs';
+import { MINIMUM_NODE_VERSION, isSupportedNodeVersion } from './node-version.mjs';
 
 const installation = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export async function runDoctor({ root = installation, full = false, request = fetch, execute } = {}) {
+export async function runDoctor({ root = installation, full = false, request = fetch, execute, nodeVersion = process.versions.node } = {}) {
   const checks = [];
   const add = (id, status, message) => checks.push({ id, status, message });
   let manifest;
@@ -17,7 +18,7 @@ export async function runDoctor({ root = installation, full = false, request = f
     add('installation', 'FAIL', 'Expected EdgeView installation manifest is missing or invalid.');
     return { format: 1, checks, exitCode: 1 };
   }
-  add('runtime', Number(process.versions.node.split('.')[0]) >= 22 ? 'PASS' : 'FAIL', `Node ${process.versions.node}`);
+  add('runtime', isSupportedNodeVersion(nodeVersion) ? 'PASS' : 'FAIL', `Node ${nodeVersion} (requires ${MINIMUM_NODE_VERSION} or newer)`);
   try {
     const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
     const canonical = value => JSON.stringify(Object.entries(value || {}).sort(([a], [b]) => a.localeCompare(b)));

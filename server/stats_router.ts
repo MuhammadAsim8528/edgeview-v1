@@ -1,6 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { db } from './db';
+import { getRawDatasetRows } from './dataset_rows';
 import { getHistoryFilesFromDb, deleteFileFromHistory } from './sqlite_persistence';
+import { hasSiblingFileWithName, purgeHistoryRowsForFile } from './history_cleanup';
 import { getSafeContentDisposition } from './utils/header_encoder';
 
 export const statsRouter = Router();
@@ -80,15 +82,8 @@ export function extractRowData(row: Record<string, any>) {
   };
 }
 
-function getAllDatasetRows(fileId?: string) {
-  let rawRows: Record<string, any>[] = [];
-  if (fileId) {
-    rawRows = db.files.get(fileId)?.rows || [];
-  } else {
-    for (const f of db.files.values()) {
-      rawRows.push(...(f.rows || []));
-    }
-  }
+function getStatsDatasetRows(fileId?: string) {
+  const rawRows = getRawDatasetRows(fileId);
   return rawRows.map(extractRowData);
 }
 
@@ -105,7 +100,7 @@ function filterByDate(rows: ReturnType<typeof extractRowData>[], start?: string,
 // 1. GET /api/stats/summary -> Global top level stats
 statsRouter.get('/summary', (req: Request, res: Response) => {
   const fileId = req.query.file_id as string;
-  const rows = getAllDatasetRows(fileId);
+  const rows = getStatsDatasetRows(fileId);
 
   const countries = new Set<string>();
   const companies = new Set<string>();
@@ -128,7 +123,7 @@ statsRouter.get('/summary', (req: Request, res: Response) => {
 // 2. GET /api/stats/countries -> List of countries with importer counts
 statsRouter.get('/countries', (req: Request, res: Response) => {
   const fileId = req.query.file_id as string;
-  const rows = getAllDatasetRows(fileId);
+  const rows = getStatsDatasetRows(fileId);
 
   const cMap = new Map<string, { importers: Set<string>; total_value: number; records: number }>();
 
@@ -164,7 +159,7 @@ statsRouter.get('/countries/:country/importers', (req: Request, res: Response) =
   const rawCountry = safeDecode(req.params.country);
   const countryParam = rawCountry.toLowerCase();
   const fileId = req.query.file_id as string;
-  const rows = getAllDatasetRows(fileId);
+  const rows = getStatsDatasetRows(fileId);
 
   const isAll = !rawCountry || countryParam === 'all' || countryParam === 'all countries' || countryParam === '*';
   const matched = isAll
@@ -206,7 +201,7 @@ statsRouter.get('/importers/:importer/summary', (req: Request, res: Response) =>
   const endDate = req.query.end as string;
   const fileId = req.query.file_id as string;
 
-  let rows = getAllDatasetRows(fileId);
+  let rows = getStatsDatasetRows(fileId);
 
   if (countryParam && countryParam !== 'all') {
     rows = rows.filter((r) => r.country.toLowerCase() === countryParam);
@@ -243,7 +238,7 @@ statsRouter.get('/importers/:importer/products', (req: Request, res: Response) =
   const endDate = req.query.end as string;
   const fileId = req.query.file_id as string;
 
-  let rows = getAllDatasetRows(fileId);
+  let rows = getStatsDatasetRows(fileId);
 
   if (countryParam && countryParam !== 'all') {
     rows = rows.filter((r) => r.country.toLowerCase() === countryParam);
@@ -295,7 +290,7 @@ statsRouter.get('/importers/:importer/exporters', (req: Request, res: Response) 
     const endDate = parseQueryString(req.query.end);
     const fileId = parseQueryString(req.query.file_id);
 
-    let rows = getAllDatasetRows(fileId);
+    let rows = getStatsDatasetRows(fileId);
 
     if (countryParam && countryParam !== 'all') {
       rows = rows.filter((r) => r.country.toLowerCase() === countryParam);
@@ -350,7 +345,7 @@ statsRouter.get('/importers/:importer/shipments', (req: Request, res: Response) 
     const endDate = parseQueryString(req.query.end);
     const fileId = parseQueryString(req.query.file_id);
 
-    let rows = getAllDatasetRows(fileId);
+    let rows = getStatsDatasetRows(fileId);
 
     if (countryParam && countryParam !== 'all') {
       rows = rows.filter((r) => r.country.toLowerCase() === countryParam);
@@ -388,7 +383,7 @@ statsRouter.get('/importers/:importer/export', (req: Request, res: Response) => 
     const endDate = parseQueryString(req.query.end);
     const fileId = parseQueryString(req.query.file_id);
 
-    let rows = getAllDatasetRows(fileId);
+    let rows = getStatsDatasetRows(fileId);
 
     if (countryParam && countryParam !== 'all') {
       rows = rows.filter((r) => r.country.toLowerCase() === countryParam);
@@ -510,10 +505,14 @@ statsRouter.delete('/history-files/:id', async (req: Request, res: Response) => 
     }
 
     // Delete from SQLite disk storage
-    const deletedFromDisk = await deleteFileFromHistory(fileId);
-
     const fileInMem = db.files.get(fileId);
+    const deletedFromDisk = await deleteFileFromHistory(fileId);
+    if (!deletedFromDisk && !fileInMem) {
+      return res.status(404).json({ success: false, error: 'File not found', code: 'FILE_NOT_FOUND' });
+    }
+
     const fileName = fileInMem ? fileInMem.name : 'Uploaded file';
+    const hasSiblingSameName = fileInMem ? hasSiblingFileWithName(db.files.values(), fileId, fileName) : false;
     let historyCleanupError: string | null = null;
 
     // Purge the file's shipment rows and flush the derived index before making
@@ -522,7 +521,7 @@ statsRouter.delete('/history-files/:id', async (req: Request, res: Response) => 
       const { getDb } = await import('./sqlite');
       const sqliteDb = await getDb();
       if (fileName && fileName !== 'Uploaded file') {
-        await sqliteDb.run('DELETE FROM history_data WHERE file_name = ?', [fileName]);
+        await purgeHistoryRowsForFile(sqliteDb, fileId, fileName, hasSiblingSameName);
         await sqliteDb.flush();
       }
     } catch (sqlErr: any) {

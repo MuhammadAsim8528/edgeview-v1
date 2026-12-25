@@ -15,7 +15,7 @@ Bulk enrichment is resumable. Importers, exporters, all companies, or a manual s
 
 ## Windows launch
 
-Requirements: Windows and Node.js 20 or newer.
+Requirements: Windows and Node.js 22.13 or newer (verified on Node.js 24). The launcher rejects older Node.js versions before installing dependencies.
 
 1. Extract the package to a writable folder.
 2. Double-click `EdgeView.bat`.
@@ -29,9 +29,11 @@ To stop EdgeView, close the launcher window or press `Ctrl+C` in it.
 
 ```powershell
 npm ci
+npm run typecheck
 npm run lint
 npm run test:v1
 npm run build
+npm run test:release
 ```
 
 The packaged build is not claimed to work offline: provider enrichment requires working API credentials, provider quota, and network access.

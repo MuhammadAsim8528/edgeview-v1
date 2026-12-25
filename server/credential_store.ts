@@ -3,7 +3,9 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 
 const FIELD = '_edgeview_credentials';
-export const CREDENTIAL_FIELDS = ['serper', 'firecrawl', 'nvidia', 'groq', 'gemini', 'hunter', 'tavily', 'exa', 'linkup', 'apify'].map(p => `${p}_api_key`);
+const LEGACY_CREDENTIAL_FIELDS = ['firecrawl', 'gemini', 'tavily', 'exa', 'linkup', 'apify'].map(p => `${p}_api_key`);
+export const CREDENTIAL_FIELDS = ['serper', 'nvidia', 'groq', 'hunter'].map(p => `${p}_api_key`);
+const ALL_CREDENTIAL_FIELDS = [...CREDENTIAL_FIELDS, ...LEGACY_CREDENTIAL_FIELDS];
 const cache = new Map<string, Record<string, string>>();
 export class CredentialStorageError extends Error {
   constructor(readonly code: 'DPAPI_TIMEOUT' | 'DPAPI_UNAVAILABLE' = 'DPAPI_UNAVAILABLE', readonly stage = 'unknown') { super(`Saved credentials could not be protected or opened for this Windows user (${code}, ${stage}). Configuration was not replaced.`); }
@@ -32,10 +34,16 @@ function crypt(input: string, operation: 'Protect' | 'Unprotect'): string {
   return output;
 }
 
+function stripLegacyCredentialFields(value: Record<string, unknown>): Record<string, unknown> {
+  const result = { ...value };
+  for (const key of LEGACY_CREDENTIAL_FIELDS) delete result[key];
+  return result;
+}
+
 export function decodeCredentials(value: Record<string, unknown>): Record<string, unknown> {
-  if (!Object.hasOwn(value, FIELD)) return value;
+  if (!Object.hasOwn(value, FIELD)) return stripLegacyCredentialFields(value);
   try {
-    if (CREDENTIAL_FIELDS.some(key => Object.hasOwn(value, key))) throw new CredentialStorageError();
+    if (ALL_CREDENTIAL_FIELDS.some(key => Object.hasOwn(value, key))) throw new CredentialStorageError();
     const envelope = value[FIELD] as Record<string, unknown>;
     if (!envelope || envelope.version !== 1 || envelope.kind !== 'windows-dpapi-current-user' || typeof envelope.ciphertext !== 'string') throw new CredentialStorageError();
     const ciphertext = envelope.ciphertext;
@@ -43,19 +51,23 @@ export function decodeCredentials(value: Record<string, unknown>): Record<string
     let secrets = cache.get(digest);
     if (!secrets) {
       const parsed = JSON.parse(Buffer.from(crypt(ciphertext, 'Unprotect'), 'base64').toString('utf8'));
-      if (!parsed || CREDENTIAL_FIELDS.some(key => typeof parsed[key] !== 'string') || Object.keys(parsed).length !== CREDENTIAL_FIELDS.length) throw new CredentialStorageError();
-      secrets = parsed;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new CredentialStorageError();
+      const keys = Object.keys(parsed);
+      if (keys.length !== CREDENTIAL_FIELDS.length && keys.length !== ALL_CREDENTIAL_FIELDS.length) throw new CredentialStorageError();
+      if (!keys.every(key => ALL_CREDENTIAL_FIELDS.includes(key)) || !keys.every(key => typeof parsed[key] === 'string')) throw new CredentialStorageError();
+      if (!CREDENTIAL_FIELDS.every(key => typeof parsed[key] === 'string')) throw new CredentialStorageError();
+      secrets = Object.fromEntries(CREDENTIAL_FIELDS.map(key => [key, parsed[key] as string]));
       if (cache.size >= 4) cache.delete(cache.keys().next().value!);
       cache.set(digest, secrets!);
     }
-    const result = { ...value, ...secrets };
+    const result = { ...stripLegacyCredentialFields(value), ...secrets };
     delete result[FIELD];
     return result;
   } catch { throw new CredentialStorageError(); }
 }
 
 export function encodeCredentials(value: object): Record<string, unknown> {
-  const result: Record<string, unknown> = { ...value };
+  const result: Record<string, unknown> = stripLegacyCredentialFields(value as Record<string, unknown>);
   const secrets: Record<string, string> = {};
   for (const key of CREDENTIAL_FIELDS) {
     if (typeof result[key] !== 'string') throw new CredentialStorageError();

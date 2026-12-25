@@ -61,6 +61,13 @@ try {
   assert.equal(models[0].id, 'synthetic-model'); assert.equal(observedStatus, 201);
   assert.equal(lookups, 1, 'NVIDIA must not do an unbounded preliminary DNS check');
   assert.equal(calls[0].path, '/v1/models');
+  reset(); headers = { 'content-type': 'application/json' }; status = 201;
+  respond = incoming => incoming.end('{"data":[{"id":"synthetic-model"}]}');
+  await NvidiaProvider.listModels('synthetic-binding-key', 'https://company.test/v1/');
+  assert.equal(calls[0].path, '/v1/models', 'trailing slash must not duplicate or drop the models path');
+  await assert.rejects(NvidiaProvider.listModels('synthetic-binding-key', 'https://company.test/v1?tenant=abc'), /query string or fragment/);
+  await assert.rejects(NvidiaProvider.listModels('synthetic-binding-key', 'https://company.test/v1/#fragment'), /query string or fragment/);
+  assert.equal(calls.length, 1, 'query and fragment base URLs must be rejected before transport');
   reset(); lookup = () => new Promise(() => {});
   const originalTimer = globalThis.setTimeout;
   try {

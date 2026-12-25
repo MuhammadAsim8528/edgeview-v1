@@ -66,11 +66,16 @@ export const NvidiaProvider: AIProvider = {
     assertSavedCredentialOrigin(cleanKey, baseUrl);
     assertSafeHeaderValue(`Bearer ${cleanKey}`, 'NVIDIA API key');
 
-    const endpoint = (baseUrl?.trim() || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '');
+    const configuredEndpoint = baseUrl?.trim() || 'https://integrate.api.nvidia.com/v1';
+    if (configuredEndpoint.length > 2048) throw new Error('NVIDIA base URL exceeds the safe length limit');
+    const parsedEndpoint = new URL(configuredEndpoint);
+    if (parsedEndpoint.search || parsedEndpoint.hash) throw new Error('NVIDIA base URL must not contain a query string or fragment');
+    parsedEndpoint.pathname = `${parsedEndpoint.pathname.replace(/\/{2,}/g, '/').replace(/\/$/, '')}/models`;
+    const endpoint = parsedEndpoint.href;
     if (!isSafeExternalUrl(endpoint)) {
       throw new Error('Blocked: NVIDIA base URL is not a safe external http(s) address (SSRF guard)');
     }
-    const res = await safeFetchOutboundUrl(`${endpoint}/models`, {
+    const res = await safeFetchOutboundUrl(endpoint, {
       method: 'GET',
       redirect: 'error',
       signal: AbortSignal.timeout(20_000),

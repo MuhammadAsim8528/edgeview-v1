@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getProjectRoot } from './db_paths';
+import { getV1EvidencePath } from './db_paths';
+import { decodeWindows1252, isValidDbfDate, isValidDbfNumber } from './text_encoding';
 
 export interface SourceFieldDescriptor {
   ordinal: number;
@@ -79,9 +80,9 @@ export function createDbfSourceManifest(buffer: Buffer): SourceDatasetManifest {
     occurrences.set(recordHash, occurrence);
     let fieldOffset = 1;
     for (const field of fields) {
-      const text = record.subarray(fieldOffset, fieldOffset + field.length).toString('latin1').trim();
-      if (field.type === 'N' && text && !Number.isFinite(Number(text))) throw new Error(`DBF field ${field.name} contains an invalid numeric value.`);
-      if (field.type === 'D' && text && !/^\d{8}$/.test(text)) throw new Error(`DBF field ${field.name} contains an invalid date.`);
+      const text = decodeWindows1252(record.subarray(fieldOffset, fieldOffset + field.length)).trim();
+      if (field.type === 'N' && text && !isValidDbfNumber(text)) throw new Error(`DBF field ${field.name} contains an invalid numeric value.`);
+      if (field.type === 'D' && text && !isValidDbfDate(text)) throw new Error(`DBF field ${field.name} contains an invalid date.`);
       fieldOffset += field.length;
     }
     rows.push({ source_row_id: `sha256:${fileHash}/r/${index}/${recordHash}/${occurrence}`, index, offset, deleted: record[0] === 0x2a, record_sha256: recordHash, occurrence });
@@ -96,9 +97,15 @@ export function createDbfSourceManifest(buffer: Buffer): SourceDatasetManifest {
   };
 }
 
+export function resolveDbfSourcePath(manifest: SourceDatasetManifest): string | null {
+  // Derive from authenticated manifest identity, not a persisted arbitrary path.
+  if (!/^[a-f0-9]{64}$/.test(manifest.file_sha256)) return null;
+  return path.join(getV1EvidencePath(), 'source-datasets', `${manifest.file_sha256}.dbf`);
+}
+
 /** Persist immutable uploaded bytes once under the isolated V1 evidence root. */
 export function persistDbfSourceBytes(buffer: Buffer, manifest: SourceDatasetManifest): SourceDatasetManifest {
-  const directory = path.join(process.env.EDGEVIEW_V1_DATA_DIR || path.join(getProjectRoot(), 'data', 'v1-runs'), 'source-datasets');
+  const directory = path.join(getV1EvidencePath(), 'source-datasets');
   fs.mkdirSync(directory, { recursive: true });
   const target = path.join(directory, `${manifest.file_sha256}.dbf`);
   if (!fs.existsSync(target)) {

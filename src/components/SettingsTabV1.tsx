@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Cpu, KeyRound, RefreshCw, Save, Search, ShieldCheck } from 'lucide-react';
 import { safeFetchJson } from '../utils/safeFetch';
+import type { PublicV1Settings } from '../../shared/api_contracts';
 import { SystemHealthPanel } from './SystemHealthPanel';
 import { LogsViewerPanel } from './LogsViewerPanel';
 import { DiagnosticsCenter } from './DiagnosticsCenter';
@@ -50,7 +51,7 @@ export const SettingsTabV1: React.FC<SettingsTabProps> = ({ showToast, contacts 
 
   const load = async () => {
     setLoading(true);
-    const { ok, data, error } = await safeFetchJson<any>('/api/settings');
+    const { ok, data, error } = await safeFetchJson<PublicV1Settings>('/api/settings');
     if (!ok || !data) {
       showToast(error || 'Could not load provider settings', 'error');
       setLoading(false);
