@@ -1,10 +1,11 @@
 {
-  "generated_at": "2026-12-23T05:28:41.758Z",
+  "generated_at": "2026-12-25T09:39:46.587Z",
   "backend": {
     "files": [
       "server.ts",
       "server/ai_providers.ts",
       "server/company_identity.ts",
+      "server/contact_hydration.ts",
       "server/contact_projection.ts",
       "server/contact_report_model.ts",
       "server/corporate_validation.ts",
@@ -19,8 +20,11 @@
       "server/export_temp.ts",
       "server/export_validation.ts",
       "server/fatal_errors.ts",
+      "server/history_cleanup.ts",
       "server/international_importer_directory.ts",
       "server/job_manager.ts",
+      "server/local_rate_limit.ts",
+      "server/markdown.ts",
       "server/official_site_crawl.ts",
       "server/ordered_failure_tracker.ts",
       "server/parsers.ts",
@@ -28,10 +32,19 @@
       "server/phone_country.ts",
       "server/provider_response.ts",
       "server/resource_snapshot.ts",
+      "server/routes/companies.ts",
       "server/routes/countries.ts",
+      "server/routes/enrich.ts",
+      "server/routes/exports.ts",
+      "server/routes/files.ts",
+      "server/routes/health.ts",
       "server/routes/reports.ts",
+      "server/routes/research.ts",
+      "server/routes/runtime.ts",
+      "server/routes/settings.ts",
       "server/routes/system.ts",
       "server/routes/upload.ts",
+      "server/runtime_context.ts",
       "server/runtime_log.ts",
       "server/settings.ts",
       "server/shutdown.ts",
@@ -44,6 +57,7 @@
       "server/text_parse_budget.ts",
       "server/trade_relationship_resolver.ts",
       "server/url_safety.ts",
+      "server/utils/capabilities.ts",
       "server/utils/header_encoder.ts",
       "server/v1_blob_store.ts",
       "server/v1_claims.ts",
@@ -55,8 +69,8 @@
       "shared/v1_contact_contract.ts",
       "src/utils/countryNormalizer.ts"
     ],
-    "count": 52,
-    "lines": 15962
+    "count": 66,
+    "lines": 15981
   },
   "frontend": {
     "files": [
@@ -71,10 +85,13 @@
       "src/components/ErrorBoundary.tsx",
       "src/components/ExportReportModal.tsx",
       "src/components/FileViewer.tsx",
+      "src/components/FilesWorkspace.tsx",
       "src/components/GlobalExportModal.tsx",
       "src/components/Header.tsx",
       "src/components/ImportPreview.tsx",
+      "src/components/ImportPreviewWorkspace.tsx",
       "src/components/InvoiceBuilder.tsx",
+      "src/components/InvoiceBuilderModal.tsx",
       "src/components/LogsViewerPanel.tsx",
       "src/components/Reports.tsx",
       "src/components/ResearchWorkspace.tsx",
@@ -97,11 +114,12 @@
       "src/utils/countryNormalizer.ts",
       "src/utils/exportValidator.ts",
       "src/utils/formatters.ts",
+      "src/utils/invoiceExport.ts",
       "src/utils/safeFetch.ts",
       "src/utils/telemetryFormat.ts"
     ],
-    "count": 39,
-    "lines": 11956
+    "count": 43,
+    "lines": 11994
   },
   "retired_inputs": 0,
   "archive": {

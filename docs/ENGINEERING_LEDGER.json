@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "revision": 95,
+  "revision": 96,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
@@ -2643,11 +2643,13 @@
         "2026-12-25 b7ff249 provenance: owner-authored GitHub Copilot Autofix commit (co-authored by GitHub Advanced Security bot) changes only server/tests/configuration_invariants.test.ts to escape RegExp metacharacters in fixed Docker COPY filenames. Reviewed expression correctly escapes backslash, anchors, quantifiers, groups, classes and alternation; focused configuration_invariants PASS. CodeQL alert state itself is not available through public metadata.",
         "Public unauthenticated code-scanning and Dependabot alert APIs each returned HTTP 401; no log/token/permission workaround was attempted. A push notice reported 1 high and 1 moderate Dependabot alert on default main, distinct from the two moderate integration advisories documented under EV-DEP-001. Exact default-branch advisory identity/resolution is unverified.",
         "Route extraction/API parity is covered by server/tests/backend_module_invariants.test.ts, settings HTTP contracts and system/reports/countries route tests; frontend modularization and store-wiring regression by frontend_module_invariants/invoice_export_payload; test:v1, build, release and package gates passed locally. These are bounded regression checks, not a new exhaustive audit of every frontend workflow or private-data history.",
-        "2026-12-25 CodeQL triage at 8347c83: public check annotations identified missing read throttling in static/source-export handlers, polynomial URL/Markdown regexes, a job-ID format string and V1-run path handling. Remediation adds shared local read/mutation/model-discovery buckets, single-pass Markdown scanning, literal log formatting, lowercase bounded legacy run-ID validation and digest-derived DBF source confinement. Independent first review ses_d53b2e314ffeXaIsUVycxo4vJ2 FAILED on regex residual, alias bypass, legacy-ID restriction and query/fragment behavior; second ses_d539f526bffe0jy1lvhE5o63t4 FAILED on unmatched-bracket scanning. Final ses_d539374c8ffencgR21lNFEugsI PASSED the true linear state machine with 400k-bracket cases and 100k randomized compatibility comparisons. Focused synthetic transport, legacy-ID source export, full V1/release/package/offline Docker gates pass. Exact-head hosted CodeQL is pending; no global security clearance or all-alert-closed claim."
+        "2026-12-25 CodeQL triage at 8347c83: public check annotations identified missing read throttling in static/source-export handlers, polynomial URL/Markdown regexes, a job-ID format string and V1-run path handling. Remediation adds shared local read/mutation/model-discovery buckets, single-pass Markdown scanning, literal log formatting, lowercase bounded legacy run-ID validation and digest-derived DBF source confinement. Independent first review ses_d53b2e314ffeXaIsUVycxo4vJ2 FAILED on regex residual, alias bypass, legacy-ID restriction and query/fragment behavior; second ses_d539f526bffe0jy1lvhE5o63t4 FAILED on unmatched-bracket scanning. Final ses_d539374c8ffencgR21lNFEugsI PASSED the true linear state machine with 400k-bracket cases and 100k randomized compatibility comparisons. Focused synthetic transport, legacy-ID source export, full V1/release/package/offline Docker gates pass. Exact-head hosted CodeQL is pending; no global security clearance or all-alert-closed claim.",
+        "2490c5a hosted verification: Windows verify and docker-qa succeeded; PR CodeQL reduced new high alerts from 7 to 4 by clearing both regex and job-format findings but did not recognize the custom limiter/path guard. Current follow-up adopts pinned express-rate-limit@8.7.6 (MIT, Node >=16/Express >=4.11) with the same 12/600/120 fixed-key buckets and uses path.resolve(root, `${path.basename(runId)}.json`) plus root+separator containment. Independent review ses_d537d5f12ffe2PDEaqHiBlI3Mb returned PASS for scoped implementation; it did not claim CodeQL closure. Dependency checks: 516 lock entries, 305 engine declarations, 324 production SBOM components, production high-severity audit threshold passes with unchanged two moderate UUID/ExcelJS findings. Generated graph has 66 backend files. Exact follow-up hosted analysis remains pending."
       ],
       "commits": [
         "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28 local only",
-        "8347c834c60cb2da8533a20a677461222628154b"
+        "8347c834c60cb2da8533a20a677461222628154b",
+        "2490c5a2f837adf1e533afc4372fd211e5dc39df"
       ],
       "blockers": [
         "Authenticated collaborator/obsolete-access review and explicit PR/branch instructions",
@@ -2657,7 +2659,7 @@
       "requirement_ids": [
         "EV-R028"
       ],
-      "updated_at": "2026-12-25T09:03:23.302Z"
+      "updated_at": "2026-12-25T09:49:28.997Z"
     },
     {
       "id": "EV-INF-001",
@@ -4370,7 +4372,7 @@
         "8347c834c60cb2da8533a20a677461222628154b"
       ],
       "blockers": [],
-      "updated_at": "2026-12-25T09:03:23.302Z",
+  "updated_at": "2026-12-25T09:49:28.997Z",
       "criterion_evidence": {
         "Development mode requires explicit EDGEVIEW_DEV_SERVER=1 opt-in and production/static mode remains the default without HMR/React Refresh": {
           "result": "passed",

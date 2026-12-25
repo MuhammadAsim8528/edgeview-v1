@@ -25,6 +25,23 @@ Reproduced locally on 2026-12-24:
   same two moderate findings. The high/critical release gate therefore passes,
   but the report is not clean.
 
+## Targeted rate-limit adoption (2026-12-25)
+
+`express-rate-limit@8.7.6` is the CodeQL-recommended middleware for the existing
+local request buckets. It is pinned with an exact version and integrity metadata,
+uses the MIT license, supports Node >=16 and Express >=4.11 (compatible with the
+current Node >=22.13 and Express 4 runtime), and adds the small `debug`/`ms` and
+`ip-address` transitive packages. Its three fixed-key buckets preserve the local
+12/minute model-discovery, 600/minute read and 120/minute mutation contracts;
+health checks remain exempt. The adoption is for an evidenced missing-throttle
+finding, not a speculative framework change. Local tests cover aliases, exact
+limits and `LOCAL_RATE_LIMITED` responses; hosted CodeQL clearance is separate.
+
+The lock now has 516 non-root entries. The production SBOM has 324 components.
+`npm audit --omit=dev --audit-level=high` still exits 0 with the same two
+moderate UUID/ExcelJS findings and zero high/critical; no clean-audit claim is
+made.
+
 ## Current advisory triage
 
 | Advisory | Dependency path | Severity | Disposition |
@@ -58,8 +75,8 @@ lockfile entry that loses either field.
 
 ## License and SBOM inventory
 
-On 2026-12-24, `node scripts/generate-sbom.mjs` produced 322 production
-components. `docs/OSS_INVENTORY.md` records the current license-metadata table and
+On 2026-12-25, `node scripts/generate-sbom.mjs` produced 324 production
+components after the targeted middleware adoption. `docs/OSS_INVENTORY.md` records the current license-metadata table and
 the unresolved metadata cases: `busboy@1.6.0`, `duck@0.1.12`, `png-js@1.1.0` and
 `streamsearch@1.1.0` lack license metadata in the generated SBOM. Installed
 LICENSE files were inspected for evidence (MIT for busboy, png-js and

@@ -1,4 +1,5 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler, Response } from 'express';
+import { rateLimit } from 'express-rate-limit';
 
 export interface RateWindow {
   startedAt: number;
@@ -19,18 +20,24 @@ export function consumeLocalRateWindow(windows: Map<string, RateWindow>, key: st
 }
 
 export function localRateLimitMiddleware(): RequestHandler {
-  const windows = new Map<string, RateWindow>();
+  const limiter = (name: string, max: number) => rateLimit({
+    windowMs: 60_000,
+    max,
+    standardHeaders: false,
+    legacyHeaders: true,
+    keyGenerator: () => name,
+    skip: (request: Request) => request.path === '/api/health',
+    handler: (_request: Request, response: Response) => response.status(429).json({
+      success: false, code: 'LOCAL_RATE_LIMITED',
+      message: 'Too many local requests. Try again in a moment.', recoverable: true,
+    }),
+  });
+  const modelDiscovery = limiter('model-discovery', 12);
+  const reads = limiter('local-reads', 600);
+  const mutations = limiter('local-mutations', 120);
   return (req, res, next) => {
     const requestPath = String(req.originalUrl || req.url).split('?')[0].toLowerCase().replace(/\/+$/, '') || '/';
-    const modelDiscovery = requestPath === '/api/ai/models';
-    if (req.path === '/api/health' && !modelDiscovery) return next();
-    const key = modelDiscovery ? 'model-discovery' : ['GET', 'HEAD'].includes(req.method) ? 'local-reads' : 'local-mutations';
-    const limit = modelDiscovery ? 12 : key === 'local-reads' ? 600 : 120;
-    const budget = consumeLocalRateWindow(windows, key, limit, Date.now());
-    if (!budget.allowed) {
-      res.setHeader('Retry-After', String(budget.retryAfter));
-      return res.status(429).json({ success: false, code: 'LOCAL_RATE_LIMITED', message: 'Too many local requests. Try again in a moment.', recoverable: true });
-    }
-    next();
+    if (requestPath === '/api/ai/models') return modelDiscovery(req, res, next);
+    return ['GET', 'HEAD'].includes(req.method) ? reads(req, res, next) : mutations(req, res, next);
   };
 }

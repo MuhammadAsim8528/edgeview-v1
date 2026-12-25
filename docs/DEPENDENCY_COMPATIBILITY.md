@@ -28,7 +28,7 @@ the application and tests:
 
 - `package.json` and the lockfile root declare the same `engines.node` range as
   the shared launcher/doctor helper.
-- All 302 locked packages that declare `engines.node` accept both the minimum
+- All 305 locked packages that declare `engines.node` accept both the minimum
   `22.13.0` baseline and the tested `24.19.0` runtime.
 - README, operations guidance, the Windows launcher, `doctor`, CI, and the Docker
   QA image agree on the baseline, with no remaining Node.js 20 launch claim.

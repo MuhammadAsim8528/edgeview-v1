@@ -20,12 +20,12 @@ or an inventory of Node/npm/Windows/container base images. No secrets, local
 research documents, database rows or provider payloads are inputs. npm is invoked
 offline with bounded output/deadline and credential-named env values removed.
 
-Local generation on 2026-12-24 produced 322 production components with license
-metadata counts:
+Local generation on 2026-12-25 produced 324 production components after the
+CodeQL-recommended `express-rate-limit@8.7.6` adoption, with license metadata counts:
 
 | License metadata | Components |
 |---|---:|
-| MIT | 272 |
+| MIT | 274 |
 | ISC | 16 |
 | MPL-2.0 | 12 |
 | Apache-2.0 | 5 |
@@ -36,7 +36,7 @@ metadata counts:
 | CC-BY-4.0 | 1 |
 | Missing | 4 |
 
-`package-lock.json` has 512 non-root entries (including production, development
+`package-lock.json` has 516 non-root entries (including production, development
 and optional packages). Its license fields are missing for three packages:
 `busboy@1.6.0`, `png-js@1.1.0` and `streamsearch@1.1.0`. `duck@0.1.12` records
 `BSD` in the lockfile but is the fourth component missing license metadata in
@@ -66,6 +66,6 @@ low or info findings; the production gate
 advisory affects `uuid` v3/v5/v6 when a caller supplies a custom buffer; the
 reviewed ExcelJS source calls only `uuid` v4 and repository code does not import
 `uuid`. This is not marked patched, and npm's suggested forced downgrade to
-`exceljs@3.4.0` was not applied. All 512 non-root `package-lock.json` entries now
+`exceljs@3.4.0` was not applied. All 516 non-root `package-lock.json` entries now
 carry a registry tarball URL and sha512 integrity hash, enforced by
 `server/tests/dependency_security_invariants.test.ts`.

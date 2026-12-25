@@ -53,7 +53,7 @@ for (const [key, value] of Object.entries(lock.packages) as Array<[string, { ver
   assert.equal(semver.satisfies(testedNodeVersion, value.engines.node), true,
     `${key}@${value.version} does not support the tested Node runtime ${testedNodeVersion}: ${value.engines.node}`);
 }
-assert.equal(engineEntries, 302, 'documented dependency engine declaration count must match');
+assert.equal(engineEntries, 305, 'documented dependency engine declaration count must match');
 
 assert.ok(readme.includes('Requirements: Windows and Node.js 22.13 or newer'), 'README must state the supported runtime baseline');
 assert.equal(readme.includes('Node.js 20'), false, 'README must not retain the retired Node.js 20 claim');
@@ -78,7 +78,7 @@ for (const expected of [
   'node >=22.13.0',
   '22.13.0',
   '24.19.0',
-  '302',
+  '305',
   'EDGEVIEW_UNSUPPORTED_NODE',
   'not executed as a second',
 ]) {

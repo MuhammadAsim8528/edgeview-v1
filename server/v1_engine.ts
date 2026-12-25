@@ -211,7 +211,12 @@ export function resetV1ProviderFailureState(provider: string): void {
   hardUnavailableProviders.delete(key);
   providerCooldowns.delete(key);
 }
-function runPath(runId: string) { return path.join(dataDir, `${runId}.json`); }
+function runPath(runId: string) {
+  const root = path.resolve(dataDir);
+  const file = path.resolve(root, `${path.basename(runId)}.json`);
+  if (!file.startsWith(root + path.sep)) throw new Error('Invalid V1 run identifier');
+  return file;
+}
 function summarize(run: V1Run): V1RunSummary {
   return { id: run.id, company_name: run.company_name, country: run.country, status: run.status, started_at: run.started_at, completed_at: run.completed_at, query_count: run.queries.length, result_count: run.results.length, raw_record_count: run.raw_records.length, failure_count: run.timeline.filter(event => event.status === 'failed').length };
 }

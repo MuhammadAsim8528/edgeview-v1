@@ -14,7 +14,7 @@ const ossInventory = readText('docs/OSS_INVENTORY.md');
 
 assert.equal(lock.lockfileVersion, 3, 'package-lock must remain lockfile v3');
 const entries = Object.entries(lock.packages).filter(([key]) => key) as Array<[string, { version?: unknown; resolved?: unknown; integrity?: unknown }]>;
-assert.equal(entries.length, 512, 'documented package-lock entry count must match');
+assert.equal(entries.length, 516, 'documented package-lock entry count must match');
 for (const [key, value] of entries) {
   assert.equal(typeof value.version, 'string', `${key} version`);
   assert.match(String(value.resolved), /^https:\/\/registry\.npmjs\.org\//, `${key} must pin a registry tarball`);
@@ -43,7 +43,8 @@ for (const required of [
   'not applied',
   '180 of 512',
   '512 non-root entries',
-  '322 production',
+  '516 non-root entries',
+  '324 production',
   'MPL-2.0',
   'not legal clearance',
 ]) {
@@ -53,7 +54,7 @@ for (const required of [
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-dependency-security-'));
 try {
   const result = generateSbom(path.join(temp, 'sbom.json'));
-  assert.equal(result.components, 322, 'documented production SBOM component count must match');
+  assert.equal(result.components, 324, 'documented production SBOM component count must match');
   const bom = JSON.parse(fs.readFileSync(path.join(temp, 'sbom.json'), 'utf8'));
   const actual = new Map();
   const missing = [];

@@ -15,6 +15,7 @@ Current examples:
 |---|---|---|
 | React/Vite frontend | React 19, Vite | Already integrated and covered by production build; preserves existing UI and avoids a new framework. |
 | Express backend | Express 4 | Existing domain routers and middleware contracts; no replacement needed for the verified modularization. |
+| Local request throttling | express-rate-limit 8.7.6 | CodeQL-recommended, MIT, Node >=16 and Express >=4.11 compatible; small transitive footprint. Replaces the custom bucket implementation while preserving the three local limits and response contract. |
 | Document/report formats | pdfkit, docx, ExcelJS, JSZip | Existing format writers/parsers and reopen/round-trip tests; no measured benefit from introducing parallel writers. |
 | Operational storage today | sql.js | Existing persistence and recovery contracts; known scaling limits remain explicit and are not hidden by reuse. |
 | Disk-backed candidate | Node built-in SQLite on Node 24 | No native package/install cost; measured synthetic disk candidate exists outside production startup. Not selected as the operational store. |
