@@ -14,7 +14,7 @@ EdgeView turns an exact company name and country from an uploaded trade dataset 
 
 ## Active enrichment path
 
-1. `server.ts` receives a single-company or persistent-job request.
+1. `server.ts` applies security/lifecycle middleware and mounts domain Express Routers from `server/routes/`; `research.ts` handles single-company/persistent-job APIs while `enrich.ts` retains the company enrichment endpoint.
 2. `server/job_manager.ts` owns resumable batch state, five bounded workers, checkpoints, provider counters, stop/resume behavior, and failure isolation.
 3. `server/v1_engine.ts` runs the V1 pipeline:
    - configured AI providers generate a compact identity-anchored query set with the saved primary provider first (NVIDIA NIM by default; Groq configurable) and the other configured provider as fallback.
@@ -85,7 +85,8 @@ Pre-V1 campaign, orchestration, retired-provider, and research modules were remo
 
 | Area | Files |
 |---|---|
-| API and static app host | `server.ts` |
+| API/static app host, middleware and lifecycle | `server.ts`, `server/runtime_context.ts` |
+| Domain API routes | `server/routes/health.ts`, `server/routes/files.ts`, `server/routes/companies.ts`, `server/routes/settings.ts`, `server/routes/research.ts`, `server/routes/runtime.ts`, `server/routes/exports.ts`, plus existing `server/routes/system.ts`, `server/routes/reports.ts`, `server/routes/countries.ts`, `server/routes/enrich.ts`, `server/routes/upload.ts` and `server/stats_router.ts` |
 | V1 retrieval/capture/normalization | `server/v1_engine.ts` |
 | Persistent jobs and worker pool | `server/job_manager.ts` |
 | Identity and profile projection | `server/v1_identity.ts`, `server/company_identity.ts`, `server/contact_projection.ts` |

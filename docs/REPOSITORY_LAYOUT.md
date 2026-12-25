@@ -8,7 +8,8 @@ do not confuse them.
 
 | Path | Purpose |
 |---|---|
-| `server.ts`, `server/`, `shared/` | Node/Express backend, storage, V1 engine, bounded providers and shared domain contracts. |
+| `server.ts`, `server/`, `shared/` | Node/Express entrypoint, domain routers, storage, V1 engine, bounded providers and shared domain contracts. |
+| `server/routes/` | Domain Express Routers for health, files, companies, settings, research, runtime, exports, logs, reports, countries and uploads. |
 | `src/`, `public/`, `index.html` | React browser application, public assets and Vite entry document. |
 | `scripts/` | Build, launch, packaging, backup, QA and documented manual maintenance commands. |
 | `docs/` | Current requirements, execution guides, ledger, architecture references and operational notes. |

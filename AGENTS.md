@@ -73,7 +73,9 @@ If an old endpoint must remain for stale callers, it must be an explicit `410 Go
 
 ### Backend
 
-- `server.ts`: Express entrypoint and API boundary
+- `server.ts`: Express entrypoint, security middleware and lifecycle; domain API handlers live in `server/routes/`
+- `server/runtime_context.ts`: shared port, build identity and resource-snapshot context
+- `server/routes/health.ts`, `server/routes/files.ts`, `server/routes/companies.ts`, `server/routes/settings.ts`, `server/routes/research.ts`, `server/routes/runtime.ts`, `server/routes/exports.ts`: domain Express Routers mounted in original API order
 - `server/v1_engine.ts`: bounded V1 research/enrichment engine and immutable run store
 - `server/v1_identity.ts`: identity/domain resolution
 - `server/job_manager.ts`: persistent batch jobs and trusted historical projection

@@ -139,9 +139,9 @@ try {
     resetDbInstanceForTests();
   }
 
-  const serverSource = fs.readFileSync('server.ts', 'utf8');
-  const routeStart = serverSource.indexOf("app.delete('/api/files/:id'");
-  const routeEnd = serverSource.indexOf("app.post('/api/sample-data/seed'", routeStart);
+  const serverSource = fs.readFileSync('server/routes/files.ts', 'utf8');
+  const routeStart = serverSource.indexOf("filesRouter.delete('/api/files/:id'");
+  const routeEnd = serverSource.indexOf("filesRouter.post('/api/sample-data/seed'", routeStart);
   assert.ok(routeStart >= 0 && routeEnd > routeStart, 'delete route must remain explicit');
   const route = serverSource.slice(routeStart, routeEnd);
   assert.match(route, /if \(!db\.files\.has\(id\)\)[\s\S]*status\(404\)/, 'unknown id must return 404 before mutation');

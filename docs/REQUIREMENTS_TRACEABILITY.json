@@ -3,14 +3,14 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 56,
+  "ledger_revision": 59,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {
     "total": 397,
     "verified": 20,
-    "verification_pending": 23,
-    "open": 354,
+    "verification_pending": 24,
+    "open": 353,
     "blocked": 0
   },
   "requirements": [
@@ -219,8 +219,10 @@
       "phase": 2,
       "phase_title": "Engineering foundation",
       "title": "Backend modularization",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-SRV-001"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R022",

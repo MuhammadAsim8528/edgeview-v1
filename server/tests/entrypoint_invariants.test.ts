@@ -23,7 +23,8 @@ assert.match(devServer, /NODE_ENV:\s*'development'/);
 assert.match(devServer, /EDGEVIEW_DEV_SERVER:\s*'1'/);
 
 const server = readText('server.ts');
-assert.ok(server.includes("process.env.EDGEVIEW_DEV_SERVER === '1'"), 'Vite middleware must require the explicit dev flag');
+const runtimeContext = readText('server/runtime_context.ts');
+assert.ok(runtimeContext.includes("process.env.EDGEVIEW_DEV_SERVER === '1'"), 'Vite middleware must require the explicit dev flag');
 assert.ok(server.includes('createViteServer({'), 'development entry must use Vite middleware');
 assert.ok(server.includes("path.join(getProjectRoot(), 'dist')"), 'production entry must serve the built dist directory');
 assert.ok(server.includes("res.sendFile(path.join(distPath, 'index.html'))"), 'production SPA fallback must serve dist/index.html');
