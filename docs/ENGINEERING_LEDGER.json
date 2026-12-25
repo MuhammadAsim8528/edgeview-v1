@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 74,
+  "revision": 76,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-25T02:58:57.130Z",
+  "updated_at": "2026-12-25T03:06:50.184Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -4099,7 +4099,7 @@
       "dependencies": [
         "EV-DEP-001"
       ],
-      "status": "in_progress",
+      "status": "verified",
       "requirement_ids": [
         "EV-R024"
       ],
@@ -4110,22 +4110,44 @@
         "Independent review and hosted evidence confirm the documented decision and unchanged dependency manifests"
       ],
       "criteria_status": {
-        "OSS reuse decisions evaluate existing components for purpose, license, maintenance, security, Windows compatibility, footprint and measured benefit without adding dependencies unnecessarily": "implemented",
-        "No new runtime dependency, competing data authority, orchestration framework or production migration is introduced by the reuse decision": "implemented",
-        "Current license/security limitations and unresolved dependency findings remain documented and are not presented as legal clearance or a clean audit": "implemented",
-        "Independent review and hosted evidence confirm the documented decision and unchanged dependency manifests": "not_run"
+        "OSS reuse decisions evaluate existing components for purpose, license, maintenance, security, Windows compatibility, footprint and measured benefit without adding dependencies unnecessarily": "verified",
+        "No new runtime dependency, competing data authority, orchestration framework or production migration is introduced by the reuse decision": "verified",
+        "Current license/security limitations and unresolved dependency findings remain documented and are not presented as legal clearance or a clean audit": "verified",
+        "Independent review and hosted evidence confirm the documented decision and unchanged dependency manifests": "verified"
       },
       "verification_evidence": [
         "2026-12-25 docs/OSS_FIT_AND_BENCHMARKS.md records reuse decisions for React/Vite, Express, format libraries, sql.js, Node built-in SQLite, Windows DPAPI and npm CycloneDX. No package.json or lockfile dependency changed. OSS_INVENTORY and DEPENDENCY_SECURITY retain unresolved findings and no legal/security clearance claim.",
-        "Independent EV-R024 content review returned PASS: manifest and runtime reuse claims match actual source, built-in SQLite/DPAPI/npm CycloneDX usage confirmed, no DuckDB/Parquet dependency or production migration, no legal/security clearance claim, unresolved UUID advisory remains visible. Manifests unchanged. Hosted exact-commit evidence remains pending."
+        "Independent EV-R024 content review returned PASS: manifest and runtime reuse claims match actual source, built-in SQLite/DPAPI/npm CycloneDX usage confirmed, no DuckDB/Parquet dependency or production migration, no legal/security clearance claim, unresolved UUID advisory remains visible. Manifests unchanged. Hosted exact-commit evidence remains pending.",
+        "Hosted acceptance on exact candidate 1ba9a86485a7935c1f674afce622d95bdb83f8e6: GitHub Actions run 51713499033 (https://github.com/MuhammadAsim8528/edgeview-v1/actions/runs/51713499033) completed successfully. Windows verify and docker-qa succeeded; publish was skipped for a non-tag push. The previous run 51713246146 for the parent documentation commit was cancelled by normal ref concurrency and is not counted as acceptance."
       ],
       "commits": [
-        "d57b1cf7ffca44904007c7ce814c72524c17e108"
+        "d57b1cf7ffca44904007c7ce814c72524c17e108",
+        "1ba9a86485a7935c1f674afce622d95bdb83f8e6"
       ],
-      "blockers": [
-        "Hosted CI on exact candidate d57b1cf is in progress; independent content review passed."
-      ],
-      "updated_at": "2026-12-25T02:58:57.129Z"
+      "blockers": [],
+      "updated_at": "2026-12-25T03:06:50.183Z",
+      "criterion_evidence": {
+        "OSS reuse decisions evaluate existing components for purpose, license, maintenance, security, Windows compatibility, footprint and measured benefit without adding dependencies unnecessarily": {
+          "result": "passed",
+          "test": "server/tests/dependency_security_invariants.test.ts",
+          "commit": "1ba9a86485a7935c1f674afce622d95bdb83f8e6"
+        },
+        "No new runtime dependency, competing data authority, orchestration framework or production migration is introduced by the reuse decision": {
+          "result": "passed",
+          "test": "server/tests/dependency_security_invariants.test.ts",
+          "commit": "1ba9a86485a7935c1f674afce622d95bdb83f8e6"
+        },
+        "Current license/security limitations and unresolved dependency findings remain documented and are not presented as legal clearance or a clean audit": {
+          "result": "passed",
+          "test": "server/tests/dependency_security_invariants.test.ts",
+          "commit": "1ba9a86485a7935c1f674afce622d95bdb83f8e6"
+        },
+        "Independent review and hosted evidence confirm the documented decision and unchanged dependency manifests": {
+          "result": "passed",
+          "test": "server/tests/dependency_security_invariants.test.ts",
+          "commit": "1ba9a86485a7935c1f674afce622d95bdb83f8e6"
+        }
+      }
     },
     {
       "id": "EV-BENCH-001",
@@ -4143,7 +4165,7 @@
       "dependencies": [
         "EV-DEP-001"
       ],
-      "status": "in_progress",
+      "status": "verified",
       "requirement_ids": [
         "EV-R025"
       ],
@@ -4154,22 +4176,45 @@
         "Independent review and hosted evidence confirm the measured record and unchanged production storage boundary"
       ],
       "criteria_status": {
-        "The existing disk-backed candidate has a repeatable bounded synthetic benchmark on the actual Windows Node runtime with measured ingest, query, memory, store size and stream serialization": "implemented",
-        "Benchmark uses isolated synthetic data, cleans up its temporary store and does not access customer data, credentials or production persistence": "implemented",
-        "Benchmark limitations and the unresolved DuckDB/Parquet comparison are explicit; no production-scale or engine-selection claim is made": "implemented",
-        "Independent review and hosted evidence confirm the measured record and unchanged production storage boundary": "not_run"
+        "The existing disk-backed candidate has a repeatable bounded synthetic benchmark on the actual Windows Node runtime with measured ingest, query, memory, store size and stream serialization": "verified",
+        "Benchmark uses isolated synthetic data, cleans up its temporary store and does not access customer data, credentials or production persistence": "verified",
+        "Benchmark limitations and the unresolved DuckDB/Parquet comparison are explicit; no production-scale or engine-selection claim is made": "verified",
+        "Independent review and hosted evidence confirm the measured record and unchanged production storage boundary": "verified"
       },
       "verification_evidence": [
         "2026-12-25 fresh 100000-row benchmark on Windows Node v24.19.0: persisted 100000, ingestion 39411.0675 ms, warm filtered query 64.4417 ms/10 rows, export 845.9528 ms/100000 rows (118209.9 rows/s), peak RSS 109.586 MiB, store bytes 42664152. Isolated temporary store removed. Historical million-row results remain in STORAGE_FOUNDATION; no new million-row or DuckDB benchmark was performed.",
-        "Independent EV-BENCH-001 content review returned PASS and reproduced the 100k benchmark on Windows Node v24.19.0: persisted 100000, ingest 46740.965 ms, warm query 87.0598 ms/10 rows, export 2052.8964 ms (48711.664 rows/s), peak RSS 95.805 MiB, store 42664152 bytes; no benchmark temp directories remained. Variance is expected; store size and row counts match. No 1M or DuckDB run, fresh npm audit, production-load or final-engine claim. Exact original timings are not reconstructed."
+        "Independent EV-BENCH-001 content review returned PASS and reproduced the 100k benchmark on Windows Node v24.19.0: persisted 100000, ingest 46740.965 ms, warm query 87.0598 ms/10 rows, export 2052.8964 ms (48711.664 rows/s), peak RSS 95.805 MiB, store 42664152 bytes; no benchmark temp directories remained. Variance is expected; store size and row counts match. No 1M or DuckDB run, fresh npm audit, production-load or final-engine claim. Exact original timings are not reconstructed.",
+        "Hosted acceptance on exact candidate 1ba9a86485a7935c1f674afce622d95bdb83f8e6: GitHub Actions run 51713499033 (https://github.com/MuhammadAsim8528/edgeview-v1/actions/runs/51713499033) completed successfully. Windows verify and docker-qa succeeded; publish was skipped for a non-tag push. The previous run 51713246146 for the parent documentation commit was cancelled by normal ref concurrency and is not counted as acceptance.",
+        "Acceptance boundary: this is a bounded synthetic candidate benchmark and reuse decision, not production migration, DuckDB/Parquet selection, legal clearance, clean dependency audit, cold/concurrent/production-load evidence or tag publication. Independent review passed before hosted evidence."
       ],
       "commits": [
-        "d57b1cf7ffca44904007c7ce814c72524c17e108"
+        "d57b1cf7ffca44904007c7ce814c72524c17e108",
+        "1ba9a86485a7935c1f674afce622d95bdb83f8e6"
       ],
-      "blockers": [
-        "Hosted CI on exact candidate d57b1cf is in progress; independent content review passed."
-      ],
-      "updated_at": "2026-12-25T02:58:57.130Z"
+      "blockers": [],
+      "updated_at": "2026-12-25T03:06:50.184Z",
+      "criterion_evidence": {
+        "The existing disk-backed candidate has a repeatable bounded synthetic benchmark on the actual Windows Node runtime with measured ingest, query, memory, store size and stream serialization": {
+          "result": "passed",
+          "test": "server/tests/raw_trade_warehouse.test.ts",
+          "commit": "1ba9a86485a7935c1f674afce622d95bdb83f8e6"
+        },
+        "Benchmark uses isolated synthetic data, cleans up its temporary store and does not access customer data, credentials or production persistence": {
+          "result": "passed",
+          "test": "server/tests/raw_trade_warehouse.test.ts",
+          "commit": "1ba9a86485a7935c1f674afce622d95bdb83f8e6"
+        },
+        "Benchmark limitations and the unresolved DuckDB/Parquet comparison are explicit; no production-scale or engine-selection claim is made": {
+          "result": "passed",
+          "test": "server/tests/raw_trade_warehouse.test.ts",
+          "commit": "1ba9a86485a7935c1f674afce622d95bdb83f8e6"
+        },
+        "Independent review and hosted evidence confirm the measured record and unchanged production storage boundary": {
+          "result": "passed",
+          "test": "server/tests/raw_trade_warehouse.test.ts",
+          "commit": "1ba9a86485a7935c1f674afce622d95bdb83f8e6"
+        }
+      }
     }
   ],
   "ambiguities": [
