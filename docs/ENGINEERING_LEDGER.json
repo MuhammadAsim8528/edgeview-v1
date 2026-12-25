@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 76,
+  "revision": 79,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-25T03:06:50.184Z",
+  "updated_at": "2026-12-25T04:38:08.745Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -1595,7 +1595,7 @@
     },
     {
       "id": "EV-RUN-001",
-      "description": "Maintain a safe isolated latest-verified local testing instance, verify exact URL/build/commit after each meaningful batch, tell owner specific workflows to test and record feedback; preserve existing data/instance until safe cutover is authorized.",
+      "description": "Maintain a safe isolated latest-verified QA environment with exact URL/build identity, loopback-only production serving, isolated synthetic storage and no inherited provider credentials; preserve the owner production environment and separate personal acceptance/cutover.",
       "priority": "high",
       "severity": "acceptance_prerequisite",
       "components": [
@@ -1607,33 +1607,47 @@
       "dependencies": [
         "EV-GOV-001"
       ],
-      "status": "verification_pending",
-      "criteria_status": {},
+      "status": "in_progress",
+      "criteria_status": {
+        "Existing production build serves loopback only": "implemented",
+        "Correct repository and build identity": "implemented",
+        "Dataset and operational database health are ok": "implemented",
+        "No rebuild, provider test or business-data mutation during setup": "implemented",
+        "Independent review confirms isolated runtime, exact build identity and credential/storage boundaries, and the committed candidate has hosted CI evidence.": "not_run"
+      },
       "acceptance_criteria": [
         "Existing production build serves loopback only",
         "Correct repository and build identity",
         "Dataset and operational database health are ok",
-        "No rebuild, provider test or business-data mutation during setup"
+        "No rebuild, provider test or business-data mutation during setup",
+        "Independent review confirms isolated runtime, exact build identity and credential/storage boundaries, and the committed candidate has hosted CI evidence."
       ],
       "verification_evidence": [
-        "Latest isolated QA verified at http://127.0.0.1:3903/ PID 11924, build 7113b9086a1db20ed3365ba6f1c666d93e8feca0c5525867de7aea9a44b3838a, commit 8ebd824, healthy isolated storage and no Vite/React-refresh; existing 3901 preserved until owner-authorized cutover",
+        "HISTORICAL QA (not current candidate): Latest isolated QA verified at http://127.0.0.1:3903/ PID 11924, build 7113b9086a1db20ed3365ba6f1c666d93e8feca0c5525867de7aea9a44b3838a, commit 8ebd824, healthy isolated storage and no Vite/React-refresh; existing 3901 preserved until owner-authorized cutover",
         "Previous initial 3901 verified at PID 12336 build fc0807411e13da4128dd1addeecc6a168a057cabd1cd2991f1c35d1ecbc05bd6; no imported customer data existed at first boot",
         "Owner acceptance feedback remains to be captured in this ledger after personal workflows",
         "2026-12-20 Reproduced immediate stop/resume returning true before old worker drained. Fixed ownership and cancellation checks around retries, projection and completion. scripts/job-lifecycle.test.mjs passed 9.065 s with Node experimental module mocks: duplicate start, delayed result discarded after stop, no cancelled retry/profile mutation, resume with exactly 3 attempts, interrupted SQL reopen to PAUSED/pending and completed count retained. In-flight provider transport itself is not aborted.",
         "2026-12-20 /root/runtime_qa backend: git show 1d218f6 -- server/job_manager.ts scripts/job-lifecycle.test.mjs and git show 1d218f6:server/job_manager.ts (filtered). Found early ownership release and manual-stop precedence. Lead reproduced before fix: overlapping restart returned true after injected checkpoint rejection. node --experimental-test-module-mocks --import tsx scripts/job-lifecycle.test.mjs exit 0 in 9.939s including gated sibling, stop during automatic pause, bounded retries, DB reopen. Synthetic checkpoint error expected.",
         "2026-12-20 Additional synthetic lifecycle checks: cancellation during backoff prevents dispatch of retry, leaves completed count zero and STOPPED after reopen. Permanent invalid-configuration error produces one attempt and failed company state retained after reopen. Node 24 experimental module mocks only in QA.",
         "FALSE GREEN CORRECTED: status changed from 'verified' to 'verification_pending' because 1 blocker remains (Owner personal acceptance and explicit production-data cutover remain separate gates)",
-        "82ce7eb node --import tsx server/tests/runtime_capability_recovery.test.ts passed pending-request coalescing, last-subscriber cancellation, hidden 30s cadence, teardown, timeout and recovery. Release smoke passed diagnostic allowlists for app, database, provider, capability, log and job fields. QA health self-fetch explicitly allowed, other network destinations blocked."
+        "82ce7eb node --import tsx server/tests/runtime_capability_recovery.test.ts passed pending-request coalescing, last-subscriber cancellation, hidden 30s cadence, teardown, timeout and recovery. Release smoke passed diagnostic allowlists for app, database, provider, capability, log and job fields. QA health self-fetch explicitly allowed, other network destinations blocked.",
+        "2026-12-25 EV-R026 mapping: existing EV-RUN-001 is canonical for QA environment, not a duplicate task. Current isolated QA http://127.0.0.1:3902 PID 28300 runs production build c3b8957666f3fc853aa1d615f1f8f1de42de813c51a80a2e0cb7948ea13d5f49 at commit ebbd39c774a06bfcfa49d91ae00d34aee0d20e01 with test-only storage overrides, blank provider keys, sample reseeding disabled and loopback-only host. Five built-in sample datasets remain isolated/in-memory; no QA JSON persistence file exists. Owner production 3901 was not restarted or mutated by this work. Owner personal acceptance and production-data cutover remain outside this requirement verification.",
+        "Independent bounded QA-environment review returned PASS with two non-blocking evidence corrections: sample reseeding is disabled but five built-in sample datasets remain isolated/in-memory (not zero sample data); runtime evidence was updated to actual PID 28300/build c3b895/commit ebbd39c. Reviewer independently confirmed loopback-only socket, production CSP/no Vite markers, exact source/artifact/build identity, isolated config/DB/evidence paths, all providers unconfigured and all public has_*_key false, plus ledger mapping and test:release.",
+        "Residual QA-environment limitations: owner 3901 refused connection during review, so its current state and historical non-mutation could not be independently attested; no before/after production-file hashes or interactive visual QA were available. QA PID 28300 remains running. Hosted CI is still required for acceptance."
       ],
       "commits": [
         "8ebd824109705650745b8bf93038f86793ceff17 latest QA build",
         "1d218f6487f2cf17f8edf06c6510f9017b129777",
-        "82ce7eb265438f8262ded0ee0cb07de7f2c30d65"
+        "82ce7eb265438f8262ded0ee0cb07de7f2c30d65",
+        "ebbd39c774a06bfcfa49d91ae00d34aee0d20e01"
       ],
       "blockers": [
-        "Owner personal acceptance and explicit production-data cutover remain separate gates"
+        "Hosted CI on the exact committed QA-environment candidate is pending; independent bounded review passed. Owner personal acceptance and production cutover remain separate."
       ],
-      "requirement_ids": []
+      "requirement_ids": [
+        "EV-R026"
+      ],
+      "updated_at": "2026-12-25T04:38:08.745Z"
     },
     {
       "id": "EV-UI-001",

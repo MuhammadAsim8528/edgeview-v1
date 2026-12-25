@@ -3,14 +3,14 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 76,
+  "ledger_revision": 79,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {
     "total": 397,
     "verified": 25,
-    "verification_pending": 23,
-    "open": 349,
+    "verification_pending": 24,
+    "open": 348,
     "blocked": 0
   },
   "requirements": [
@@ -269,8 +269,10 @@
       "phase": 2,
       "phase_title": "Engineering foundation",
       "title": "QA environment",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-RUN-001"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R027",

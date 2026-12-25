@@ -29,7 +29,9 @@ replacing `docs/ENGINEERING_LEDGER.json`, which remains the sole task authority.
 ## Current QA and limits
 
 - Isolated local QA: `http://127.0.0.1:3902`
-- Mode: production backend/static frontend, test-only storage overrides and blank provider keys.
+- Current QA candidate: `ebbd39c774a06bfcfa49d91ae00d34aee0d20e01`
+- Runtime: PID `28300`, production backend/static frontend, build `c3b8957666f3fc853aa1d615f1f8f1de42de813c51a80a2e0cb7948ea13d5f49`.
+- Storage: separate QA config, JSON persistence, operational DB and V1 evidence paths; all provider keys blank. Five built-in sample datasets remain isolated/in-memory; sample reseeding is disabled, which is not a zero-sample-data claim.
 - This URL is separate from the owner's existing installation and is not a public deployment.
 - Interactive browser visual QA, confidential-data reconciliation and tag publication are not claimed.
 - Hosted evidence applies to the exact implementation commits above, not to later documentation or requirement candidates.
