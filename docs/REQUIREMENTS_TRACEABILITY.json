@@ -3,15 +3,15 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 97,
+  "ledger_revision": 98,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {
     "total": 397,
     "verified": 27,
     "verification_pending": 23,
-    "open": 346,
-    "blocked": 1
+    "open": 345,
+    "blocked": 2
   },
   "requirements": [
     {
@@ -299,8 +299,10 @@
       "phase": 2,
       "phase_title": "Engineering foundation",
       "title": "Recovery checkpoints",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-REC-001"
+      ],
+      "status": "blocked"
     },
     {
       "id": "EV-R030",

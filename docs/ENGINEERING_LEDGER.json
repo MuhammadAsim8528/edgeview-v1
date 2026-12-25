@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "revision": 97,
+  "revision": 98,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
@@ -2295,7 +2295,10 @@
         "EV-STORE-001",
         "OWNER-REMEDIATION-APPROVAL"
       ],
-      "status": "verification_pending",
+      "status": "blocked",
+      "requirement_ids": [
+        "EV-R029"
+      ],
       "acceptance_criteria": [
         "Backup covers effective override paths, legacy persistence when active, reset recovery material as policy requires, DB/evidence/uploads",
         "External destination selection and symlink/integrity checks",
@@ -2307,18 +2310,24 @@
         "Actual production snapshot verified 10,665 files/2,609,921,049 bytes, manifest SHA256 1d947787193ea226b132ce3a0b0ff9beca6c8a72b062002bd161588d33e12372",
         "Real snapshot restored into isolated QA storage, but current build reports schema 3 newer than supported schema 1 and refuses unsafe downgrade; original untouched",
         "verify-runtime-backup.mjs included in Windows package build inputs",
-        "2026-12-20 Synthetic backup/restore suite passed 3.878 s and schema safety suite 0.609 s including version 3 rejection with original bytes unchanged. Previously recorded real snapshot v3 exceeds supported v1. No original backup reopened or migration performed."
+        "2026-12-20 Synthetic backup/restore suite passed 3.878 s and schema safety suite 0.609 s including version 3 rejection with original bytes unchanged. Previously recorded real snapshot v3 exceeds supported v1. No original backup reopened or migration performed.",
+        "2026-12-25 EV-R029 assessment at d4994eb/266bd4a: backup-runtime, build-recovery, package-preservation, sqlite_initialization_safety and credential_store tests pass on isolated synthetic data. Confirmed coverage includes canonical overrides, external destination/symlink refusal, lock and incomplete backup handling, SHA-256 verification, restored SQLite/JSON/evidence/config and previous/legacy state, build rollback and DPAPI synthetic round-trip. No production data or credentials were read or changed. These tests do not satisfy application-level real-snapshot restore because the recorded schema-3 snapshot exceeds supported schema 1; no migration or successful real restore is inferred.",
+        "Next recovery dependency: explicit owner/reviewed schema-compatibility or migration decision before any application-level real-data restore. Clean native Windows upgrade/rollback/uninstall/DPAPI/Office-layout acceptance remains separately blocked by EV-SUP-003; no local VM is provisioned. EV-R029 is blocked rather than verified, and this record does not modify the recovery implementation."
       ],
       "commits": [
         "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28 contains limitation",
-        "ff1cd602eb77e45a15c9781f55303f38d13f2cf2"
+        "ff1cd602eb77e45a15c9781f55303f38d13f2cf2",
+        "d4994ebed56b7cafbbe8f8a8ac5a91b96c07e3f9"
       ],
       "blockers": [
         "Application-level restore requires an explicit reviewed schema-compatibility/migration decision; not an approved database migration",
         "Backup default includes protected config only under same Windows user DPAPI; no portable secret recovery claim",
         "Restore of current real dataset remains blocked, not marked successful"
       ],
-      "requirement_ids": []
+      "requirement_ids": [
+        "EV-R029"
+      ],
+      "updated_at": "2026-12-25T10:47:24.488Z"
     },
     {
       "id": "EV-REL-001",
@@ -4373,7 +4382,7 @@
         "8347c834c60cb2da8533a20a677461222628154b"
       ],
       "blockers": [],
-  "updated_at": "2026-12-25T10:17:40.181Z",
+  "updated_at": "2026-12-25T10:47:24.488Z",
       "criterion_evidence": {
         "Development mode requires explicit EDGEVIEW_DEV_SERVER=1 opt-in and production/static mode remains the default without HMR/React Refresh": {
           "result": "passed",
