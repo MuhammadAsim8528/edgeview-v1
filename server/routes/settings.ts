@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getAppSettings, resolveApiKey, saveAppSettings } from '../settings';
 import { resetV1ProviderFailureState } from '../v1_engine';
+import type { PublicV1Settings } from '../../shared/api_contracts';
 import {
   boundedText,
   observeProviderDiagnostic,
@@ -17,7 +18,7 @@ const V1_SETTING_FIELDS = new Set([
   'nvidia_temperature','groq_temperature','nvidia_max_tokens','groq_max_tokens','api_timeout_seconds',
 ]);
 
-function publicV1Settings(settings: ReturnType<typeof getAppSettings>) {
+export function publicV1Settings(settings: ReturnType<typeof getAppSettings>): PublicV1Settings {
   return {
     serper_api_key: '',
     hunter_api_key: '',

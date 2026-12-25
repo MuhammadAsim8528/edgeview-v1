@@ -70,6 +70,7 @@ If an old endpoint must remain for stale callers, it must be an explicit `410 Go
 - `src/components/FileViewer.tsx`: uploaded trade-data view
 - `src/components/GlobalExportModal.tsx`: export workflow
 - `src/types/index.ts`: current client contracts (being hardened toward canonical V1 contracts)
+- `shared/api_contracts.ts`: shared server/frontend API DTOs, including redacted public V1 settings
 
 ### Backend
 

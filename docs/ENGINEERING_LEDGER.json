@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 65,
+  "revision": 70,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-25T02:25:20.155Z",
+  "updated_at": "2026-12-25T02:46:25.293Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -4010,6 +4010,53 @@
           "commit": "a4a8f444bc685d008dc5fa624d1978e4bc7ebb81"
         }
       }
+    },
+    {
+      "id": "EV-API-001",
+      "description": "API contracts - introduce shared server/frontend DTOs beginning with redacted V1 public settings, with positive and credential-negative tests and no new schema framework.",
+      "priority": "high",
+      "severity": "required_maintenance",
+      "components": [
+        "shared/api_contracts.ts",
+        "server/routes/settings.ts",
+        "src/components/SettingsTabV1.tsx",
+        "server/tests/api_contracts.test.ts",
+        "package.json"
+      ],
+      "assignee": "Full-stack engineer; independent API/code reviewer",
+      "dependencies": [
+        "EV-FRONTEND-001"
+      ],
+      "status": "in_progress",
+      "requirement_ids": [
+        "EV-R023"
+      ],
+      "acceptance_criteria": [
+        "Shared TypeScript API contracts are consumed by both backend and frontend without a new runtime dependency or duplicate V1 contact authority",
+        "Public settings projection has an explicit redacted DTO and tests prove no provider secret appears while configuration metadata remains accurate",
+        "API contract tests are included in the standard test:v1 gate and cover positive and credential-negative cases",
+        "Typecheck, lint, full test:v1, build and test:release pass; exact candidate receives independent review and hosted CI evidence"
+      ],
+      "criteria_status": {
+        "Shared TypeScript API contracts are consumed by both backend and frontend without a new runtime dependency or duplicate V1 contact authority": "implemented",
+        "Public settings projection has an explicit redacted DTO and tests prove no provider secret appears while configuration metadata remains accurate": "implemented",
+        "API contract tests are included in the standard test:v1 gate and cover positive and credential-negative cases": "implemented",
+        "Typecheck, lint, full test:v1, build and test:release pass; exact candidate receives independent review and hosted CI evidence": "not_run"
+      },
+      "verification_evidence": [
+        "2026-12-25 implementation candidate: shared/api_contracts.ts defines PublicV1Settings and ApiErrorBody. server/routes/settings.ts exports publicV1Settings typed as PublicV1Settings; SettingsTabV1 consumes the same DTO through safeFetchJson. No dependency added.",
+        "server/tests/api_contracts.test.ts creates isolated synthetic configuration with four fake provider secrets, verifies all are absent from the public projection and every key field is blank while has_* metadata, enabled states, models and primary provider remain accurate. It also asserts standard test:v1 inclusion. Typecheck, lint and focused tests pass; full gates, independent review and hosted CI pending.",
+        "Full candidate gates passed: test:v1 with api_contracts.test.ts, production build, test:release, package:windows and verify:package (180 files). Independent review pending; EV-R023 remains unverified.",
+        "Durable checkpoint: candidate files are staged after full test:v1, build, test:release, package:windows and verify:package. Independent review is pending; do not treat staging as acceptance or mark verified.",
+        "Independent bounded review PASS identified three low gaps: direct-projection rather than HTTP testing, incomplete credential/metadata boundary coverage, and combined local+independent+hosted gates in one criterion. Expanded the test to mount the actual settingsRouter on loopback with synthetic config and validate HTTP JSON shape, every DTO field, secret absence, empty/whitespace keys and Groq-only has_ai_key. Final independent/hosted criterion is now not_run; local gates and pending external gates are recorded separately. No acceptance claim is made.",
+        "Fresh expanded independent review returned PASS with no blocking/material findings: actual settingsRouter was mounted on an ephemeral loopback port and real GET /api/settings JSON verified; exact DTO key set, all metadata fields, synthetic empty/whitespace/Groq-only/all-empty credential boundaries and frontend shared-DTO consumption confirmed. Reviewer independently passed the focused test, typecheck, lint, test:release and git diff --check. Residual scope: test bypasses full-server security middleware and does not cover POST/reset routes or browser runtime.",
+        "Expanded final local gates passed on ledger revision 69: full test:v1 including HTTP API contract, production build, test:release, package:windows and verify:package (181 files). Hosted CI remains the only external acceptance gate; EV-R023 remains unverified until exact-commit run evidence."
+      ],
+      "commits": [],
+      "blockers": [
+        "Independent re-review of expanded HTTP/boundary tests and hosted CI on the exact committed candidate are pending."
+      ],
+      "updated_at": "2026-12-25T02:46:25.292Z"
     }
   ],
   "ambiguities": [
