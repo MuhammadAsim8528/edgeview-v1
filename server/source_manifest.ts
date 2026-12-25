@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getProjectRoot } from './db_paths';
+import { getV1EvidencePath } from './db_paths';
 
 export interface SourceFieldDescriptor {
   ordinal: number;
@@ -98,7 +98,7 @@ export function createDbfSourceManifest(buffer: Buffer): SourceDatasetManifest {
 
 /** Persist immutable uploaded bytes once under the isolated V1 evidence root. */
 export function persistDbfSourceBytes(buffer: Buffer, manifest: SourceDatasetManifest): SourceDatasetManifest {
-  const directory = path.join(process.env.EDGEVIEW_V1_DATA_DIR || path.join(getProjectRoot(), 'data', 'v1-runs'), 'source-datasets');
+  const directory = path.join(getV1EvidencePath(), 'source-datasets');
   fs.mkdirSync(directory, { recursive: true });
   const target = path.join(directory, `${manifest.file_sha256}.dbf`);
   if (!fs.existsSync(target)) {

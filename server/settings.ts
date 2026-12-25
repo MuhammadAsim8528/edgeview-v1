@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { config as loadDotEnv } from 'dotenv';
-import { getProjectRoot, isTestProcess } from './db_paths';
+import { getProjectRoot, getSafetyProjectRoot, getTestStorageRoot, isTestProcess, pathsEqualForSafety } from './db_paths';
 import { assertSafeHeaderValue } from './utils/header_encoder';
 import { readProviderResponse, validateProviderEnvelope } from './provider_response';
 import { CredentialStorageError, decodeCredentials, encodeCredentials } from './credential_store';
@@ -25,10 +25,21 @@ try {
 export function getConfigPath(): string {
   const override = process.env.EDGEVIEW_CONFIG;
   if (override && override.trim()) {
-    return path.resolve(override.trim());
+    const resolved = path.resolve(override.trim());
+    if (isTestProcess()) {
+      const safetyRoot = getSafetyProjectRoot();
+      const productionConfig = path.join(safetyRoot, 'config.json');
+      const credentialFilePattern = /^config(?:\.prev)?\.json$/i;
+      if (pathsEqualForSafety(resolved, productionConfig)
+        || (credentialFilePattern.test(path.basename(resolved))
+          && pathsEqualForSafety(path.dirname(resolved), safetyRoot))) {
+        throw new Error('REFUSING TEST ACCESS TO PRODUCTION CREDENTIAL CONFIG');
+      }
+    }
+    return resolved;
   }
   if (isTestProcess()) {
-    const dir = process.env.EDGEVIEW_TEST_DB_DIR || path.join(process.cwd(), '.test-cache');
+    const dir = getTestStorageRoot();
     return path.join(dir, 'config.json');
   }
   return path.join(REPO_ROOT, 'config.json');
