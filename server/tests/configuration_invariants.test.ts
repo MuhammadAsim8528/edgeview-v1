@@ -5,6 +5,7 @@ import path from 'node:path';
 const root = process.cwd();
 const readText = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
 const lines = (file: string) => readText(file).split(/\r?\n/);
+const escapeRegExp = (value: string) => value.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 
 const dockerIgnore = lines('.dockerignore');
 assert.equal(dockerIgnore[0], '**', '.dockerignore must start from a closed allowlist');
@@ -39,7 +40,7 @@ for (const prohibited of ['**/.env*', '**/config.json', '**/config.prev.json', '
 const dockerfile = readText('Dockerfile');
 assert.match(dockerfile, /^FROM node:24-bookworm-slim@sha256:[0-9a-f]{64} AS qa$/m, 'Docker QA must use the digest-pinned Node 24 base');
 for (const file of ['Dockerfile', '.dockerignore', '.gitignore', '.env.example', 'metadata.json', 'AGENTS.md', 'README.md', 'EDGEVIEW_ARCHITECTURE.md', 'EDGEVIEW_OPERATIONS.md']) {
-  assert.match(dockerfile, new RegExp(`COPY[^\\n]*${file.replace(/[.]/g, '\\.')}`), `Dockerfile must copy test input: ${file}`);
+  assert.match(dockerfile, new RegExp(`COPY[^\\n]*${escapeRegExp(file)}`), `Dockerfile must copy test input: ${file}`);
 }
 assert.match(dockerfile, /^COPY --chown=node:node package\.json package-lock\.json \.\/$/m, 'Dockerfile must copy the locked package manifests');
 assert.match(dockerfile, /^RUN npm ci --ignore-scripts --no-audit --no-fund$/m, 'Docker QA must install deterministically without lifecycle scripts');
