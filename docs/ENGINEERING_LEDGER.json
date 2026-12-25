@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 101,
+  "revision": 102,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-25T12:37:30.843Z",
+  "updated_at": "2026-12-25T14:01:46.892Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -4452,7 +4452,7 @@
         "EV-STORE-001",
         "EV-ARCH-001"
       ],
-      "status": "verification_pending",
+      "status": "verified",
       "requirement_ids": [
         "EV-R031"
       ],
@@ -4463,23 +4463,89 @@
         "Protected authorized reconciliation, focused negative tests, full local gates and independent review pass on the exact candidate."
       ],
       "criteria_status": {
-        "Binary customs NVL preserves immutable original bytes, content-addressed manifest, physical/deleted-row identity and source export across duplicate upload and restart.": "implemented",
-        "Supported delimited/key=value text NVL preserves quoted delimiters, escaped quotes and Windows-1252 bytes while malformed quotes and unsupported positional layouts fail without mapped business facts.": "implemented",
-        "Duplicate uploads retain source provenance in runtime and after restart; no source bytes, fields, currencies or contact facts are invented by fallback extraction.": "implemented",
-        "Protected authorized reconciliation, focused negative tests, full local gates and independent review pass on the exact candidate.": "implemented"
+        "Binary customs NVL preserves immutable original bytes, content-addressed manifest, physical/deleted-row identity and source export across duplicate upload and restart.": "verified",
+        "Supported delimited/key=value text NVL preserves quoted delimiters, escaped quotes and Windows-1252 bytes while malformed quotes and unsupported positional layouts fail without mapped business facts.": "verified",
+        "Duplicate uploads retain source provenance in runtime and after restart; no source bytes, fields, currencies or contact facts are invented by fallback extraction.": "verified",
+        "Protected authorized reconciliation, focused negative tests, full local gates and independent review pass on the exact candidate.": "verified"
       },
       "verification_evidence": [
         "Initial EV-R031 independent review ses_d52c7a3d1ffe8wvaq5FZyvCVTO found duplicate-upload provenance loss, quoted-delimiter field shifts, raw positional field/currency invention and Latin-1 versus Windows-1252 mismatch. Corrections restore source_manifest/source_byte_length/source_row_ids, use a bounded quote-aware scanner, remove positional extraction and share an explicit Windows-1252 decoder.",
         "Follow-up review ses_d52b61eb2ffeYyNYif5A10a3U3 reproduced a non-comment positional row still receiving synthetic business headers and malformed key=value quotes being accepted. Final revision detects the actual first-line header, rejects headerless positional layouts and validates key=value quotes before normalization/persistence. The low-level parseNVL fallback also rejects headerless non-key=value layouts so future direct callers cannot silently accept them.",
         "Final focused independent review ses_d52a7153fffeB4iUW7tYw2DMLt returned PASS: real non-comment positional text returns Unknown/zero rows/unsupported-layout error; malformed key=value quotes return Unknown/zero rows/specific quote error; valid key=value, comma/tab delimiters and escaped quotes parse correctly. Rejected rows cannot reach upload persistence.",
         "Protected authorized isolated reconciliation at current candidate: 17,612 rows, 41 fields, 722,092 cells and 17,612 unique source IDs; history/restart/grouped/raw and aggregation comparisons zero mismatches; lossless source export 15,095,093 bytes verified, original SHA-256 unchanged. Synthetic Windows-1252 Euro/é fixtures pass, deleted-row identities and blank/zero remain distinct.",
-        "Local full test:v1, typecheck, lint, production build, test:release including schema-3 and duplicate NVL runtime tests, package:windows and verify:package (185 files), Docker QA build and offline constrained run pass. Exact committed candidate and hosted CI are pending. Broad DBF schema/code-page coverage and interactive visual acceptance are not claimed."
+        "Local full test:v1, typecheck, lint, production build, test:release including schema-3 and duplicate NVL runtime tests, package:windows and verify:package (185 files), Docker QA build and offline constrained run pass. Exact committed candidate 92e28fa9465dc1d1bff0fe67494c60a095143792 passed all eight PR #3 checks including Windows verify, Docker QA and CodeQL; publish skipped for non-tag push. Broad DBF schema/code-page coverage and interactive visual acceptance are not claimed."
+      ],
+      "commits": [
+        "92e28fa9465dc1d1bff0fe67494c60a095143792"
+      ],
+      "blockers": [],
+      "criterion_evidence": {
+        "Binary customs NVL preserves immutable original bytes, content-addressed manifest, physical/deleted-row identity and source export across duplicate upload and restart.": {
+          "result": "passed",
+          "test": "scripts/nvl-duplicate-source.test.mjs",
+          "commit": "92e28fa9465dc1d1bff0fe67494c60a095143792"
+        },
+        "Supported delimited/key=value text NVL preserves quoted delimiters, escaped quotes and Windows-1252 bytes while malformed quotes and unsupported positional layouts fail without mapped business facts.": {
+          "result": "passed",
+          "test": "server/tests/nvl_text_parser.test.ts",
+          "commit": "92e28fa9465dc1d1bff0fe67494c60a095143792"
+        },
+        "Duplicate uploads retain source provenance in runtime and after restart; no source bytes, fields, currencies or contact facts are invented by fallback extraction.": {
+          "result": "passed",
+          "test": "scripts/nvl-duplicate-source.test.mjs",
+          "commit": "92e28fa9465dc1d1bff0fe67494c60a095143792"
+        },
+        "Protected authorized reconciliation, focused negative tests, full local gates and independent review pass on the exact candidate.": {
+          "result": "passed",
+          "test": "scripts/source-reconciliation.test.mjs",
+          "commit": "92e28fa9465dc1d1bff0fe67494c60a095143792"
+        }
+      },
+      "updated_at": "2026-12-25T14:01:46.892Z"
+    },
+    {
+      "id": "EV-DBF-001",
+      "description": "DBF support - validate binary DBF structure and C/N/D fields with exact record lengths, decimal numeric grammar, Gregorian dates, Windows-1252 decoding and immutable source evidence.",
+      "priority": "high",
+      "severity": "import_integrity",
+      "components": [
+        "server/parsers.ts",
+        "server/source_manifest.ts",
+        "server/text_encoding.ts",
+        "server/tests/dbf_source_manifest.test.ts",
+        "scripts/dbf_source_oracle.py"
+      ],
+      "assignee": "Import engineer; independent import QA",
+      "dependencies": [
+        "EV-NVL-001"
+      ],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R032"
+      ],
+      "acceptance_criteria": [
+        "Reject malformed headers, inconsistent declared/physical lengths, missing/corrupt EOF, duplicate field names, unsupported types and invalid widths without partial import.",
+        "Accept only finite signed/unsigned decimal numerics and actual Gregorian YYYYMMDD dates including valid leap days; blank remains distinct from zero and invalid values fail closed.",
+        "Decode with the declared Windows-1252 code page, preserve deleted-row/duplicate-occurrence identities and immutable exact bytes/manifest through direct DBF upload and duplicate/restart recovery.",
+        "Focused structural/date/numeric tests, full local gates and independent review pass on the exact candidate."
+      ],
+      "criteria_status": {
+        "Reject malformed headers, inconsistent declared/physical lengths, missing/corrupt EOF, duplicate field names, unsupported types and invalid widths without partial import.": "implemented",
+        "Accept only finite signed/unsigned decimal numerics and actual Gregorian YYYYMMDD dates including valid leap days; blank remains distinct from zero and invalid values fail closed.": "implemented",
+        "Decode with the declared Windows-1252 code page, preserve deleted-row/duplicate-occurrence identities and immutable exact bytes/manifest through direct DBF upload and duplicate/restart recovery.": "implemented",
+        "Focused structural/date/numeric tests, full local gates and independent review pass on the exact candidate.": "implemented"
+      },
+      "verification_evidence": [
+        "Initial DBF review ses_d529b5f89ffez7zBpStOLusDx6 rejected impossible dates, JavaScript hexadecimal/binary numeric coercion and a permissive low-level parser. Added isValidDbfDate/isValidDbfNumber and applied them in both manifest and low-level decoder, with unsupported field types refused.",
+        "Follow-up ses_d528a530cffeSBqFbQQbIsdeWB found standardizeDate allowed invalid eight-digit dates outside 19/20 prefixes. Every eight-digit string now uses Gregorian validation, covering century leap years (2024/2000) and rejecting 1800/2100 invalid leap dates and 99990230.",
+        "Final independent review ses_d527fce9effeQE5CeG6QfufrNK returned PASS: 18000229, 21000229 and 99990230 return empty; 20240229 and 20000229 hyphenate correctly; ordinary valid dates remain accepted. Strict C/N/D, decimal numeric, structural, Windows-1252, duplicate occurrence and source-evidence tests pass.",
+        "Full local typecheck, lint, test:v1, production build and test:release pass with negative diagnostics intentionally exercised. Scope is the tested C/N/D and Windows-1252 subset, not general DBF dialects, code-page negotiation, all numeric notations or visual acceptance. Exact committed candidate and hosted CI are pending."
       ],
       "commits": [],
       "blockers": [
-        "Exact committed candidate and hosted CI evidence are pending."
+        "Exact committed candidate and hosted CI are pending."
       ],
-      "updated_at": "2026-12-25T13:25:01.193Z"
+      "updated_at": "2026-12-25T14:01:46.892Z"
     },
     {
       "id": "EV-ARCH-001",

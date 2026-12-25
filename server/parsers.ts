@@ -2,7 +2,7 @@ import { createDbfSourceManifest, persistDbfSourceBytes, SourceDatasetManifest }
 import ExcelJS from 'exceljs';
 import mammoth from 'mammoth';
 import { checkTextColumnCount, TextParseBudget, TextParseLimitError, TEXT_PARSE_LIMITS } from './text_parse_budget';
-import { decodeWindows1252 } from './text_encoding';
+import { decodeWindows1252, isValidDbfDate, isValidDbfNumber } from './text_encoding';
 
 export interface ParsedResult {
   file_type: 'NVL' | 'DBF' | 'CSV' | 'Excel' | 'DOCX' | 'Unknown';
@@ -284,7 +284,8 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
       offset += 32;
     }
 
-    if (fields.length === 0) return { columns: [], rows: [] };
+      if (fields.length === 0) return { columns: [], rows: [] };
+      if (fields.some(f => !['C', 'N', 'D'].includes(f.type) || f.len < 1)) throw new Error('Unsupported DBF field type or width');
 
     const columns = fields.map((f) => f.name);
     const rows: Record<string, any>[] = [];
@@ -311,7 +312,11 @@ export function parseDBFBuffer(buffer: Buffer): { columns: string[]; rows: Recor
         const valStr = rawText.replace(/[\0\r\n]/g, '').trim();
         colOffset += f.len;
         if (f.type === 'N') {
-          row[f.name] = valStr === '' ? '' : (Number.isNaN(Number(valStr)) ? valStr : Number(valStr));
+          if (valStr && !isValidDbfNumber(valStr)) throw new Error(`Invalid DBF numeric field ${f.name}`);
+          row[f.name] = valStr === '' ? '' : Number(valStr);
+        } else if (f.type === 'D') {
+          if (valStr && !isValidDbfDate(valStr)) throw new Error(`Invalid DBF date field ${f.name}`);
+          row[f.name] = valStr;
         } else {
           row[f.name] = valStr;
         }
@@ -333,8 +338,9 @@ export function standardizeDate(input: any): string {
     const s = String(input).trim();
     if (!s) return '';
 
-    // 1. YYYYMMDD
-    if (/^\d{8}$/.test(s) && (s.startsWith('19') || s.startsWith('20'))) {
+    // 1. YYYYMMDD must identify an actual calendar day, not merely eight digits.
+    if (/^\d{8}$/.test(s)) {
+      if (!isValidDbfDate(s)) return '';
       return `${s.substring(0, 4)}-${s.substring(4, 6)}-${s.substring(6, 8)}`;
     }
 

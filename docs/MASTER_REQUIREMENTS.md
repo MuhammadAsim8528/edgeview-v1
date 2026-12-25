@@ -48,7 +48,7 @@ Execution: Reconcile history and ledger; reproduce clean builds and dependency a
 
 Execution: Use fixtures for each supported format; preserve raw bytes and values; preview and validate mapping before atomic commit; explicitly reject unsupported capabilities.
 
-- [ ] EV-R031 — NVL support
+- [x] EV-R031 — NVL support
 - [ ] EV-R032 — DBF support
 - [ ] EV-R033 — CSV support
 - [ ] EV-R034 — Excel support

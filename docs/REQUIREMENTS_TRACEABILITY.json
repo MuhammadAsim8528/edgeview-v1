@@ -3,14 +3,14 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 101,
+  "ledger_revision": 102,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {
     "total": 397,
-    "verified": 29,
+    "verified": 30,
     "verification_pending": 24,
-    "open": 343,
+    "open": 342,
     "blocked": 1
   },
   "requirements": [
@@ -322,15 +322,17 @@
       "ledger_tasks": [
         "EV-NVL-001"
       ],
-      "status": "verification_pending"
+      "status": "verified"
     },
     {
       "id": "EV-R032",
       "phase": 3,
       "phase_title": "Intelligent data import",
       "title": "DBF support",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-DBF-001"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R033",
