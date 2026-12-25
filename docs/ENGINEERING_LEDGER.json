@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "revision": 100,
+  "revision": 101,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
@@ -4432,6 +4432,56 @@
       }
     },
     {
+      "id": "EV-NVL-001",
+      "description": "NVL support - preserve binary customs NVL and supported delimited/key=value text records with exact source evidence, bounded quote-aware parsing, code-page fidelity and fail-closed unsupported layouts.",
+      "priority": "high",
+      "severity": "import_integrity",
+      "components": [
+        "server/parsers.ts",
+        "server/source_manifest.ts",
+        "server/text_encoding.ts",
+        "server/sqlite_persistence.ts",
+        "server/routes/upload.ts",
+        "server/tests/nvl_text_parser.test.ts",
+        "server/tests/dbf_source_manifest.test.ts",
+        "scripts/nvl-duplicate-source.test.mjs",
+        "scripts/source-reconciliation.test.mjs"
+      ],
+      "assignee": "Import engineer; independent import QA",
+      "dependencies": [
+        "EV-STORE-001",
+        "EV-ARCH-001"
+      ],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R031"
+      ],
+      "acceptance_criteria": [
+        "Binary customs NVL preserves immutable original bytes, content-addressed manifest, physical/deleted-row identity and source export across duplicate upload and restart.",
+        "Supported delimited/key=value text NVL preserves quoted delimiters, escaped quotes and Windows-1252 bytes while malformed quotes and unsupported positional layouts fail without mapped business facts.",
+        "Duplicate uploads retain source provenance in runtime and after restart; no source bytes, fields, currencies or contact facts are invented by fallback extraction.",
+        "Protected authorized reconciliation, focused negative tests, full local gates and independent review pass on the exact candidate."
+      ],
+      "criteria_status": {
+        "Binary customs NVL preserves immutable original bytes, content-addressed manifest, physical/deleted-row identity and source export across duplicate upload and restart.": "implemented",
+        "Supported delimited/key=value text NVL preserves quoted delimiters, escaped quotes and Windows-1252 bytes while malformed quotes and unsupported positional layouts fail without mapped business facts.": "implemented",
+        "Duplicate uploads retain source provenance in runtime and after restart; no source bytes, fields, currencies or contact facts are invented by fallback extraction.": "implemented",
+        "Protected authorized reconciliation, focused negative tests, full local gates and independent review pass on the exact candidate.": "implemented"
+      },
+      "verification_evidence": [
+        "Initial EV-R031 independent review ses_d52c7a3d1ffe8wvaq5FZyvCVTO found duplicate-upload provenance loss, quoted-delimiter field shifts, raw positional field/currency invention and Latin-1 versus Windows-1252 mismatch. Corrections restore source_manifest/source_byte_length/source_row_ids, use a bounded quote-aware scanner, remove positional extraction and share an explicit Windows-1252 decoder.",
+        "Follow-up review ses_d52b61eb2ffeYyNYif5A10a3U3 reproduced a non-comment positional row still receiving synthetic business headers and malformed key=value quotes being accepted. Final revision detects the actual first-line header, rejects headerless positional layouts and validates key=value quotes before normalization/persistence. The low-level parseNVL fallback also rejects headerless non-key=value layouts so future direct callers cannot silently accept them.",
+        "Final focused independent review ses_d52a7153fffeB4iUW7tYw2DMLt returned PASS: real non-comment positional text returns Unknown/zero rows/unsupported-layout error; malformed key=value quotes return Unknown/zero rows/specific quote error; valid key=value, comma/tab delimiters and escaped quotes parse correctly. Rejected rows cannot reach upload persistence.",
+        "Protected authorized isolated reconciliation at current candidate: 17,612 rows, 41 fields, 722,092 cells and 17,612 unique source IDs; history/restart/grouped/raw and aggregation comparisons zero mismatches; lossless source export 15,095,093 bytes verified, original SHA-256 unchanged. Synthetic Windows-1252 Euro/é fixtures pass, deleted-row identities and blank/zero remain distinct.",
+        "Local full test:v1, typecheck, lint, production build, test:release including schema-3 and duplicate NVL runtime tests, package:windows and verify:package (185 files), Docker QA build and offline constrained run pass. Exact committed candidate and hosted CI are pending. Broad DBF schema/code-page coverage and interactive visual acceptance are not claimed."
+      ],
+      "commits": [],
+      "blockers": [
+        "Exact committed candidate and hosted CI evidence are pending."
+      ],
+      "updated_at": "2026-12-25T13:25:01.193Z"
+    },
+    {
       "id": "EV-ARCH-001",
       "description": "Architecture stability - preserve the bounded V1 entrypoints, route/store contracts, dependency boundaries and development/runtime compatibility through the isolated recovery compatibility change.",
       "priority": "high",
@@ -4486,7 +4536,7 @@
         "8f121dafcd33285cebad593e9f055aa2a3f6a8a6"
       ],
       "blockers": [],
-      "updated_at": "2026-12-25T12:37:30.843Z",
+  "updated_at": "2026-12-25T13:25:01.193Z",
       "criterion_evidence": {
         "Backend/frontend composition and route/mount contracts remain compatible with the existing UI and shared DTO/store boundaries; no competing company-data or persistence authority is introduced.": {
           "result": "passed",

@@ -372,6 +372,9 @@ export async function findFileByHash(fileHash: string): Promise<FileRecord | nul
     summary: found.file_data?.summary || {},
     raw_text: found.file_data?.raw_text,
     doc_tables: found.file_data?.doc_tables,
+    source_manifest: found.file_data?.source_manifest,
+    source_byte_length: found.file_data?.source_byte_length,
+    source_row_ids: found.file_data?.source_row_ids,
   };
 }
 

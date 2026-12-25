@@ -3,14 +3,14 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 100,
+  "ledger_revision": 101,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {
     "total": 397,
     "verified": 29,
-    "verification_pending": 23,
-    "open": 344,
+    "verification_pending": 24,
+    "open": 343,
     "blocked": 1
   },
   "requirements": [
@@ -319,8 +319,10 @@
       "phase": 3,
       "phase_title": "Intelligent data import",
       "title": "NVL support",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-NVL-001"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R032",

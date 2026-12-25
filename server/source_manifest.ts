@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getV1EvidencePath } from './db_paths';
+import { decodeWindows1252 } from './text_encoding';
 
 export interface SourceFieldDescriptor {
   ordinal: number;
@@ -79,7 +80,7 @@ export function createDbfSourceManifest(buffer: Buffer): SourceDatasetManifest {
     occurrences.set(recordHash, occurrence);
     let fieldOffset = 1;
     for (const field of fields) {
-      const text = record.subarray(fieldOffset, fieldOffset + field.length).toString('latin1').trim();
+      const text = decodeWindows1252(record.subarray(fieldOffset, fieldOffset + field.length)).trim();
       if (field.type === 'N' && text && !Number.isFinite(Number(text))) throw new Error(`DBF field ${field.name} contains an invalid numeric value.`);
       if (field.type === 'D' && text && !/^\d{8}$/.test(text)) throw new Error(`DBF field ${field.name} contains an invalid date.`);
       fieldOffset += field.length;

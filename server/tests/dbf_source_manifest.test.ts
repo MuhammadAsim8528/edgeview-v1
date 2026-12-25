@@ -8,6 +8,7 @@ process.env.EDGEVIEW_TEST_MODE = '1';
 process.env.EDGEVIEW_TEST_DB_DIR = temp;
 process.env.EDGEVIEW_V1_DATA_DIR = path.join(temp, 'runs');
 import { createDbfSourceManifest, resolveDbfSourcePath } from '../source_manifest';
+import { decodeWindows1252 } from '../text_encoding';
 import { parseDBFBuffer, parseFile } from '../parsers';
 
 function makeDbf(deleted = false) {
@@ -46,7 +47,14 @@ assert.equal(resolveDbfSourcePath({ ...manifest, file_sha256: '../escape' }), nu
 assert.equal(resolveDbfSourcePath({ ...manifest, source_file_path: path.join(temp, 'outside.dbf') }), path.join(temp, 'runs', 'source-datasets', `${manifest.file_sha256}.dbf`), 'persisted arbitrary path must not control source lookup');
 fs.rmSync(temp, { recursive: true, force: true });
 assert.throws(() => createDbfSourceManifest(makeDbf(true).subarray(0, 40)), /incomplete|inconsistent/);
-assert.throws(() => createDbfSourceManifest(makeDbf(true).subarray(0, 40)), /incomplete|inconsistent/);
+assert.equal(decodeWindows1252(Buffer.from([0x80])), '€', 'Windows-1252 Euro sign must not decode as a control character');
+const highByte = makeDbf(true);
+highByte[manifest.rows[1].offset + 1] = 0x80;
+const highByteManifest = createDbfSourceManifest(highByte);
+assert.equal(highByteManifest.rows[1].record_sha256.length, 64);
+const highByteParsed = await parseFile('high-byte.nvl', highByte);
+assert.equal(highByteParsed.rows[0].BE_LINK, '€INK002', 'binary parser must use the declared Windows-1252 code page');
+assert.equal(decodeWindows1252(Buffer.from([0xE9])), 'é');
 const allDeleted = makeDbf(true);
 allDeleted[manifest.rows[1].offset] = 0x2a;
 assert.throws(() => createDbfSourceManifest(allDeleted), /no active records/);
