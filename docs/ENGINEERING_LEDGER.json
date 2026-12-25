@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 70,
+  "revision": 73,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-25T02:46:25.293Z",
+  "updated_at": "2026-12-25T02:56:23.715Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -4027,7 +4027,7 @@
       "dependencies": [
         "EV-FRONTEND-001"
       ],
-      "status": "in_progress",
+      "status": "verified",
       "requirement_ids": [
         "EV-R023"
       ],
@@ -4038,10 +4038,10 @@
         "Typecheck, lint, full test:v1, build and test:release pass; exact candidate receives independent review and hosted CI evidence"
       ],
       "criteria_status": {
-        "Shared TypeScript API contracts are consumed by both backend and frontend without a new runtime dependency or duplicate V1 contact authority": "implemented",
-        "Public settings projection has an explicit redacted DTO and tests prove no provider secret appears while configuration metadata remains accurate": "implemented",
-        "API contract tests are included in the standard test:v1 gate and cover positive and credential-negative cases": "implemented",
-        "Typecheck, lint, full test:v1, build and test:release pass; exact candidate receives independent review and hosted CI evidence": "not_run"
+        "Shared TypeScript API contracts are consumed by both backend and frontend without a new runtime dependency or duplicate V1 contact authority": "verified",
+        "Public settings projection has an explicit redacted DTO and tests prove no provider secret appears while configuration metadata remains accurate": "verified",
+        "API contract tests are included in the standard test:v1 gate and cover positive and credential-negative cases": "verified",
+        "Typecheck, lint, full test:v1, build and test:release pass; exact candidate receives independent review and hosted CI evidence": "verified"
       },
       "verification_evidence": [
         "2026-12-25 implementation candidate: shared/api_contracts.ts defines PublicV1Settings and ApiErrorBody. server/routes/settings.ts exports publicV1Settings typed as PublicV1Settings; SettingsTabV1 consumes the same DTO through safeFetchJson. No dependency added.",
@@ -4050,13 +4050,122 @@
         "Durable checkpoint: candidate files are staged after full test:v1, build, test:release, package:windows and verify:package. Independent review is pending; do not treat staging as acceptance or mark verified.",
         "Independent bounded review PASS identified three low gaps: direct-projection rather than HTTP testing, incomplete credential/metadata boundary coverage, and combined local+independent+hosted gates in one criterion. Expanded the test to mount the actual settingsRouter on loopback with synthetic config and validate HTTP JSON shape, every DTO field, secret absence, empty/whitespace keys and Groq-only has_ai_key. Final independent/hosted criterion is now not_run; local gates and pending external gates are recorded separately. No acceptance claim is made.",
         "Fresh expanded independent review returned PASS with no blocking/material findings: actual settingsRouter was mounted on an ephemeral loopback port and real GET /api/settings JSON verified; exact DTO key set, all metadata fields, synthetic empty/whitespace/Groq-only/all-empty credential boundaries and frontend shared-DTO consumption confirmed. Reviewer independently passed the focused test, typecheck, lint, test:release and git diff --check. Residual scope: test bypasses full-server security middleware and does not cover POST/reset routes or browser runtime.",
-        "Expanded final local gates passed on ledger revision 69: full test:v1 including HTTP API contract, production build, test:release, package:windows and verify:package (181 files). Hosted CI remains the only external acceptance gate; EV-R023 remains unverified until exact-commit run evidence."
+        "Expanded final local gates passed on ledger revision 69: full test:v1 including HTTP API contract, production build, test:release, package:windows and verify:package (181 files). Hosted CI remains the only external acceptance gate; EV-R023 remains unverified until exact-commit run evidence.",
+        "Hosted acceptance on exact API-contract candidate 0bebf4f74a45373aa946921b03e9562db2d9ce02: GitHub Actions run 51712136152 (https://github.com/MuhammadAsim8528/edgeview-v1/actions/runs/51712136152) completed successfully. Windows verify and docker-qa succeeded; publish was skipped for a non-tag push. Windows included the expanded HTTP API-contract test, full test:v1, production build, release smoke, package verification and cold-package checks.",
+        "Acceptance boundary: EV-R023 covers the shared redacted settings API contract and its actual GET route/frontend DTO. It does not claim repository-wide OpenAPI coverage, POST/reset DTOs, browser visual QA or tag publication. Subsequent EV-R024/R025 documentation tasks are separate candidates.",
+        "Final independent Copilot acceptance review returned PASS for EV-R023 at 0bebf4f: public run 51712136152 and both required jobs verified, all four criterion proofs and checkbox/traceability validated, API contract tests and ledger/invariant/diff checks passed. EV-R024/R025 remained verification_pending. Scope excludes POST/reset routes, full-server middleware, browser visual QA, repository-wide OpenAPI and tag publication."
+      ],
+      "commits": [
+        "0bebf4f74a45373aa946921b03e9562db2d9ce02"
+      ],
+      "blockers": [],
+      "updated_at": "2026-12-25T02:54:32.450Z",
+      "criterion_evidence": {
+        "Shared TypeScript API contracts are consumed by both backend and frontend without a new runtime dependency or duplicate V1 contact authority": {
+          "result": "passed",
+          "test": "server/tests/api_contracts.test.ts",
+          "commit": "0bebf4f74a45373aa946921b03e9562db2d9ce02"
+        },
+        "Public settings projection has an explicit redacted DTO and tests prove no provider secret appears while configuration metadata remains accurate": {
+          "result": "passed",
+          "test": "server/tests/api_contracts.test.ts",
+          "commit": "0bebf4f74a45373aa946921b03e9562db2d9ce02"
+        },
+        "API contract tests are included in the standard test:v1 gate and cover positive and credential-negative cases": {
+          "result": "passed",
+          "test": "server/tests/api_contracts.test.ts",
+          "commit": "0bebf4f74a45373aa946921b03e9562db2d9ce02"
+        },
+        "Typecheck, lint, full test:v1, build and test:release pass; exact candidate receives independent review and hosted CI evidence": {
+          "result": "passed",
+          "test": "server/tests/api_contracts.test.ts",
+          "commit": "0bebf4f74a45373aa946921b03e9562db2d9ce02"
+        }
+      }
+    },
+    {
+      "id": "EV-OSS-001",
+      "description": "Open-source reuse - document and independently review evidence-based reuse of existing mature components with no unnecessary new dependency or competing architecture.",
+      "priority": "high",
+      "severity": "engineering_foundation",
+      "components": [
+        "docs/OSS_INVENTORY.md",
+        "docs/DEPENDENCY_SECURITY.md",
+        "docs/STORAGE_FOUNDATION.md",
+        "docs/OSS_FIT_AND_BENCHMARKS.md",
+        "scripts/benchmark-trade-warehouse.ts"
+      ],
+      "assignee": "Engineering foundation; independent OSS/performance reviewer",
+      "dependencies": [
+        "EV-DEP-001"
+      ],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R024"
+      ],
+      "acceptance_criteria": [
+        "OSS reuse decisions evaluate existing components for purpose, license, maintenance, security, Windows compatibility, footprint and measured benefit without adding dependencies unnecessarily",
+        "No new runtime dependency, competing data authority, orchestration framework or production migration is introduced by the reuse decision",
+        "Current license/security limitations and unresolved dependency findings remain documented and are not presented as legal clearance or a clean audit",
+        "Independent review and hosted evidence confirm the documented decision and unchanged dependency manifests"
+      ],
+      "criteria_status": {
+        "OSS reuse decisions evaluate existing components for purpose, license, maintenance, security, Windows compatibility, footprint and measured benefit without adding dependencies unnecessarily": "implemented",
+        "No new runtime dependency, competing data authority, orchestration framework or production migration is introduced by the reuse decision": "implemented",
+        "Current license/security limitations and unresolved dependency findings remain documented and are not presented as legal clearance or a clean audit": "implemented",
+        "Independent review and hosted evidence confirm the documented decision and unchanged dependency manifests": "not_run"
+      },
+      "verification_evidence": [
+        "2026-12-25 docs/OSS_FIT_AND_BENCHMARKS.md records reuse decisions for React/Vite, Express, format libraries, sql.js, Node built-in SQLite, Windows DPAPI and npm CycloneDX. No package.json or lockfile dependency changed. OSS_INVENTORY and DEPENDENCY_SECURITY retain unresolved findings and no legal/security clearance claim.",
+        "Independent EV-R024 content review returned PASS: manifest and runtime reuse claims match actual source, built-in SQLite/DPAPI/npm CycloneDX usage confirmed, no DuckDB/Parquet dependency or production migration, no legal/security clearance claim, unresolved UUID advisory remains visible. Manifests unchanged. Hosted exact-commit evidence remains pending."
       ],
       "commits": [],
       "blockers": [
-        "Independent re-review of expanded HTTP/boundary tests and hosted CI on the exact committed candidate are pending."
+        "Exact committed candidate and its hosted CI evidence are pending; independent content review passed."
       ],
-      "updated_at": "2026-12-25T02:46:25.292Z"
+      "updated_at": "2026-12-25T02:50:58.718Z"
+    },
+    {
+      "id": "EV-BENCH-001",
+      "description": "Library benchmarking - record a bounded synthetic Node built-in SQLite candidate benchmark and explicit limitations before any future engine selection.",
+      "priority": "high",
+      "severity": "engineering_foundation",
+      "components": [
+        "docs/OSS_INVENTORY.md",
+        "docs/DEPENDENCY_SECURITY.md",
+        "docs/STORAGE_FOUNDATION.md",
+        "docs/OSS_FIT_AND_BENCHMARKS.md",
+        "scripts/benchmark-trade-warehouse.ts"
+      ],
+      "assignee": "Engineering foundation; independent OSS/performance reviewer",
+      "dependencies": [
+        "EV-DEP-001"
+      ],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R025"
+      ],
+      "acceptance_criteria": [
+        "The existing disk-backed candidate has a repeatable bounded synthetic benchmark on the actual Windows Node runtime with measured ingest, query, memory, store size and stream serialization",
+        "Benchmark uses isolated synthetic data, cleans up its temporary store and does not access customer data, credentials or production persistence",
+        "Benchmark limitations and the unresolved DuckDB/Parquet comparison are explicit; no production-scale or engine-selection claim is made",
+        "Independent review and hosted evidence confirm the measured record and unchanged production storage boundary"
+      ],
+      "criteria_status": {
+        "The existing disk-backed candidate has a repeatable bounded synthetic benchmark on the actual Windows Node runtime with measured ingest, query, memory, store size and stream serialization": "implemented",
+        "Benchmark uses isolated synthetic data, cleans up its temporary store and does not access customer data, credentials or production persistence": "implemented",
+        "Benchmark limitations and the unresolved DuckDB/Parquet comparison are explicit; no production-scale or engine-selection claim is made": "implemented",
+        "Independent review and hosted evidence confirm the measured record and unchanged production storage boundary": "not_run"
+      },
+      "verification_evidence": [
+        "2026-12-25 fresh 100000-row benchmark on Windows Node v24.19.0: persisted 100000, ingestion 39411.0675 ms, warm filtered query 64.4417 ms/10 rows, export 845.9528 ms/100000 rows (118209.9 rows/s), peak RSS 109.586 MiB, store bytes 42664152. Isolated temporary store removed. Historical million-row results remain in STORAGE_FOUNDATION; no new million-row or DuckDB benchmark was performed.",
+        "Independent EV-BENCH-001 content review returned PASS and reproduced the 100k benchmark on Windows Node v24.19.0: persisted 100000, ingest 46740.965 ms, warm query 87.0598 ms/10 rows, export 2052.8964 ms (48711.664 rows/s), peak RSS 95.805 MiB, store 42664152 bytes; no benchmark temp directories remained. Variance is expected; store size and row counts match. No 1M or DuckDB run, fresh npm audit, production-load or final-engine claim. Exact original timings are not reconstructed."
+      ],
+      "commits": [],
+      "blockers": [
+        "Exact committed candidate and its hosted CI evidence are pending; independent content review passed."
+      ],
+      "updated_at": "2026-12-25T02:50:58.719Z"
     }
   ],
   "ambiguities": [

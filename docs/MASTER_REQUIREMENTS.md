@@ -35,7 +35,7 @@ Execution: Reconcile history and ledger; reproduce clean builds and dependency a
 - [x] EV-R020 — CI pipeline
 - [x] EV-R021 — Backend modularization
 - [x] EV-R022 — Frontend modularization
-- [ ] EV-R023 — API contracts
+- [x] EV-R023 — API contracts
 - [ ] EV-R024 — Open-source reuse
 - [ ] EV-R025 — Library benchmarking
 - [ ] EV-R026 — QA environment
