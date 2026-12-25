@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 59,
+  "revision": 60,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-25T01:52:34.240Z",
+  "updated_at": "2026-12-25T02:03:01.097Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -2459,13 +2459,13 @@
         "EV-CLN-001 inventory",
         "EV-QA-001 baseline protection"
       ],
-      "status": "in_progress",
+      "status": "verified",
       "criteria_status": {
-        "Measure server.ts size, coupling, duplicate routes, unused exports, runtime reachability before and after each extraction": "implemented",
-        "Each extracted route module exports an express.Router with identical path/method/handler behavior": "implemented",
-        "server.ts mounts extracted routers and retains only entrypoint concerns (middleware, Vite, error handler, listen)": "implemented",
-        "Contract test per extracted domain passes against the isolated server": "implemented",
-        "typecheck, lint, test:v1, test:release, build green after each extraction": "implemented"
+        "Measure server.ts size, coupling, duplicate routes, unused exports, runtime reachability before and after each extraction": "verified",
+        "Each extracted route module exports an express.Router with identical path/method/handler behavior": "verified",
+        "server.ts mounts extracted routers and retains only entrypoint concerns (middleware, Vite, error handler, listen)": "verified",
+        "Contract test per extracted domain passes against the isolated server": "verified",
+        "typecheck, lint, test:v1, test:release, build green after each extraction": "verified"
       },
       "acceptance_criteria": [
         "Measure server.ts size, coupling, duplicate routes, unused exports, runtime reachability before and after each extraction",
@@ -2487,20 +2487,50 @@
         "Local candidate gates passed: typecheck, lint, full test:v1 including new backend_module_invariants, production build, test:release, package:windows, verify:package (175 files), staged/ZIP launch checks and package-cold-runtime with locked install and rebuilt isolated smoke. Existing route contract suites passed after updating source-location assertions for the Vite dev flag and file-delete route; no API behavior or storage schema was intentionally changed.",
         "New server/tests/backend_module_invariants.test.ts asserts all seven routers, 49 preserved direct routes, root mount order, three remaining entrypoint registrations, shared runtime exports and no stale root-level dynamic import paths. EV-SRV-001 remains in_progress pending independent review and hosted CI.",
         "Independent DeepSeek V4.1 Flash Free read-only review returned PASS with no blocking findings: it compared all 49 route blocks (52 method/path registrations) to HEAD 6596391, verified mount order, full-path behavior, settings redaction, diagnostics privacy, deletion durability, source integrity, startup/shutdown, shared-context singletons and import resolution; no circular imports or duplicate initializers. It independently passed typecheck, lint, backend_module_invariants, test:release, full test:v1, entrypoint and safe-deletion tests. Non-blocking limitation: original invariant counted routes rather than exact paths/handlers.",
-        "Review follow-up strengthened backend_module_invariants.test.ts to enumerate the exact 52 method/path registrations per domain, replacing the route-count-only assertion. Targeted invariant, typecheck, lint and git diff --check pass. Independent reviewer did not rerun packaging or hosted CI; those gates remain to be run on the committed candidate. A first Copilot review timed out without verdict and a native subagent dispatch failed ECONNREFUSED; neither was treated as approval."
+        "Review follow-up strengthened backend_module_invariants.test.ts to enumerate the exact 52 method/path registrations per domain, replacing the route-count-only assertion. Targeted invariant, typecheck, lint and git diff --check pass. Independent reviewer did not rerun packaging or hosted CI; those gates remain to be run on the committed candidate. A first Copilot review timed out without verdict and a native subagent dispatch failed ECONNREFUSED; neither was treated as approval.",
+        "Hosted acceptance on exact backend candidate ba86a6cacb1b49c9b8f8e5a0218f29a327165732: GitHub Actions run 51705280811 (https://github.com/MuhammadAsim8528/edgeview-v1/actions/runs/51705280811) completed successfully. Windows verify and docker-qa both succeeded; publish was skipped for a non-tag push. This includes full test:v1 with backend_module_invariants, production build, release smoke, Windows packaging/verification and cold-package checks.",
+        "Acceptance boundary: EV-R021 is verified for backend modularization only. Subsequent uncommitted EV-R022 frontend workspace edits are outside this candidate and do not invalidate the backend evidence. No interactive browser visual QA or tag publication was performed."
       ],
       "commits": [
         "5c87b17e03a24fff62c282852f490d5e91b59db1",
         "ad87290c1cf9c1b6e7bcdb1a3e31f287f65e69e0",
         "f366e2fdf74ee2d4b2bcf92dff5081109aee03ed",
         "ece8005086b5ff6a71478402dd35891d232f7340",
-        "327e75a6333519d432cad231821140feadb4d476"
+        "327e75a6333519d432cad231821140feadb4d476",
+        "ba86a6cacb1b49c9b8f8e5a0218f29a327165732"
       ],
       "blockers": [],
       "requirement_ids": [
         "EV-R021"
       ],
-      "updated_at": "2026-12-25T01:52:34.239Z"
+      "updated_at": "2026-12-25T02:03:01.097Z",
+      "criterion_evidence": {
+        "Measure server.ts size, coupling, duplicate routes, unused exports, runtime reachability before and after each extraction": {
+          "result": "passed",
+          "test": "server/tests/backend_module_invariants.test.ts",
+          "commit": "ba86a6cacb1b49c9b8f8e5a0218f29a327165732"
+        },
+        "Each extracted route module exports an express.Router with identical path/method/handler behavior": {
+          "result": "passed",
+          "test": "server/tests/backend_module_invariants.test.ts",
+          "commit": "ba86a6cacb1b49c9b8f8e5a0218f29a327165732"
+        },
+        "server.ts mounts extracted routers and retains only entrypoint concerns (middleware, Vite, error handler, listen)": {
+          "result": "passed",
+          "test": "server/tests/backend_module_invariants.test.ts",
+          "commit": "ba86a6cacb1b49c9b8f8e5a0218f29a327165732"
+        },
+        "Contract test per extracted domain passes against the isolated server": {
+          "result": "passed",
+          "test": "server/tests/backend_module_invariants.test.ts",
+          "commit": "ba86a6cacb1b49c9b8f8e5a0218f29a327165732"
+        },
+        "typecheck, lint, test:v1, test:release, build green after each extraction": {
+          "result": "passed",
+          "test": "server/tests/backend_module_invariants.test.ts",
+          "commit": "ba86a6cacb1b49c9b8f8e5a0218f29a327165732"
+        }
+      }
     },
     {
       "id": "EV-GIT-001",
