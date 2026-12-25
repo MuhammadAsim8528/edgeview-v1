@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import initSqlJs from 'sql.js';
-import { getDb, resetDbInstanceForTests, getOperationalDatabaseStatus } from '../sqlite';
+import { getDb, resetDbInstanceForTests, getOperationalDatabaseStatus, normalizeOperationalDdl } from '../sqlite';
+import { SCHEMA3_OPERATIONAL_DDL } from './fixtures/schema3_operational';
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeview-schema-safety-'));
 process.env.EDGEVIEW_TEST_MODE = '1';
 const SQL = await initSqlJs();
@@ -41,6 +42,7 @@ try {
   await scenario('future', 'PRAGMA user_version=2; CREATE TABLE retained(value TEXT);', false);
   await scenario('snapshot-version', 'PRAGMA user_version=3; CREATE TABLE retained(value TEXT);', false);
   await scenario('partial-schema-failure', 'CREATE VIEW research_jobs AS SELECT 1 AS id;', false);
+  await scenario('snapshot-incompatible', 'PRAGMA user_version=3; CREATE TABLE retained(value TEXT);', false);
   await scenario('legacy', "CREATE TABLE contact_cache (id INTEGER PRIMARY KEY, company_name TEXT UNIQUE, email TEXT); INSERT INTO contact_cache VALUES (1, 'Synthetic Legacy Company', 'fixture@example.invalid');", true);
   const legacyCampaignTables = ['research_campaigns', 'research_campaign_events', 'research_campaign_tasks', 'research_campaign_sources', 'research_campaign_claims', 'research_campaign_observations', 'research_campaign_candidate_facts'];
   const legacyFile = path.join(root, 'legacy-v1-tables.db');
@@ -88,5 +90,46 @@ try {
   assert.deepEqual(await fresh.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'research_campaign%'"), []);
   const operationalTables = new Set((await fresh.all("SELECT name FROM sqlite_master WHERE type = 'table'")).map(row => row.name));
   for (const table of ['settings', 'history_data', 'research_jobs', 'contact_cache']) assert.equal(operationalTables.has(table), true, `${table} operational schema exists`);
-  console.log('PASS corrupt/future/failed-schema bytes retained; all seven legacy campaign tables, settings/history rows, backup, integrity, idempotent reopen, fresh schema absence and legacy-table database compatibility');
+
+  // V1 can read a documented older superset without downgrading its schema stamp.
+  // An incomplete v3 table layout was already rejected byte-for-byte above.
+  const compatibleFile = path.join(root, 'compatible-v3-superset.db');
+  const compatible = new SQL.Database();
+  compatible.run(`PRAGMA user_version=3; ${SCHEMA3_OPERATIONAL_DDL.join('; ')};`);
+  compatible.run(`INSERT INTO history_data (be_link, item) VALUES ('synthetic-v3', 'preserved');
+    INSERT INTO settings VALUES ('synthetic', 'preserved');`);
+  fs.writeFileSync(compatibleFile, compatible.export()); compatible.close();
+  const beforeCompatible = fs.readFileSync(compatibleFile);
+  process.env.EDGEVIEW_SQLITE_DB = compatibleFile;
+  resetDbInstanceForTests();
+  const upgraded = await getDb();
+  assert.deepEqual((await upgraded.get('SELECT item FROM history_data WHERE be_link = ?', ['synthetic-v3'])), { item: 'preserved' });
+  await upgraded.run('INSERT INTO settings (key, value) VALUES (?, ?)', ['write-check', 'preserved']);
+  await upgraded.flush();
+  const diskCompatible = new SQL.Database(fs.readFileSync(compatibleFile));
+  assert.equal(diskCompatible.exec('PRAGMA user_version')[0].values[0][0], 3, 'compatible read/write must not downgrade legacy schema stamp');
+  assert.deepEqual(diskCompatible.exec("SELECT value FROM settings WHERE key = 'write-check'")[0].values, [['preserved']]);
+  assert.equal(diskCompatible.exec('PRAGMA integrity_check')[0].values[0][0], 'ok');
+  assert.deepEqual(fs.readFileSync(compatibleFile).subarray(0, 16), beforeCompatible.subarray(0, 16), 'SQLite format remains intact');
+  diskCompatible.close();
+  resetDbInstanceForTests();
+  await getDb();
+  assert.equal(fs.readdirSync(root).filter(entry => entry.startsWith('compatible-v3-superset.db.pre-migration-')).length, 0, 'compatible superset must not trigger a migration or backup');
+  const actualHistoryDdl = new SQL.Database(fs.readFileSync(compatibleFile));
+  const historyRow = actualHistoryDdl.exec("SELECT sql FROM sqlite_master WHERE name = 'history_data'")[0].values[0];
+  assert.equal(normalizeOperationalDdl(String(historyRow[0])), normalizeOperationalDdl(SCHEMA3_OPERATIONAL_DDL[0]));
+  actualHistoryDdl.close();
+  for (const bad of [
+    'PRAGMA user_version=3; CREATE VIEW research_jobs AS SELECT 1 AS id;',
+    'PRAGMA user_version=3; CREATE TABLE research_jobs (id TEXT PRIMARY KEY, status TEXT NOT NULL);',
+    'PRAGMA user_version=3; CREATE TABLE research_jobs (id TEXT PRIMARY KEY, status TEXT NOT NULL) STRICT;',
+    `PRAGMA user_version=3; ${SCHEMA3_OPERATIONAL_DDL.filter(sql => !sql.startsWith('CREATE TABLE research_jobs ')).join('; ')}; CREATE TABLE research_jobs (id TEXT PRIMARY KEY, status TEXT NOT NULL, importer_exporter_mode TEXT, total_companies INTEGER, completed_companies INTEGER, current_company TEXT, current_stage TEXT, company_ids TEXT, company_states TEXT, resource_usage TEXT, error_message TEXT, is_pilot INTEGER DEFAULT 0, pilot_authorized INTEGER DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP) WITHOUT ROWID;`,
+  ]) {
+    const badFile = path.join(root, `bad-v3-${bad.length}.db`);
+    const badDb = new SQL.Database(); badDb.run(bad); fs.writeFileSync(badFile, badDb.export()); badDb.close();
+    const before = fs.readFileSync(badFile); process.env.EDGEVIEW_SQLITE_DB = badFile; resetDbInstanceForTests();
+    await assert.rejects(getDb());
+    assert.deepEqual(fs.readFileSync(badFile), before, 'incompatible v3 shape must remain rejected and unchanged');
+  }
+  console.log('PASS corrupt/future/failed-schema bytes retained; all seven legacy campaign tables, settings/history rows, backup, integrity, idempotent reopen, fresh schema absence, legacy-table database compatibility and read-compatible schema-3 superset');
 } finally { resetDbInstanceForTests(); fs.rmSync(root, { recursive: true, force: true }); }

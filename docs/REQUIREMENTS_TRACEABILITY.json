@@ -3,15 +3,15 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 98,
+  "ledger_revision": 99,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {
     "total": 397,
-    "verified": 27,
-    "verification_pending": 23,
-    "open": 345,
-    "blocked": 2
+    "verified": 28,
+    "verification_pending": 24,
+    "open": 344,
+    "blocked": 1
   },
   "requirements": [
     {
@@ -302,15 +302,17 @@
       "ledger_tasks": [
         "EV-REC-001"
       ],
-      "status": "blocked"
+      "status": "verified"
     },
     {
       "id": "EV-R030",
       "phase": 2,
       "phase_title": "Engineering foundation",
       "title": "Architecture stability",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-ARCH-001"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R031",

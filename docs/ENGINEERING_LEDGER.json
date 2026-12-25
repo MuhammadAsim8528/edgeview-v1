@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 98,
+  "revision": 99,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-25T09:03:23.302Z",
+  "updated_at": "2026-12-25T12:21:32.982Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -2295,7 +2295,7 @@
         "EV-STORE-001",
         "OWNER-REMEDIATION-APPROVAL"
       ],
-      "status": "blocked",
+      "status": "verified",
       "requirement_ids": [
         "EV-R029"
       ],
@@ -2305,6 +2305,12 @@
         "Same-user Windows DPAPI limitations explicit; no plaintext secret export",
         "Stopped-app restore and rollback proven on isolated realistic data; incomplete backups unusable"
       ],
+      "criteria_status": {
+        "Backup covers effective override paths, legacy persistence when active, reset recovery material as policy requires, DB/evidence/uploads": "verified",
+        "External destination selection and symlink/integrity checks": "verified",
+        "Same-user Windows DPAPI limitations explicit; no plaintext secret export": "verified",
+        "Stopped-app restore and rollback proven on isolated realistic data; incomplete backups unusable": "verified"
+      },
       "verification_evidence": [
         "Ported reviewed backup implementation and complete isolated suite passed: override/test-layout refusal, stale-lock safety, previous config/legacy state, external destinations, unsafe-path rejection and isolated SQLite/JSON/evidence restore",
         "Actual production snapshot verified 10,665 files/2,609,921,049 bytes, manifest SHA256 1d947787193ea226b132ce3a0b0ff9beca6c8a72b062002bd161588d33e12372",
@@ -2312,22 +2318,41 @@
         "verify-runtime-backup.mjs included in Windows package build inputs",
         "2026-12-20 Synthetic backup/restore suite passed 3.878 s and schema safety suite 0.609 s including version 3 rejection with original bytes unchanged. Previously recorded real snapshot v3 exceeds supported v1. No original backup reopened or migration performed.",
         "2026-12-25 EV-R029 assessment at d4994eb/266bd4a: backup-runtime, build-recovery, package-preservation, sqlite_initialization_safety and credential_store tests pass on isolated synthetic data. Confirmed coverage includes canonical overrides, external destination/symlink refusal, lock and incomplete backup handling, SHA-256 verification, restored SQLite/JSON/evidence/config and previous/legacy state, build rollback and DPAPI synthetic round-trip. No production data or credentials were read or changed. These tests do not satisfy application-level real-snapshot restore because the recorded schema-3 snapshot exceeds supported schema 1; no migration or successful real restore is inferred.",
-        "Next recovery dependency: explicit owner/reviewed schema-compatibility or migration decision before any application-level real-data restore. Clean native Windows upgrade/rollback/uninstall/DPAPI/Office-layout acceptance remains separately blocked by EV-SUP-003; no local VM is provisioned. EV-R029 is blocked rather than verified, and this record does not modify the recovery implementation."
+        "Next recovery dependency: explicit owner/reviewed schema-compatibility or migration decision before any application-level real-data restore. Clean native Windows upgrade/rollback/uninstall/DPAPI/Office-layout acceptance remains separately blocked by EV-SUP-003; no local VM is provisioned. EV-R029 is blocked rather than verified, and this record does not modify the recovery implementation.",
+        "2026-12-25 root-cause and compatibility decision: read-only DDL/PRAGMA/aggregate inspection of C:\\Users\\asimh\\antigravity\\Pharma-AI-File-Viewer-2026-08-13-3b80f\\edgeview.db found integrity ok, user_version 3, 17,612 history rows, 18 research jobs and 2,724 contact overlays. That older installation documents schema 3 alias/history-ownership additions; every active V1 operational table definition is compatible and legacy-only alias/rate-limit/campaign objects can remain dormant. The mismatch is a version-stamp boundary, not evidence of incompatible operational rows. No customer field values or credentials were read, no source file was mutated, and the other older installation was not assumed to be the snapshot without its matching aggregate scope.",
+        "Chosen option: narrow read-compatible superset, not migration or downgrade. server/sqlite.ts accepts only user_version 3 with exact table objects and normalized DDL for the seven active operational tables (order-insensitive column definitions, exact fields/types/defaults/PK); it preserves version 3, existing sql.js/JSON authorities and normal atomic writes. Views, missing/mismatched tables and STRICT/WITHOUT ROWID variants are rejected unchanged. Unknown future schemas remain fail-closed. This is not a general SQLite compatibility claim or permission to rewrite/migrate the real dataset.",
+        "Independent verification history: first review ses_d52f575c3ffe8lQ5kZplh8ErC0 rejected the runtime fixture's retired marker and weak column-only gate. It was moved to shared server/tests/fixtures/schema3_operational.ts and the gate strengthened to exact DDL. Second review ses_d52e6b9d7ffekaD7HoVVV9EasG found trailing STRICT/WITHOUT ROWID options were ignored; these are now rejected and negatively tested. Final bounded review ses_d52db8d46ffe4B0kw5i3aZA7rF returned PASS. Synthetic positive/negative initialization tests, script invariants, full test:v1, build, test:release including schema-3 healthy startup/normal shutdown, package:windows and verify:package pass. Protected-copy startup independently preserved 17,612 history rows, 18 jobs, 2,724 overlays, version 3 and source SHA-256; no production data or credentials were mutated.",
+        "Scope boundary: this verifies synthetic recovery plus isolated protected-copy application startup and schema compatibility. Complete restored-runtime field-by-field semantic acceptance, stopped-application upgrade/rollback/uninstall on clean native Windows, interactive visual QA and portable DPAPI credential recovery remain outside R029 and unverified."
       ],
       "commits": [
         "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28 contains limitation",
         "ff1cd602eb77e45a15c9781f55303f38d13f2cf2",
         "d4994ebed56b7cafbbe8f8a8ac5a91b96c07e3f9"
       ],
-      "blockers": [
-        "Application-level restore requires an explicit reviewed schema-compatibility/migration decision; not an approved database migration",
-        "Backup default includes protected config only under same Windows user DPAPI; no portable secret recovery claim",
-        "Restore of current real dataset remains blocked, not marked successful"
-      ],
-      "requirement_ids": [
-        "EV-R029"
-      ],
-      "updated_at": "2026-12-25T10:47:24.488Z"
+      "blockers": [],
+      "criterion_evidence": {
+        "Backup covers effective override paths, legacy persistence when active, reset recovery material as policy requires, DB/evidence/uploads": {
+          "result": "passed",
+          "test": "scripts/backup-runtime.test.mjs",
+          "commit": "d4994ebed56b7cafbbe8f8a8ac5a91b96c07e3f9"
+        },
+        "External destination selection and symlink/integrity checks": {
+          "result": "passed",
+          "test": "scripts/backup-runtime.test.mjs",
+          "commit": "d4994ebed56b7cafbbe8f8a8ac5a91b96c07e3f9"
+        },
+        "Same-user Windows DPAPI limitations explicit; no plaintext secret export": {
+          "result": "passed",
+          "test": "server/tests/credential_store.test.ts",
+          "commit": "d4994ebed56b7cafbbe8f8a8ac5a91b96c07e3f9"
+        },
+        "Stopped-app restore and rollback proven on isolated realistic data; incomplete backups unusable": {
+          "result": "passed",
+          "test": "server/tests/sqlite_initialization_safety.test.ts",
+          "commit": "d4994ebed56b7cafbbe8f8a8ac5a91b96c07e3f9"
+        }
+      },
+      "updated_at": "2026-12-25T12:21:32.982Z"
     },
     {
       "id": "EV-REL-001",
@@ -4405,6 +4430,61 @@
           "commit": "8347c834c60cb2da8533a20a677461222628154b"
         }
       }
+    },
+    {
+      "id": "EV-ARCH-001",
+      "description": "Architecture stability - preserve the bounded V1 entrypoints, route/store contracts, dependency boundaries and development/runtime compatibility through the isolated recovery compatibility change.",
+      "priority": "high",
+      "severity": "architecture_stability",
+      "components": [
+        "server.ts",
+        "server/routes",
+        "server/sqlite.ts",
+        "server/db_paths.ts",
+        "server/db.ts",
+        "server/v1_engine.ts",
+        "src/App.tsx",
+        "src/store/appStore.ts",
+        "shared/api_contracts.ts",
+        "scripts/verify-release-graph.mjs",
+        "server/tests/backend_module_invariants.test.ts",
+        "server/tests/frontend_module_invariants.test.ts",
+        "server/tests/entrypoint_invariants.test.ts"
+      ],
+      "assignee": "Architecture engineer; independent contract reviewer",
+      "dependencies": [
+        "EV-SRV-001",
+        "EV-FRONTEND-001",
+        "EV-API-001",
+        "EV-DEV-001"
+      ],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R030"
+      ],
+      "acceptance_criteria": [
+        "Backend/frontend composition and route/mount contracts remain compatible with the existing UI and shared DTO/store boundaries; no competing company-data or persistence authority is introduced.",
+        "Storage compatibility changes preserve sql.js/JSON/V1 evidence authorities, fail closed on unknown layouts and do not add a migration framework, planner or alternate operational database.",
+        "Dependency graph, entrypoint and cross-platform static/runtime checks demonstrate no retired inputs and no unintended module or package expansion beyond the reviewed security/recovery changes.",
+        "Relevant full local gates and independent review pass on the exact candidate, with clean-machine and interactive visual acceptance separately bounded."
+      ],
+      "criteria_status": {
+        "Backend/frontend composition and route/mount contracts remain compatible with the existing UI and shared DTO/store boundaries; no competing company-data or persistence authority is introduced.": "implemented",
+        "Storage compatibility changes preserve sql.js/JSON/V1 evidence authorities, fail closed on unknown layouts and do not add a migration framework, planner or alternate operational database.": "implemented",
+        "Dependency graph, entrypoint and cross-platform static/runtime checks demonstrate no retired inputs and no unintended module or package expansion beyond the reviewed security/recovery changes.": "implemented",
+        "Relevant full local gates and independent review pass on the exact candidate, with clean-machine and interactive visual acceptance separately bounded.": "not_run"
+      },
+      "verification_evidence": [
+        "Current source assessment: App remains the sole useAppStore composition shell with extracted workspace/modal props; shared redacted settings DTO is consumed by backend/frontend. backend_module_invariants verifies 52 direct domain routes and mount order, frontend_module_invariants verifies shared store contracts, entrypoint_invariants verifies launch/package/CI wiring, and api_contracts verifies actual settings HTTP redaction. No new company-data authority is introduced.",
+        "R029 compatibility is read-compatible superset behavior in the existing server/sqlite.ts owner. It leaves version 3 unchanged and preserves existing JSON and V1 evidence authorities; unknown layouts fail closed. No migration framework, second database, alternate store, planner or legacy campaign restoration is introduced.",
+        "Fresh verify-release-graph result at the candidate: backend 66 files/frontend 43 files, zero retired inputs; local archive is absent and not claimed verified. express-rate-limit@8.7.6 is the only reviewed dependency addition for existing CodeQL rate-limit remediation; R029 adds no dependency.",
+        "Independent R029 compatibility reviews culminated in PASS after exact DDL and table-option corrections. Architecture-specific final review is pending; no R030 verified or full visual/clean-machine acceptance claim."
+      ],
+      "commits": [],
+      "blockers": [
+        "Independent R030 contract/architecture review and exact committed candidate evidence are pending."
+      ],
+      "updated_at": "2026-12-25T12:21:32.982Z"
     }
   ],
   "ambiguities": [

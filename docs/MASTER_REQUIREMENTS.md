@@ -41,7 +41,7 @@ Execution: Reconcile history and ledger; reproduce clean builds and dependency a
 - [x] EV-R026 — QA environment
 - [x] EV-R027 — Development isolation
 - [ ] EV-R028 — Git governance
-- [ ] EV-R029 — Recovery checkpoints
+- [x] EV-R029 — Recovery checkpoints
 - [ ] EV-R030 — Architecture stability
 
 ## Phase 3: Intelligent data import

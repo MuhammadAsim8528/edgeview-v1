@@ -28,6 +28,97 @@ export async function flushInitializedDatabase(): Promise<void> {
   if (dbInstance) await dbInstance.flush();
 }
 const CURRENT_SCHEMA_VERSION = 1;
+const LEGACY_COMPATIBLE_SCHEMA_VERSION = 3;
+const REQUIRED_OPERATIONAL_DDL: Record<string, string> = {
+  history_data: `CREATE TABLE history_data (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          be_link TEXT,
+          be_date TEXT,
+          hs_code TEXT,
+          item TEXT,
+          importer TEXT,
+          exporter TEXT,
+          country TEXT,
+          tot_fc REAL,
+          qty REAL,
+          unit TEXT,
+          agent_name TEXT,
+          file_name TEXT,
+          source TEXT DEFAULT 'real',
+          uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          file_id TEXT)`,
+  contact_cache: `CREATE TABLE contact_cache (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          company_name TEXT UNIQUE,
+          address TEXT,
+          phone TEXT,
+          email TEXT,
+          linkedin TEXT,
+          industry TEXT,
+          website TEXT,
+          details_json TEXT,
+          fetched_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          source TEXT DEFAULT 'api'
+      )`,
+  search_query_cache: `CREATE TABLE search_query_cache (
+          query TEXT PRIMARY KEY,
+          response TEXT,
+          cached_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`,
+  scraped_url_cache: `CREATE TABLE scraped_url_cache (
+          url TEXT PRIMARY KEY,
+          content TEXT,
+          cached_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`,
+  settings: `CREATE TABLE settings (
+          key TEXT PRIMARY KEY,
+          value TEXT
+      )`,
+  research_jobs: `CREATE TABLE research_jobs (
+          id TEXT PRIMARY KEY,
+          status TEXT NOT NULL,
+          importer_exporter_mode TEXT,
+          total_companies INTEGER,
+          completed_companies INTEGER,
+          current_company TEXT,
+          current_stage TEXT,
+          company_ids TEXT,
+          company_states TEXT,
+          resource_usage TEXT,
+          error_message TEXT,
+          is_pilot INTEGER DEFAULT 0,
+          pilot_authorized INTEGER DEFAULT 0,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`,
+  v1_contact_enrichment: `CREATE TABLE v1_contact_enrichment (
+          company_id TEXT PRIMARY KEY,
+          run_id TEXT NOT NULL,
+          overlay_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+      )`,
+};
+
+export function normalizeOperationalDdl(value: string): string {
+  const normalized = value.trim().replace(/\s+/g, ' ').replace(/,\s+/g, ',').replace(/\s+\)/g, ')');
+  const open = normalized.indexOf('(');
+  const close = normalized.lastIndexOf(')');
+  if (open < 0 || close <= open) return normalized;
+  if (close !== normalized.length - 1) return normalized;
+  const columns = normalized.slice(open + 1, close).split(',').map(part => part.trim()).sort();
+  return `${normalized.slice(0, open + 1)}${columns.join(',')})`;
+}
+
+function hasCompatibleLegacySchema(db: SqlJsDatabase, version: number): boolean {
+  if (version !== LEGACY_COMPATIBLE_SCHEMA_VERSION) return false;
+  const objects = db.exec(`SELECT type, name, sql FROM sqlite_master WHERE name IN (${Object.keys(REQUIRED_OPERATIONAL_DDL).map(name => `'${name}'`).join(',')})`);
+  const definitions = new Map<string, { type: string; sql: string }>((objects[0]?.values || []).map(row => [String(row[1]), { type: String(row[0]), sql: normalizeOperationalDdl(String(row[2] || '')) }]));
+  if (definitions.size !== Object.keys(REQUIRED_OPERATIONAL_DDL).length) return false;
+  return Object.entries(REQUIRED_OPERATIONAL_DDL).every(([table, expected]) => {
+    const definition = definitions.get(table);
+    return definition?.type === 'table' && definition.sql === normalizeOperationalDdl(expected);
+  });
+}
 
 /** Re-open the isolated on-disk database for persistence regression tests. */
 export function resetDbInstanceForTests(): void {
@@ -198,7 +289,8 @@ export async function getDb(): Promise<DatabaseWrapper> {
 
     const versionResult = db.exec('PRAGMA user_version;');
     const existingSchemaVersion = Number(versionResult?.[0]?.values?.[0]?.[0] || 0);
-    if (existingSchemaVersion > CURRENT_SCHEMA_VERSION) {
+    const compatibleLegacySchema = hasCompatibleLegacySchema(db, existingSchemaVersion);
+    if (existingSchemaVersion > CURRENT_SCHEMA_VERSION && !compatibleLegacySchema) {
       throw new Error(`Database schema ${existingSchemaVersion} is newer than this EdgeView build (${CURRENT_SCHEMA_VERSION}). Refusing an unsafe downgrade.`);
     }
     if (existingSchemaVersion < CURRENT_SCHEMA_VERSION && fs.existsSync(DB_PATH)) {
