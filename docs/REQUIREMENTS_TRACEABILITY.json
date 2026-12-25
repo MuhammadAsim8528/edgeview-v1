@@ -3,14 +3,14 @@
   "source": "docs/MASTER_REQUIREMENTS.md",
   "authority": "docs/ENGINEERING_LEDGER.json",
   "generator": "scripts/generate-requirements-traceability.mjs",
-  "ledger_revision": 79,
+  "ledger_revision": 82,
   "requirement_count": 397,
   "phase_count": 15,
   "summary": {
     "total": 397,
-    "verified": 25,
+    "verified": 26,
     "verification_pending": 24,
-    "open": 348,
+    "open": 347,
     "blocked": 0
   },
   "requirements": [
@@ -272,15 +272,17 @@
       "ledger_tasks": [
         "EV-RUN-001"
       ],
-      "status": "verification_pending"
+      "status": "verified"
     },
     {
       "id": "EV-R027",
       "phase": 2,
       "phase_title": "Engineering foundation",
       "title": "Development isolation",
-      "ledger_tasks": [],
-      "status": "open"
+      "ledger_tasks": [
+        "EV-DEV-001"
+      ],
+      "status": "verification_pending"
     },
     {
       "id": "EV-R028",

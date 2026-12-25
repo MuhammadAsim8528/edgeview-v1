@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 79,
+  "revision": 82,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-25T04:38:08.745Z",
+  "updated_at": "2026-12-25T04:49:39.434Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -1607,13 +1607,13 @@
       "dependencies": [
         "EV-GOV-001"
       ],
-      "status": "in_progress",
+      "status": "verified",
       "criteria_status": {
-        "Existing production build serves loopback only": "implemented",
-        "Correct repository and build identity": "implemented",
-        "Dataset and operational database health are ok": "implemented",
-        "No rebuild, provider test or business-data mutation during setup": "implemented",
-        "Independent review confirms isolated runtime, exact build identity and credential/storage boundaries, and the committed candidate has hosted CI evidence.": "not_run"
+        "Existing production build serves loopback only": "verified",
+        "Correct repository and build identity": "verified",
+        "Dataset and operational database health are ok": "verified",
+        "No rebuild, provider test or business-data mutation during setup": "verified",
+        "Independent review confirms isolated runtime, exact build identity and credential/storage boundaries, and the committed candidate has hosted CI evidence.": "verified"
       },
       "acceptance_criteria": [
         "Existing production build serves loopback only",
@@ -1633,21 +1633,49 @@
         "82ce7eb node --import tsx server/tests/runtime_capability_recovery.test.ts passed pending-request coalescing, last-subscriber cancellation, hidden 30s cadence, teardown, timeout and recovery. Release smoke passed diagnostic allowlists for app, database, provider, capability, log and job fields. QA health self-fetch explicitly allowed, other network destinations blocked.",
         "2026-12-25 EV-R026 mapping: existing EV-RUN-001 is canonical for QA environment, not a duplicate task. Current isolated QA http://127.0.0.1:3902 PID 28300 runs production build c3b8957666f3fc853aa1d615f1f8f1de42de813c51a80a2e0cb7948ea13d5f49 at commit ebbd39c774a06bfcfa49d91ae00d34aee0d20e01 with test-only storage overrides, blank provider keys, sample reseeding disabled and loopback-only host. Five built-in sample datasets remain isolated/in-memory; no QA JSON persistence file exists. Owner production 3901 was not restarted or mutated by this work. Owner personal acceptance and production-data cutover remain outside this requirement verification.",
         "Independent bounded QA-environment review returned PASS with two non-blocking evidence corrections: sample reseeding is disabled but five built-in sample datasets remain isolated/in-memory (not zero sample data); runtime evidence was updated to actual PID 28300/build c3b895/commit ebbd39c. Reviewer independently confirmed loopback-only socket, production CSP/no Vite markers, exact source/artifact/build identity, isolated config/DB/evidence paths, all providers unconfigured and all public has_*_key false, plus ledger mapping and test:release.",
-        "Residual QA-environment limitations: owner 3901 refused connection during review, so its current state and historical non-mutation could not be independently attested; no before/after production-file hashes or interactive visual QA were available. QA PID 28300 remains running. Hosted CI is still required for acceptance."
+        "Residual QA-environment limitations: owner 3901 refused connection during review, so its current state and historical non-mutation could not be independently attested; no before/after production-file hashes or interactive visual QA were available. QA PID 28300 remains running. Hosted CI is still required for acceptance.",
+        "Hosted acceptance on exact QA-environment candidate 29bd8235f60bd906657e3f96f82fb8ee27015250: GitHub Actions run 51725926040 (https://github.com/MuhammadAsim8528/edgeview-v1/actions/runs/51725926040) completed successfully. Windows verify and docker-qa succeeded; publish was skipped for a non-tag push. Independent bounded runtime review had already passed with corrected PID/build/sample-reseeding evidence.",
+        "Acceptance boundary: EV-R026 verifies the bounded isolated QA environment, not owner personal acceptance, production-data cutover, interactive visual QA or tag publication. Subsequent EV-R027 development-isolation fixes are separate candidates."
       ],
       "commits": [
         "8ebd824109705650745b8bf93038f86793ceff17 latest QA build",
         "1d218f6487f2cf17f8edf06c6510f9017b129777",
         "82ce7eb265438f8262ded0ee0cb07de7f2c30d65",
-        "ebbd39c774a06bfcfa49d91ae00d34aee0d20e01"
+        "ebbd39c774a06bfcfa49d91ae00d34aee0d20e01",
+        "29bd8235f60bd906657e3f96f82fb8ee27015250"
       ],
-      "blockers": [
-        "Hosted CI on the exact committed QA-environment candidate is pending; independent bounded review passed. Owner personal acceptance and production cutover remain separate."
-      ],
+      "blockers": [],
       "requirement_ids": [
         "EV-R026"
       ],
-      "updated_at": "2026-12-25T04:38:08.745Z"
+      "updated_at": "2026-12-25T04:49:39.434Z",
+      "criterion_evidence": {
+        "Existing production build serves loopback only": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "29bd8235f60bd906657e3f96f82fb8ee27015250"
+        },
+        "Correct repository and build identity": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "29bd8235f60bd906657e3f96f82fb8ee27015250"
+        },
+        "Dataset and operational database health are ok": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "29bd8235f60bd906657e3f96f82fb8ee27015250"
+        },
+        "No rebuild, provider test or business-data mutation during setup": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "29bd8235f60bd906657e3f96f82fb8ee27015250"
+        },
+        "Independent review confirms isolated runtime, exact build identity and credential/storage boundaries, and the committed candidate has hosted CI evidence.": {
+          "result": "passed",
+          "test": "server/tests/requirements_invariants.test.ts",
+          "commit": "29bd8235f60bd906657e3f96f82fb8ee27015250"
+        }
+      }
     },
     {
       "id": "EV-UI-001",
@@ -4229,6 +4257,52 @@
           "commit": "1ba9a86485a7935c1f674afce622d95bdb83f8e6"
         }
       }
+    },
+    {
+      "id": "EV-DEV-001",
+      "description": "Development isolation - prove explicit development opt-in, production-default static serving, isolated test storage and no inherited production credentials or mutations.",
+      "priority": "high",
+      "severity": "development_isolation",
+      "components": [
+        "scripts/dev-server.mjs",
+        "server/runtime_context.ts",
+        "server/db_paths.ts",
+        "server/settings.ts",
+        "scripts/loopback-host.test.mjs",
+        "scripts/release-smoke.mjs",
+        "server/tests/development_isolation.test.ts",
+        "package.json"
+      ],
+      "assignee": "Runtime engineer; independent isolation reviewer",
+      "dependencies": [
+        "EV-RUN-001"
+      ],
+      "status": "verification_pending",
+      "requirement_ids": [
+        "EV-R027"
+      ],
+      "acceptance_criteria": [
+        "Development mode requires explicit EDGEVIEW_DEV_SERVER=1 opt-in and production/static mode remains the default without HMR/React Refresh",
+        "Test/QA storage uses isolated overrides or .test-cache and refuses production-path equality; dotenv and provider credentials are not inherited into isolated runs",
+        "Development and production startup contracts, loopback binding and shutdown behavior are covered by automated tests with no production mutation",
+        "Independent review and hosted CI confirm the isolation evidence on the exact committed candidate"
+      ],
+      "criteria_status": {
+        "Development mode requires explicit EDGEVIEW_DEV_SERVER=1 opt-in and production/static mode remains the default without HMR/React Refresh": "implemented",
+        "Test/QA storage uses isolated overrides or .test-cache and refuses production-path equality; dotenv and provider credentials are not inherited into isolated runs": "implemented",
+        "Development and production startup contracts, loopback binding and shutdown behavior are covered by automated tests with no production mutation": "implemented",
+        "Independent review and hosted CI confirm the isolation evidence on the exact committed candidate": "not_run"
+      },
+      "verification_evidence": [
+        "2026-12-25 actual implementation review: scripts/dev-server.mjs explicitly sets NODE_ENV=development and EDGEVIEW_DEV_SERVER=1; runtime_context defaults to static production unless that flag is set. server/db_paths refuses test override equality with production edgeview.db/edgeview_db.json and uses isolated .test-cache by default; settings skips dotenv for test processes. release-smoke asserts no Vite/React-refresh in production shell; loopback-host test refuses 0.0.0.0.",
+        "Local existing gates test:v1 and test:release previously passed on the same source. Current isolated QA uses separate paths and blank provider keys; no production cutover or owner data mutation. Independent review and exact-candidate hosted CI are pending.",
+        "Added server/tests/development_isolation.test.ts to directly prove EDGEVIEW_SQLITE_DB and EDGEVIEW_JSON_DB production-path overrides throw their exact refusal messages in test mode and default paths resolve to an isolated temporary directory. Registered it in test:v1. Focused test, typecheck, lint and diff check pass; full gate and independent re-check pending."
+      ],
+      "commits": [],
+      "blockers": [
+        "Independent review and hosted CI on the exact committed candidate are pending."
+      ],
+      "updated_at": "2026-12-25T04:42:29.982Z"
     }
   ],
   "ambiguities": [
