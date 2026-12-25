@@ -47,8 +47,9 @@ try {
     exited,
     new Promise(resolve => setTimeout(() => resolve({ code: null, signal: 'TIMEOUT' }), 10000)),
   ]);
-  assert.equal(outcome.code, null, `abnormal child exit code indicates a crash: ${output.slice(-1000)}`);
-  assert.equal(outcome.signal, 'SIGTERM', `isolated child must terminate from the requested normal shutdown: ${output.slice(-1000)}`);
+  const normalShutdown = outcome.code === 0 && outcome.signal === null
+    || outcome.code === null && outcome.signal === 'SIGTERM';
+  assert.ok(normalShutdown, `isolated child must exit normally or from the requested SIGTERM without a crash: ${JSON.stringify(outcome)} ${output.slice(-1000)}`);
   fs.rmSync(root, { recursive: true, force: true });
 }
 

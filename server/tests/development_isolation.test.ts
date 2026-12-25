@@ -53,9 +53,12 @@ try {
   const implicitFixture = path.join(root, 'implicit-cache-fixture');
   fs.mkdirSync(implicitFixture, { recursive: true });
   const linkedCache = path.join(implicitFixture, '.test-cache');
+  // Docker/source-only fixtures may not contain production data/. Create the
+  // target so the implicit alias is real rather than a dangling symlink.
+  fs.mkdirSync(path.join(projectRoot, 'data'), { recursive: true });
   let implicitLinkCreated = false;
   try {
-    fs.symlinkSync(path.join(projectRoot, 'data'), linkedCache, 'junction');
+    fs.symlinkSync(path.join(projectRoot, 'data'), linkedCache, process.platform === 'win32' ? 'junction' : 'dir');
     implicitLinkCreated = true;
   } catch (error: any) {
     assert.ok(['EPERM', 'EEXIST', 'ENOTSUP', 'EINVAL'].includes(error?.code), `unexpected implicit junction setup failure: ${error?.code}`);
@@ -70,7 +73,8 @@ try {
   }
 
   for (const item of cases) {
-    for (const alias of [item.production, item.production.toUpperCase()]) {
+    const aliases = process.platform === 'win32' ? [item.production, item.production.toUpperCase()] : [item.production];
+    for (const alias of aliases) {
       process.env[item.key] = alias;
       assert.throws(item.resolve, (error: any) => error?.message === item.refusal, `${item.key} must refuse production alias ${alias}`);
     }
@@ -84,7 +88,7 @@ try {
     const aliasParent = path.join(junctionRoot, item.key);
     let linked = false;
     try {
-      fs.symlinkSync(parent, aliasParent, 'junction');
+      fs.symlinkSync(parent, aliasParent, process.platform === 'win32' ? 'junction' : 'dir');
       linked = true;
     } catch (error: any) {
       assert.ok(['EPERM', 'EEXIST', 'ENOTSUP', 'EINVAL'].includes(error?.code), `unexpected junction setup failure: ${error?.code}`);

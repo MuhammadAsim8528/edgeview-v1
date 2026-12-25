@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "revision": 90,
+  "revision": 92,
   "project": "EdgeView V1",
   "repository": "C:\\Users\\asimh\\antigravity\\edgeview-v1",
   "baseline_branch": "integration/v1-release",
   "baseline_commit": "f2fa8224f96aac15d572ea0b1a3db3cffc1a9d28",
   "created_at": "2026-12-20T09:19:55Z",
-  "updated_at": "2026-12-25T06:17:13.231Z",
+  "updated_at": "2026-12-25T06:49:08.292Z",
   "authority": "docs/ENGINEERING_LEDGER.json is the sole authoritative engineering ledger following owner approval of remediation on 2026-12-20. OpenCode todos and T3 threads are session projections/evidence, not competing ledger authorities. The external Temp ledger is a migration staging copy only; do not update it as a second authority.",
   "status_vocabulary": [
     "pending",
@@ -4308,13 +4308,15 @@
         "Residual safety review found production config.prev.json selectable in test mode and implicit .test-cache junction into production. Corrected settings to refuse config.json and config.prev.json under the actual safety root, and getTestStorageRoot to reject an implicit cache whose realpath equals production root or parent while allowing ordinary isolated caches. Added direct config.prev.json and implicit-cache junction regressions. Focused tests, dotenv, config-root, typecheck, lint and test:release pass. Final residual re-check pending.",
         "Residual implicit-cache review reproduced .test-cache -> production/data accepted, and noted the earlier regression used an explicit override. Corrected implicit cache containment to reject production root/descendant aliases while allowing only the actual .test-cache child. Added a separate fixture cwd with implicit .test-cache junction to production/data, deletes the override and asserts getTestStorageRoot/getV1EvidencePath refuse it. Focused test, dotenv, typecheck, lint and test:release pass. Final implicit-cache re-check pending.",
         "Final implicit-cache independent re-check returned PASS with no findings in requested scope: canonical implicit .test-cache rejects production-root and production/data junction aliases while exempting the canonical .test-cache subtree; the test genuinely deletes EDGEVIEW_TEST_DB_DIR, creates a synthetic production/data junction, asserts both path getters refuse it and restores cwd/environment. Reviewer independently passed focused isolation, dotenv, typecheck, lint, test:release and git diff --check. Residual limitations: no non-Windows symlink/reparse-point/TOCTOU coverage and no direct ordinary canonical-child assertion in the new fixture.",
-        "Final full local acceptance gates passed on ledger revision 89: full test:v1, production build, test:release including production-isolation with child PID assertion, package:windows and verify:package (182 files). Esbuild emits its expected import.meta CJS notice for the unreachable ESM fallback. Hosted CI on the committed candidate remains pending."
+        "Final full local acceptance gates passed on ledger revision 89: full test:v1, production build, test:release including production-isolation with child PID assertion, package:windows and verify:package (182 files). Esbuild emits its expected import.meta CJS notice for the unreachable ESM fallback. Hosted CI on the committed candidate remains pending.",
+        "Hosted Docker QA initially failed on Linux-specific fixtures. Reproduced exact failures locally: dangling implicit symlink target, uppercase aliases that are valid distinct Linux paths, and POSIX normal shutdown code 0/null signal differing from Windows. Corrected tests to create synthetic target before aliasing, use junction on Windows and dir symlink on POSIX, limit uppercase alias fixture to Windows, and accept only normal exit 0/no signal or requested SIGTERM/null code. Full docker build now passes and docker run --rm --network none --memory 2g --cpus 2 edgeview-qa passes all release runtime suites. Independent cross-platform re-review pending.",
+        "Independent cross-platform review returned PASS with no findings: production data target is created before aliases, Windows junction vs POSIX dir symlink is correct, uppercase alias fixture is Windows-only, shutdown accepts exactly normal exit or requested SIGTERM with timeout/other exits failing, and db_paths safety behavior is unchanged. Reviewer independently passed focused isolation, typecheck, lint, test:release and diff check; on the existing Linux edgeview-qa image both focused tests passed with SHA-256 hashes matching the working tree. Residual limitations: no reviewer-fresh full Docker build/CMD or hosted CI, symlink-denied cases can skip, and TOCTOU/reparse variants remain untested."
       ],
       "commits": [],
       "blockers": [
         "Independent review and hosted CI on the exact committed candidate are pending."
       ],
-      "updated_at": "2026-12-25T06:17:13.229Z"
+      "updated_at": "2026-12-25T06:49:08.289Z"
     }
   ],
   "ambiguities": [
